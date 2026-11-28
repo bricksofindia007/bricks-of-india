@@ -74,6 +74,10 @@ jobs:
           pip install --quiet requests num2words pillow python-dotenv
           python -m unittest test_gates_g10 -v
 
+      - name: Run spoken-price and next-set rest tests (order 1984 item 2c)
+        working-directory: scripts/video
+        run: python -m unittest test_spoken_price test_set_retry -v
+
       - name: Run VID-P4 QC-frame and storage-retry tests (order 1984 A7)
         working-directory: scripts/video
         run: python -m unittest test_qc_fallback -v
