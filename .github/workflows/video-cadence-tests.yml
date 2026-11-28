@@ -74,7 +74,10 @@ jobs:
           pip install --quiet requests num2words pillow python-dotenv
           python -m unittest test_gates_g10 -v
 
-      - name: Run Quiet Panic selection and price-plausibility tests (order 1984 item 2b)
+      - name: Run VID-P4 QC-frame and storage-retry tests (order 1984 A7)
+        working-directory: scripts/video
+        run: python -m unittest test_qc_fallback -v
+      - name: Run Quiet Panic selection and price-plausibility tests
         working-directory: scripts/video
         run: python -m unittest test_qp_selection test_qp_price_plausibility -v
 
