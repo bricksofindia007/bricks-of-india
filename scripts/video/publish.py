@@ -349,7 +349,7 @@ def build_ig_caption(script: str) -> str:
     return (
         f'{script}\n\n'
         f"📍 Bricks of India — India's LEGO price tracker\n"
-        f'🔗 bricksofindia.com\n\n'
+        f'🔗 bricksofindia.com\nhttps://bricksofindia.com/\n\n'
         f'#LEGO #LEGOIndia #LEGOSets #BricksofIndia #Reels'
     )
 
@@ -360,7 +360,7 @@ def build_yt_metadata(set_title: str, set_number: str | None, script: str) -> di
     description = (
         f'{script}\n\n'
         f"📍 Bricks of India — India's LEGO price tracker\n"
-        f'🔗 bricksofindia.com\n\n'
+        f'🔗 bricksofindia.com\nhttps://bricksofindia.com/\n\n'
         f'#LEGO #LEGOIndia #LEGOSets #BricksofIndia #Shorts #LEGOShorts'
     )
     return {'title': title, 'description': description}
