@@ -97,7 +97,7 @@ def get_secret(name: str, default: str = '') -> str:
     """Duplicated from secrets_util.py, same as publish_quiet_panic.py --
     kept local so this file has zero imports from anywhere else in
     scripts/video/."""
-    return os.environ.get(name, default).lstrip('ï»¿').strip()
+    return os.environ.get(name, default).lstrip('\ufeff').strip()
 
 
 BASE_DIR = Path(__file__).parent
