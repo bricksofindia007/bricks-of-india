@@ -74,6 +74,10 @@ jobs:
           pip install --quiet requests num2words pillow python-dotenv
           python -m unittest test_gates_g10 -v
 
+      - name: Run caption link tests (order 1984 item 2f)
+        working-directory: scripts/video
+        run: python -m unittest test_caption_link -v
+
       - name: Run Quiet Panic audio length unit tests
         working-directory: scripts/video
         run: python -m unittest test_av_duration -v
