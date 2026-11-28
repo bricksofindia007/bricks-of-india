@@ -142,18 +142,17 @@ describe('slot arithmetic matches the video slots (order 0970)', () => {
     expect(hhmm(istMinute('5 15 * * SUN,WED,FRI'))).toBe('20:35');
   });
 
-  it('VID-QP dispatches 5 minutes after the 00:00 IST slot, and again 60 minutes later', () => {
-    expect(hhmm(istMinute('35 18 * * MON,WED,FRI'))).toBe('00:05');
-    expect(hhmm(istMinute('35 19 * * MON,WED,FRI'))).toBe('01:05');
+  it('VID-QP dispatches 5 minutes after the 19:30 IST slot, and again 60 minutes later', () => {
+    expect(hhmm(istMinute('5 14 * * TUE,THU,SAT'))).toBe('19:35');
+    expect(hhmm(istMinute('5 15 * * TUE,THU,SAT'))).toBe('20:35');
   });
 
   it('the VID-P4 UTC days are the IST slot days (Sun, Wed, Fri), the same calendar day', () => {
     expect(utcDays('5 14 * * SUN,WED,FRI')).toEqual([0, 3, 5]); // JS: 0 Sun, 3 Wed, 5 Fri
   });
 
-  it('the VID-QP UTC days are the day before the IST slot days (Tue, Thu, Sat IST), because 00:05 IST is the previous UTC day', () => {
-    const istDays = utcDays('35 18 * * MON,WED,FRI').map((d) => (d + 1) % 7); // JS: Tue 2, Thu 4, Sat 6
-    expect(istDays).toEqual([2, 4, 6]);
+  it('the VID-QP UTC days are the IST slot days (Tue, Thu, Sat), the same calendar day at 14:05 UTC', () => {
+    expect(utcDays('5 14 * * TUE,THU,SAT')).toEqual([2, 4, 6]); // JS: 2 Tue, 4 Thu, 6 Sat
   });
 
   it('each dispatch entry names a retry or a slot, and each slot has its retry', () => {
@@ -233,7 +232,7 @@ describe('cron strings use Cloudflare day syntax (order 0990)', () => {
     expect(cronProblems('5 14 * * 8')).toEqual([expect.stringMatching(/day-of-week 8/)]);
     expect(cronProblems('5 14 * * FUN')).toEqual([expect.stringMatching(/day-of-week FUN/)]);
     expect(cronProblems('5 14 * * SUN,WED,FRI')).toEqual([]);
-    expect(cronProblems('35 18 * * MON,WED,FRI')).toEqual([]);
+    expect(cronProblems('5 14 * * TUE,THU,SAT')).toEqual([]);
     expect(cronProblems('5 14 * * 1,4')).toEqual([]); // numbers 1-7 are valid Cloudflare days
   });
 
@@ -248,10 +247,10 @@ describe('cron strings use Cloudflare day syntax (order 0990)', () => {
 
   it('the four video crons are written with the day names the order lists', () => {
     expect([...videoCrons].sort()).toEqual([
-      '35 18 * * MON,WED,FRI',
-      '35 19 * * MON,WED,FRI',
       '5 14 * * SUN,WED,FRI',
+      '5 14 * * TUE,THU,SAT',
       '5 15 * * SUN,WED,FRI',
+      '5 15 * * TUE,THU,SAT',
     ]);
   });
 });
@@ -259,7 +258,7 @@ describe('cron strings use Cloudflare day syntax (order 0990)', () => {
 // Order 1000: if the cron text is not a table key, the scheduled time decides. Both paths and the unknown time are tested.
 // 8 Nov 2026 is a Sunday, 9 Nov a Monday, 10 Nov a Tuesday (UTC).
 const SUN_1405 = Date.UTC(2026, 10, 8, 14, 5);
-const MON_1835 = Date.UTC(2026, 10, 9, 18, 35);
+const TUE_1405 = Date.UTC(2026, 10, 10, 14, 5); // Tue 10 Nov 2026, 19:35 IST slot
 const TUE_0300 = Date.UTC(2026, 10, 10, 3, 0);
 const SUN_1200 = Date.UTC(2026, 10, 8, 12, 0);
 
@@ -271,7 +270,7 @@ describe('cron resolution: exact text first, then the scheduled time (order 1000
 
   it('a cron text that is not a key falls back to the scheduled time, for a video slot', () => {
     expect(resolveCron('some other text', SUN_1405)).toEqual({ match: 'fallback', key: '5 14 * * SUN,WED,FRI' });
-    expect(resolveCron('some other text', MON_1835)).toEqual({ match: 'fallback', key: '35 18 * * MON,WED,FRI' });
+    expect(resolveCron('some other text', TUE_1405)).toEqual({ match: 'fallback', key: '5 14 * * TUE,THU,SAT' });
   });
 
   it('a cron text that is not a key falls back to the scheduled time, for a scrape', () => {
