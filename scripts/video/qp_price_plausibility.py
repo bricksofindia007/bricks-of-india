@@ -1,8 +1,8 @@
-"""qp_price_plausibility.py -- the Quiet Panic price-plausibility gate and its offer rule (order 1984 item 2b).
+"""qp_price_plausibility.py -- the Quiet Panic price-plausibility gate and its offer rule .
 
 Moved unchanged from generate_quiet_panic_video.py so it can be tested without the video libraries.
 Changes in this move: 'coffee' and 'latte' reference entries (a claim such as "one coffee" was never checked
-before, so a Rs 1,596 four-pack passed), and qp_offer_status() (D-23: a video is offered for approval only
+before, so a Rs 1,596 four-pack passed), and qp_offer_status() (a video is offered for approval only
 when every gate passed).
 """
 import re
@@ -74,6 +74,6 @@ def gate_price_plausibility(full_text: str, price_inr: float) -> dict:
 
 
 def qp_offer_status(all_passed: bool) -> str:
-    """D-23 (order 1984 item 2b): a Quiet Panic video is offered for approval only when every gate passed.
+    """A Quiet Panic video is offered for approval only when every gate passed.
     A run with any gate failure, held or not, is publish_blocked. Never pending_approval."""
     return 'pending_approval' if all_passed is True else 'publish_blocked'

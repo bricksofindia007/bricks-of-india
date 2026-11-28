@@ -968,7 +968,7 @@ def gate_vocab_complexity(script_text: str) -> dict:
 # style comparisons) but shares the same coherence blind spot -- see
 # gates.py's new gate_coherence_llm_judge(), added the same day.
 
-from qp_price_plausibility import gate_price_plausibility, qp_offer_status  # noqa: E402  (moved, order 1984 2b)
+from qp_price_plausibility import gate_price_plausibility, qp_offer_status  # noqa: E402  (moved to qp_price_plausibility.py)
 
 
 def gate_coherence_llm_judge(full_text: str, facts: dict | None = None) -> dict:
@@ -1578,7 +1578,7 @@ def process_candidate(candidate: dict, reworked_from: str = None, revision_conte
     full_script_text = render_result['full_script_text']
 
     # 8. DB insert.
-    status = qp_offer_status(all_passed)  # D-23, order 1984 2b
+    status = qp_offer_status(all_passed)  # offered only when every gate passed
     sb = get_supabase()
     row = {
         'set_title': set_title,

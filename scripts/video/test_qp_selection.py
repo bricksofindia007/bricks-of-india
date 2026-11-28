@@ -1,4 +1,4 @@
-"""Quiet Panic selection rules (order 1984 item 2b; owner decision 24 Nov 2026). No network, no database.
+"""Quiet Panic selection rules (owner decision 24 Nov 2026). No network, no database.
 
 Rules under test: (a) at least 100 pieces; (b) listings named 'pack of', 'combo' or 'set of' are skipped;
 (c) the LEGO.in (mybrickhouse) listing when it is in stock, Toycra only when it is not.

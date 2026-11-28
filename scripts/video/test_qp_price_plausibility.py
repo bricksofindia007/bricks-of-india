@@ -1,4 +1,4 @@
-"""Quiet Panic price-plausibility gate and the offer rule (order 1984 item 2b, D-23). Pure; no network."""
+"""Quiet Panic price-plausibility gate and the offer rule. Pure; no network."""
 import unittest
 
 import qp_price_plausibility as qp

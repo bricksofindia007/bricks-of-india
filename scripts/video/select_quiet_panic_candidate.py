@@ -63,7 +63,7 @@ ELIGIBLE_STORE_IDS = ('mybrickhouse', 'toycra')
 CLAIMED_STATUSES = ('pending_approval', 'approved', 'posted_ig', 'posted_yt', 'posted_both', 'rejected')
 PAGE = 1000  # PostgREST caps at 1000 rows/request regardless of .limit()/.range()
 
-# Selection rules, owner decision 24 Nov 2026 (order 1984 item 2b, after the Puss in Boots case):
+# Selection rules, owner decision 24 Nov 2026 (after the Puss in Boots case):
 MIN_PIECES = 100                       # (a) only sets with 100 pieces or more
 EXCLUDED_LISTING_PHRASES = ('pack of', 'combo', 'set of')   # (b) listing names with these are skipped
 PREFERRED_STORE = 'mybrickhouse'      # (c) LEGO.in price when LEGO.in has the set in stock; Toycra only when it does not
