@@ -13,6 +13,11 @@ _quota.guard_upload = lambda *a, **k: None
 _quota.QuotaBlockedError = type('QuotaBlockedError', (Exception,), {})
 sys.modules.setdefault('quota', _quota)
 
+# publish_quiet_panic imports supabase at module level; the cadence job does not install it, so stub it here.
+_supabase = types.ModuleType('supabase')
+_supabase.create_client = lambda *a, **k: None
+sys.modules.setdefault('supabase', _supabase)
+
 import publish  # noqa: E402
 import publish_quiet_panic  # noqa: E402
 
