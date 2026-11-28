@@ -70,7 +70,7 @@ class SlotDays(unittest.TestCase):
             self.assertEqual(cadence.is_slot_day(VIDQP, d), name in ('Tue', 'Thu', 'Sat'), name)
 
     def test_vidqp_start_time_is_1930(self):
-        self.assertEqual(VIDQP.slot_start_ist, (19, 30))  # order 1984 item 2e
+        self.assertEqual(VIDQP.slot_start_ist, (19, 30))
         self.assertEqual(VIDP4.slot_start_ist, (19, 30))
         self.assertEqual(VIDP4.catchup_start_ist, (7, 0))
 

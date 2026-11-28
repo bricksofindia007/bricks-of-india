@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { topLevelCrons, cronsMatch, normalizeCron } from '../scripts/ci/check-scheduler-crons.mjs';
 
-// Order 1984 item 2e (D-23): the deploy-time schedule check.
+// The deploy-time schedule check.
 const wranglerText = fs.readFileSync(new URL('../workers/boi-scheduler/wrangler.jsonc', import.meta.url), 'utf8');
 
 describe('top-level crons from the wrangler file', () => {

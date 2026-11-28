@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deploy-time check for the boi-scheduler Worker (order 1984 item 2e, decision D-23).
+// Deploy-time check for the boi-scheduler Worker.
 // After a production deploy, the live Worker's cron schedules must equal the top-level triggers.crons in
 // workers/boi-scheduler/wrangler.jsonc. Read-only: one GET to the Cloudflare API. Exits 1 on any difference.
 // The token and account come from the environment and are never printed. Staging crons are not checked.

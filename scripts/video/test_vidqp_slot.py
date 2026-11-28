@@ -1,4 +1,4 @@
-"""VID-QP slot opens at 19:30 IST on its posting days (order 1984 item 2e, owner decision for the 19:35 posting).
+"""VID-QP slot opens at 19:30 IST on its posting days (owner decision for the 19:35 posting).
 
 Checks the slot status and the missed-slot watchdog at 18:00 and 19:40 IST on a Quiet Panic day (Thursday 24 Sep 2026),
 and the watchdog the morning after. No network, no database: the in-memory client from test_cadence is used.

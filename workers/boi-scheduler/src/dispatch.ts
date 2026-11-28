@@ -35,7 +35,7 @@ export const VIDEO_DISPATCH: Record<string, { file: string; name: string }> = {
   // VID-P4 slot opens 19:30 IST on Wed, Fri, Sun. Dispatch 19:35 IST (14:05 UTC); retry 20:35 IST (15:05 UTC).
   '5 14 * * SUN,WED,FRI': { file: 'video-publish-poller.yml', name: 'vidp4-slot' },
   '5 15 * * SUN,WED,FRI': { file: 'video-publish-poller.yml', name: 'vidp4-retry' },
-  // VID-QP slot 19:35 IST on Tue, Thu, Sat (14:05 UTC, same day); retry 20:35 IST (15:05 UTC). Order 1984 item 2e.
+  // VID-QP slot 19:35 IST on Tue, Thu, Sat (14:05 UTC, same day); retry 20:35 IST (15:05 UTC).
   '5 14 * * TUE,THU,SAT': { file: 'video-publish-poller-quiet-panic.yml', name: 'vidqp-slot' },
   '5 15 * * TUE,THU,SAT': { file: 'video-publish-poller-quiet-panic.yml', name: 'vidqp-retry' },
 };
