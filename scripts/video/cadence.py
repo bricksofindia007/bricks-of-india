@@ -63,13 +63,11 @@ VIDP4 = Pipeline(
 )
 
 # VID-QP posting days are Tue/Thu/Sat (2026-10-14; before that Mon/Wed/Fri,
-# from Abhinav, 2026-09-24). No time-of-day was specified for QP -- (0, 0) keeps
-# the pre-existing behaviour of publishing on the first poller tick of the slot
-# day (historically ~00:30 IST). That time is a real open question, not a
-# decision made here: change slot_start_ist if a specific evening time is wanted.
+# from Abhinav, 2026-09-24). The slot opens 19:30 IST on those days (order 1984 item 2e),
+# matching VID-P4's 19:30 slot. The poller slot time (19:35 IST) and its retry follow from it.
 VIDQP = Pipeline(
     key='vidqp', label='VID-QP', table='quiet_panic_posts', order_column='sequence_number',
-    slot_weekdays=frozenset({1, 3, 5}), slot_start_ist=(0, 0),
+    slot_weekdays=frozenset({1, 3, 5}), slot_start_ist=(19, 30),
 )
 
 

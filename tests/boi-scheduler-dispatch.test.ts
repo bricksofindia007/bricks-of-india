@@ -132,7 +132,7 @@ describe('slot arithmetic matches the video slots (order 0970)', () => {
   it('the slot constants this file relies on are the ones in cadence.py', () => {
     expect(cadence).toContain('slot_start_ist=(19, 30)');   // VID-P4
     expect(cadence).toContain('catchup_start_ist=(7, 0)');  // VID-P4 catch-up
-    expect(cadence).toContain('slot_start_ist=(0, 0)');     // VID-QP
+    expect(cadence).toContain('slot_start_ist=(19, 30)');    // VID-QP (order 1984 item 2e)
     expect(cadence).toContain('slot_weekdays=frozenset({2, 4, 6})'); // VID-P4 Wed, Fri, Sun
     expect(cadence).toContain('slot_weekdays=frozenset({1, 3, 5})'); // VID-QP Tue, Thu, Sat
   });

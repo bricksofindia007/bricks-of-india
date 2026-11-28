@@ -25,10 +25,48 @@ export function topLevelCrons(jsonc) {
   return [...crons].sort();
 }
 
-/** Pure. Compares the file's crons with the live schedules. Equal sets (with the same counts) are ok. */
+const CLOUDFLARE_DAY = { SUN: 1, MON: 2, TUE: 3, WED: 4, THU: 5, FRI: 6, SAT: 7 }; // Cloudflare: 1 = Sunday
+
+function dayValue(token, cron) {
+  const u = token.trim().toUpperCase();
+  if (CLOUDFLARE_DAY[u]) return CLOUDFLARE_DAY[u];
+  if (/^\d+$/.test(u)) return Number(u);
+  throw new Error(`unknown day "${token}" in cron "${cron}"`);
+}
+
+/**
+ * Pure. One cron in a canonical form: the five fields separated by single spaces, and the day-of-week field as sorted
+ * Cloudflare numbers (1 = Sunday). Day names (TUE), numbers (3), ranges (MON-FRI), lower case and spaces after commas
+ * all give the same result, so the file and the live schedule compare on meaning.
+ */
+export function normalizeCron(cron) {
+  const parts = String(cron).trim().replace(/\s*,\s*/g, ",").split(/\s+/);
+  if (parts.length !== 5) return parts.join(' ');
+  const dow = parts[4];
+  let dowOut;
+  if (dow === '*') {
+    dowOut = '*';
+  } else {
+    const days = new Set();
+    for (const item of dow.split(',').map((s) => s.trim()).filter(Boolean)) {
+      const range = item.split('-');
+      if (range.length === 2) {
+        const from = dayValue(range[0], cron);
+        const to = dayValue(range[1], cron);
+        for (let d = from; d <= to; d++) days.add(d);
+      } else {
+        days.add(dayValue(item, cron));
+      }
+    }
+    dowOut = [...days].sort((x, y) => x - y).join(',');
+  }
+  return [parts[0], parts[1], parts[2], parts[3], dowOut].join(' ');
+}
+
+/** Pure. Compares the file's crons with the live schedules, both normalised. Equal sets (with the same counts) are ok. */
 export function cronsMatch(fileCrons, liveCrons) {
-  const a = [...fileCrons].sort();
-  const b = [...liveCrons].sort();
+  const a = fileCrons.map(normalizeCron).sort();
+  const b = liveCrons.map(normalizeCron).sort();
   const missing = a.filter((c) => !b.includes(c)); // in the file, not live
   const extra = b.filter((c) => !a.includes(c)); // live, not in the file
   return { ok: missing.length === 0 && extra.length === 0 && a.length === b.length, missing, extra };

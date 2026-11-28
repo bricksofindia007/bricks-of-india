@@ -69,8 +69,8 @@ class SlotDays(unittest.TestCase):
         for d, name in WEEK:
             self.assertEqual(cadence.is_slot_day(VIDQP, d), name in ('Tue', 'Thu', 'Sat'), name)
 
-    def test_vidqp_start_time_unchanged(self):
-        self.assertEqual(VIDQP.slot_start_ist, (0, 0))
+    def test_vidqp_start_time_is_1930(self):
+        self.assertEqual(VIDQP.slot_start_ist, (19, 30))  # order 1984 item 2e
         self.assertEqual(VIDP4.slot_start_ist, (19, 30))
         self.assertEqual(VIDP4.catchup_start_ist, (7, 0))
 
@@ -97,10 +97,10 @@ class VidP4Slot(unittest.TestCase):
 
 
 class VidQpSlot(unittest.TestCase):
-    def test_opens_at_ist_midnight_on_tue_thu_sat(self):
-        # Tue 00:00 IST = Mon 18:30 UTC; Mon 23:59 IST is still closed.
-        self.assertTrue(cadence.slot_status(VIDQP, utc('2026-10-12T18:30:00'))[0])   # Tue 00:00 IST
-        self.assertFalse(cadence.slot_status(VIDQP, utc('2026-10-12T18:29:00'))[0])  # Mon 23:59 IST
+    def test_opens_at_1930_ist_on_tue_thu_sat(self):
+        # Tue 19:30 IST = 14:00 UTC; 19:29 IST is still closed.
+        self.assertTrue(cadence.slot_status(VIDQP, utc('2026-10-13T14:00:00'))[0])   # Tue 19:30 IST
+        self.assertFalse(cadence.slot_status(VIDQP, utc('2026-10-13T13:59:00'))[0])  # Tue 19:29 IST
 
     def test_mon_wed_fri_sun_closed(self):
         # 00:30 IST on each day = the previous day's 19:00 UTC.
