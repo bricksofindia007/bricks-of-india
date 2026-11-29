@@ -1688,6 +1688,17 @@ def main():
     from quota import preflight_or_exit
     preflight_or_exit(get_supabase(), 'VID-QP')
 
+    # Reserve gate: runs before any AI call or upload.
+    import generation_bank
+    _sb = get_supabase()
+    _now = datetime.now(timezone.utc)
+    generate_ok, reserve_log = generation_bank.bank_decision(_sb, _now, 'vidqp')
+    print(reserve_log)
+    for _line in generation_bank.housekeeping(_sb, 'vidqp', _now):
+        print(_line)
+    if not generate_ok:
+        return
+
     with open(args.test_batch) as f:
         candidates = json.load(f)
 

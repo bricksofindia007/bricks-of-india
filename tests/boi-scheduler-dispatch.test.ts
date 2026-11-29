@@ -287,8 +287,8 @@ describe('cron resolution: exact text first, then the scheduled time (order 1000
   });
 
   it('the time index has one entry per weekday for each configured time', () => {
-    // scrape 2 x 7 days; VID-P4 2 x 3; VID-QP 2 x 3; scheduled workflows: 2 day-limited (3 each) and 5 daily (7 each)
-    expect(Object.keys(TIME_INDEX).length).toBe(2 * 7 + 2 * 3 + 2 * 3 + 3 + 3 + 5 * 7);
+    // scrape 2 x 7 days; VID-P4 2 x 3; VID-QP 2 x 3; generators 2 x 7 (daily); other scheduled workflows 5 x 7
+    expect(Object.keys(TIME_INDEX).length).toBe(2 * 7 + 2 * 3 + 2 * 3 + 2 * 7 + 5 * 7);
     expect(Object.keys(SCRAPE_STORE_BY_CRON).length).toBe(2);
   });
 });
@@ -347,17 +347,17 @@ describe('scheduled workflows through the grid cron (order 1060)', () => {
   const GRID = GRID_CRON;
   const at = (d: number, h: number, m: number) => Date.UTC(2026, 10, d, h, m);
 
-  it('the video generator runs at 00:30 UTC on Sunday, Wednesday and Friday, with the worker source input', () => {
+  it('the video generator runs at 00:30 UTC every day, with the worker source input', () => {
     const p = planScheduled(GRID, at(8, 0, 30));
     expect(p.match).toBe('fallback');
     expect(p.video).toEqual({ file: 'video-generate-daily.yml', name: 'vid-p4-generate', inputs: { source: 'worker' } });
     expect(planScheduled(GRID, at(11, 0, 30)).video?.file).toBe('video-generate-daily.yml');
-    expect(planScheduled(GRID, at(9, 0, 30)).match).toBe('none'); // Monday: not a generation day
+    expect(planScheduled(GRID, at(9, 0, 30)).video?.file).toBe('video-generate-daily.yml'); // Monday too
   });
 
-  it('the Quiet Panic generator runs at 03:30 UTC on Tuesday, Thursday and Saturday', () => {
+  it('the Quiet Panic generator runs at 03:30 UTC every day', () => {
     expect(planScheduled(GRID, at(10, 3, 30)).video?.file).toBe('video-generate-quiet-panic.yml');
-    expect(planScheduled(GRID, at(9, 3, 30)).match).toBe('none'); // Monday
+    expect(planScheduled(GRID, at(9, 3, 30)).video?.file).toBe('video-generate-quiet-panic.yml'); // Monday too
   });
 
   it('the daily workflows run at their own times every day, with no inputs for radar, health check and migration parity', () => {

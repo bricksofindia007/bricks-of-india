@@ -27,7 +27,7 @@ name: VID-QP Generate (cloud, Tue/Thu/Sat schedule + manual trigger)
 
 on:
   schedule:
-    - cron: '30 3 * * 2,4,6'   # VID-QP posting days: Tue/Thu/Sat, 09:00 IST
+    - cron: '30 3 * * *'   # VID-QP generation: daily, 09:00 IST (reserve rule)
   workflow_dispatch:
     inputs:
       source:

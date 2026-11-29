@@ -86,6 +86,10 @@ jobs:
         working-directory: scripts/video
         run: python -m unittest test_reserve -v
 
+      - name: Run video reserve housekeeping tests
+        working-directory: scripts/video
+        run: python -m unittest test_reserve_housekeeping -v
+
       - name: Run VID-P4 QC-frame and storage-retry tests
         working-directory: scripts/video
         run: python -m unittest test_qc_fallback -v

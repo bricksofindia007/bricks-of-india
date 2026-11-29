@@ -1,4 +1,4 @@
-"""VID-P4 video reserve (design section 11 tests 1 and 2). Pure; no network, no database.
+"""VID-P4 video reserve (reserve acceptance tests 1 and 2). Pure; no network, no database.
 
 Test 1: with 5 counted videos a run makes no AI call and logs "reserve full"; with 4 it makes exactly one.
 Test 2: approved videos falling from 3 to 2 send one alert; a second run with no change sends none.

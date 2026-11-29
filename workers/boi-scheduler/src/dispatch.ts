@@ -53,8 +53,8 @@ export const GRID_CRON = '25,30,40 0-3,17 * * *';
  */
 export interface ScheduledWorkflow { days: string; time: string; file: string; name: string; inputs: Record<string, string> }
 export const SCHEDULED_WORKFLOWS: ScheduledWorkflow[] = [
-  { days: 'SUN,WED,FRI', time: '00:30', file: 'video-generate-daily.yml', name: 'vid-p4-generate', inputs: { source: 'worker' } },
-  { days: 'TUE,THU,SAT', time: '03:30', file: 'video-generate-quiet-panic.yml', name: 'vid-qp-generate', inputs: { source: 'worker' } },
+  { days: 'ALL', time: '00:30', file: 'video-generate-daily.yml', name: 'vid-p4-generate', inputs: { source: 'worker' } },
+  { days: 'ALL', time: '03:30', file: 'video-generate-quiet-panic.yml', name: 'vid-qp-generate', inputs: { source: 'worker' } },
   { days: 'ALL', time: '17:30', file: 'radar.yml', name: 'radar', inputs: {} },
   { days: 'ALL', time: '02:30', file: 'health-check.yml', name: 'health-check', inputs: {} },
   { days: 'ALL', time: '01:30', file: 'brief.yml', name: 'morning-brief', inputs: { source: 'worker' } },
