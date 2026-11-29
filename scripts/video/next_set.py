@@ -1,4 +1,4 @@
-"""Try the next set within a run when a set fails (order 1984 A14, D-23).
+"""Try the next set within a run when a set fails.
 
 A set that fails its gates is put to rest for REST_PERIOD. A resting set is skipped until its rest ends. The run tries
 at most MAX_SETS sets; after that it stops with one clear line and writes no row.

@@ -3042,7 +3042,7 @@ def main() -> None:
         if args.url:
             script, report, script_provider, script_input_tokens, script_output_tokens = run_gates_with_one_retry(sb, candidate)
         else:
-            # A14 (D-23): a set that fails its gates rests for 30 minutes; the run tries the next set, at most 3 per run.
+            # A set that fails its gates rests for 30 minutes; the run tries the next set, at most 3 per run.
             # The per-set body (run_gates_with_one_retry) is unchanged; this only wraps the call.
             import next_set
             first = candidate

@@ -1,4 +1,4 @@
-"""Next set within a run (order 1984 A14, D-23). No network, no database, no video libraries.
+"""Next set within a run. No network, no database, no video libraries.
 
 The per-set body is a fake that raises SystemExit(1) for a failed set, as run_gates_with_one_retry does.
 """
