@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AiLimitError } from '../../scripts/lib/ai-guard.mjs';
 
 import { OPENER_FEEDBACK, openingSentence } from './opener-pattern';
-import { recentOpeners, recentOpeningSentences } from './recent-openers';
+import { recentOpeners, promptOpeningSentences } from './recent-openers';
 import { AFFILIATE_FEEDBACK } from './affiliate-disclosure';
 import { gate14Check, blocking, type Gate14Facts, type Gate14Finding } from './gate14';
 import { gate14Feedback } from './gate14-facts';
@@ -116,7 +116,7 @@ export async function generateWithFailover(
   const recent = await recentOpeners(sb);
   const systemPrompt = buildSystemPrompt(
     (batchOpeners ?? []).map((b) => openingSentence(b ?? '')),
-    recentOpeningSentences(recent.bodies),
+    promptOpeningSentences(batchOpeners ?? [], recent),
   );
   const userPrompt   = buildUserPrompt(input);
 
