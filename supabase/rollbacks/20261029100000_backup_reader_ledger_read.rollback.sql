@@ -1,6 +1,6 @@
 -- Rollback for 20261029100000_backup_reader_ledger_read.sql (issue 877). Removes the read access the migration added,
--- and removes the migration's ledger row so the migration can be applied again (order 1994 item 1; the same ledger-row
--- delete as scripts/ci/data-fix-rollback.mjs step 5, for migrations: supabase_migrations.schema_migrations, keyed by version).
+-- and removes the migration's ledger row so the migration can be applied again (the same ledger-row delete as
+-- scripts/ci/data-fix-rollback.mjs step 5, for migrations: supabase_migrations.schema_migrations, keyed by version).
 -- Only with Chat's OK. Run in one transaction.
 begin;
 
