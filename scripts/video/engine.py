@@ -1067,7 +1067,7 @@ def get_recent_scripts_excluding(sb, exclude_id: str, n: int = 30) -> list[str]:
 # tightened to 90-110 on 2026-07-06 but this budget was never revisited.
 # Extra margin while the fixed retry note proves itself in production.
 MAX_GENERATION_ATTEMPTS = 6
-# A14b: a provider outage stops the run. Only gate exhaustion (exit 1) moves on to another set.
+# A provider outage stops the run. Only gate exhaustion (exit 1) moves on to another set.
 EXIT_PROVIDER_OUTAGE = 3
 
 # Root-cause fix, 2026-07-09 (Abhinav, explicit): this used to be a single
@@ -1236,10 +1236,10 @@ def run_gates_with_one_retry(sb, candidate: dict, max_attempts: int = MAX_GENERA
             # outage) and retry, same as any other gate failure, still
             # bounded by MAX_GENERATION_ATTEMPTS.
             provider_error = e
-            print(f"Both providers failed on attempt {attempt}/{MAX_GENERATION_ATTEMPTS}: {e}", file=sys.stderr)
+            print(f"Both providers failed on attempt {attempt}/{max_attempts}: {e}", file=sys.stderr)
             if attempt < max_attempts:
                 _retry_backoff_sleep(attempt, provider_failure=True)
-                print(f"Regenerating (attempt {attempt + 1}/{MAX_GENERATION_ATTEMPTS})...", file=sys.stderr)
+                print(f"Regenerating (attempt {attempt + 1}/{max_attempts})...", file=sys.stderr)
                 continue
             # Final attempt, still a provider outage: break instead of the
             # old sys.exit(1) here (issue #97) -- that used to skip the
@@ -1277,7 +1277,7 @@ def run_gates_with_one_retry(sb, candidate: dict, max_attempts: int = MAX_GENERA
         if attempt < max_attempts:
             retry_note = _build_retry_note(report)
             _retry_backoff_sleep(attempt)
-            print(f"Regenerating (attempt {attempt + 1}/{MAX_GENERATION_ATTEMPTS})...", file=sys.stderr)
+            print(f"Regenerating (attempt {attempt + 1}/{max_attempts})...", file=sys.stderr)
 
     if provider_error is not None:
         # Issue #97 fix (2026-08-30): the loop ended via break on a final-
@@ -1293,7 +1293,7 @@ def run_gates_with_one_retry(sb, candidate: dict, max_attempts: int = MAX_GENERA
             candidate_title = candidate.get("title") or "today's candidate"
             notifier_mod.send_skip_notification(
                 reason=f"Script for {candidate_title!r} could not be generated -- both providers "
-                       f"(Gemini and Groq/Cerebras) were unavailable on attempt {MAX_GENERATION_ATTEMPTS}/{MAX_GENERATION_ATTEMPTS}: {provider_error}",
+                       f"(Gemini and Groq/Cerebras) were unavailable on attempt {max_attempts}/{max_attempts}: {provider_error}",
                 candidate_title=candidate.get("title"),
                 gate_failures=None,
             )
@@ -1333,7 +1333,7 @@ def run_gates_with_one_retry(sb, candidate: dict, max_attempts: int = MAX_GENERA
     except Exception as exc:
         print(f"WARN: failed to send skip notification for exhausted gate retries: {exc}", file=sys.stderr)
 
-    # A14d: the failed gates travel with the exit, so the next-set loop can name them in its one summary email.
+    # The failed gates travel with the exit, so the next-set loop can name them in its one summary email.
     _exhausted = SystemExit(1)
     _exhausted.gate_report = report
     raise _exhausted
@@ -3048,8 +3048,8 @@ def main() -> None:
         if args.url:
             script, report, script_provider, script_input_tokens, script_output_tokens = run_gates_with_one_retry(sb, candidate)
         else:
-            # A set that fails its gates rests for 30 minutes; the run tries the next set, at most 3 per run.
-            # The per-set body (run_gates_with_one_retry) is unchanged; this only wraps the call.
+            # A set that fails its gates rests for 30 minutes and the run tries the next set, within the run's AI call limit.
+            # A provider outage stops the run.
             import next_set
             import notifier as notifier_mod
             _budget = run_budget()

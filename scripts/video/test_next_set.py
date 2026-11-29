@@ -111,7 +111,7 @@ class RestAndNext(unittest.TestCase):
 
 class Outage(unittest.TestCase):
     def test_outage_on_set_1_stops_the_run_and_set_2_is_not_tried(self):
-        # A14b: the provider-outage code propagates unchanged; the loop does not move on.
+        # The provider-outage code propagates unchanged; the loop does not move on.
         r = Run(outage={'1001'})
         with self.assertRaises(SystemExit) as cm:
             r.go()
@@ -130,7 +130,7 @@ class Outage(unittest.TestCase):
 
 class CallCap(unittest.TestCase):
     def test_total_calls_never_exceed_twelve_and_the_stop_names_the_cap(self):
-        # A14c: set 1 uses 6 attempts, set 2 gets the 6 left; no calls are left for a third set, so the run stops
+        # Set 1 uses 6 attempts, set 2 gets the 6 left; no calls are left for a third set, so the run stops
         # with the call-cap reason and sends one email for the two sets tried.
         r = Run(fail={'1001', '1002', '1003', '1004'})
         with self.assertRaises(SystemExit) as cm:
@@ -187,7 +187,7 @@ class OneEmail(unittest.TestCase):
 
 class Rest(unittest.TestCase):
     def test_rest_is_in_memory_for_this_run_only(self):
-        # A14e: a new SetRest starts empty; nothing carries over from an earlier run.
+        # A new SetRest starts empty; nothing carries over from an earlier run.
         self.assertFalse(next_set.SetRest().is_resting('1001', T0))
 
 
