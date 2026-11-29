@@ -72,7 +72,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           DEPLOY_SHA: ${{ github.sha }}
-          ROLLBACK_TARGET: '22417daa-6a37-4d63-afd2-cae7912e692d'
+          ROLLBACK_TARGET: 'd4d358be-b0c1-4c22-bd8f-32b82097b1da'
           EMERGENCY_CLASS: ${{ inputs.emergency_class }}
           EMERGENCY_REASON: ${{ inputs.emergency_reason }}
         run: node scripts/ci/deploy-gate.mjs
