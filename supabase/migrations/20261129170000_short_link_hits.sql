@@ -1,6 +1,7 @@
--- Short-link hit counter (release 4, B4). One row per code and Indian calendar day: code is 'v/<n>' or 'q/<n>'.
+-- boi:issue 1039
+-- Short-link hit counter. One row per code and Indian calendar day: code is 'v/<n>' or 'q/<n>'.
 -- No IP address, no user agent, no personal data. Written only through short_link_hit(), which only the service role may run.
--- NOT APPLIED here. It goes in the release 4 migration window with the other held migrations, after a staging rehearsal.
+-- Applied only after a staging rehearsal, through the migration job.
 
 CREATE TABLE IF NOT EXISTS public.short_link_hits (
   code  text    NOT NULL,
