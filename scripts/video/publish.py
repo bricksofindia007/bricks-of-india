@@ -414,6 +414,18 @@ def build_ig_caption(script: str, short_link: str | None = None) -> str:
     )
 
 
+def short_link_for(prefix: str, number) -> str | None:
+    """'<prefix>/<number>' when number is an integer of 1 or more (a boolean is not a number here); None otherwise,
+    so no price-check line is added for a missing or unusable number."""
+    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+        return None
+    return f'{prefix}/{number}'
+
+
+def caption_for_video_post(video_post: dict) -> str:
+    return build_ig_caption(video_post['script'], short_link_for('v', video_post.get('story_number')))
+
+
 def build_yt_metadata(set_title: str, set_number: str | None, script: str) -> dict:
     base_title = f'{set_title} ({set_number})' if set_number else set_title
     title = f'{base_title} | #LEGO #Shorts'[:100]
@@ -671,7 +683,7 @@ def publish_video_post(sb, video_post: dict) -> dict:
         except QuotaBlockedError as exc:
             print(f'[publish] QC frames not uploaded (storage guard): {exc}. Publishing without them.')
 
-    caption = build_ig_caption(video_post['script'], f"v/{video_post['story_number']}")
+    caption = caption_for_video_post(video_post)
     yt_meta = build_yt_metadata(video_post['set_title'], video_post.get('set_number'), video_post['script'])
 
     results: dict = {}
@@ -759,7 +771,7 @@ def retry_missing_platform(sb, video_post: dict) -> dict:
         storage_url = video_post.get('storage_url')
         if not storage_url:
             return {'platform': 'ig', 'error': 'no storage_url on record -- cannot retry IG without it'}
-        caption = build_ig_caption(video_post['script'], f"v/{video_post['story_number']}")
+        caption = caption_for_video_post(video_post)
         try:
             ig_result = post_instagram_reels(storage_url, caption)
         except Exception as exc:
