@@ -3,6 +3,7 @@ import { buildSystemPrompt, buildUserPrompt, parseDraftResponse } from './prompt
 import { GeminiProvider, GroqProvider, CerebrasProvider } from './providers';
 import type { Provider } from './providers';
 import { isCerebrasEligible } from './source-quality';
+import { callWithMarkerRetry, parseLogged, MarkersMissingError } from './draft-markers';
 import { lintDraft, type LintResult } from './lint';
 import { runHardRules, type HardRuleResult, type DraftFormat } from './hard-rules';
 import { FEATURE_FLAGS } from './feature-flags';
@@ -203,11 +204,11 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
 
   vlog('Attempting Gemini...');
   try {
-    const { text } = await gemini.call({ systemPrompt, userPrompt });
+    const first = await callWithMarkerRetry(gemini, { systemPrompt, userPrompt }, 'gemini');
     vlog('Gemini succeeded — running lint + Gate 7');
     const { parsed, lint, gate14 } = await lintWithFeedbackRetry(
       async (up) => (await gemini.call({ systemPrompt, userPrompt: up })).text,
-      parseDraftResponse(text, input.format),
+      parseLogged(first.text, first.finishReason, input.format, 'gemini'),
     );
     const hardRules = runHardRules(parsed.body, input.format as DraftFormat, input.sourceUrl);
     const hardFail  = hardRules.some(r => !r.pass);
@@ -237,7 +238,8 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
 
   // ── Decide whether to failover ────────────────────────────────────────────────
   const errMsg    = (geminiErr instanceof Error ? geminiErr.message : String(geminiErr)).slice(0, 120);
-  const retryable = isRetryableGeminiError(geminiErr);
+  // A reply with no BOI_DRAFT markers (already retried once on the same provider) is retryable: fail over.
+  const retryable = isRetryableGeminiError(geminiErr) || geminiErr instanceof MarkersMissingError;
   vlog(`Gemini failed: ${errMsg}`);
   vlog(`Error classification: ${retryable ? 'RETRYABLE (429/5xx)' : 'NON-RETRYABLE — will not failover'}`);
 
@@ -289,12 +291,14 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
   for (const { name, provider } of candidates) {
     vlog(`Triggering ${name} failover...`);
     try {
-      const { text } = await provider.call({ systemPrompt, userPrompt });
-      vlog(`${name} returned ${text.length} chars — parsing...`);
-      parsed = parseDraftResponse(text, input.format);
+      const got = await callWithMarkerRetry(provider, { systemPrompt, userPrompt }, name);
+      vlog(`${name} returned ${got.text.length} chars — parsing...`);
+      parsed = parseLogged(got.text, got.finishReason, input.format, name);
       usedProvider = name;
       break;
     } catch (fallbackErr) {
+      // A safety-limit refusal is never sent to the next provider; it fails the run.
+      if (fallbackErr instanceof AiLimitError) throw fallbackErr;
       lastFallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
       vlog(`${name} failed: ${lastFallbackMsg.slice(0, 120)}`);
     }

@@ -102,13 +102,18 @@ export class GroqProvider implements Provider {
       }
 
       const json = await res.json() as {
-        choices?: { message?: { content?: string } }[];
+        choices?: { message?: { content?: string }; finish_reason?: string }[];
         usage?: { prompt_tokens?: number; completion_tokens?: number };
       };
       const text = json.choices?.[0]?.message?.content;
       if (!text) throw new Error('Groq: empty response content');
       await recordAiCall('groq', model, json.usage?.prompt_tokens ?? 0, json.usage?.completion_tokens ?? 0);
-      return { text, inputTokens: json.usage?.prompt_tokens, outputTokens: json.usage?.completion_tokens };
+      return {
+        text,
+        inputTokens: json.usage?.prompt_tokens,
+        outputTokens: json.usage?.completion_tokens,
+        finishReason: json.choices?.[0]?.finish_reason,
+      };
     }
     throw new Error('Groq call failed: unreachable retry exhaustion.');
   }
