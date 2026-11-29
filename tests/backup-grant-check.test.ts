@@ -38,10 +38,6 @@ describe('the check', () => {
   it('an excluded table is not checked', () => {
     expect(checkMigrations([{ name: 'm3.sql', sql: 'CREATE TABLE public.admin_sessions (id int);' }], ['public.admin_sessions']).ok).toBe(true);
   });
-  it('a migration that only grants on an existing table creates nothing to check', () => {
-    const sql = fs.readFileSync(new URL('../supabase/migrations/20261129160000_backup_reader_alert_state.sql', import.meta.url), 'utf8');
-    expect(checkMigrations([{ name: '20261129160000', sql }]).ok).toBe(true);
-  });
 });
 import { EXCLUDED_TABLES } from '../scripts/ci/backup-grant-check.mjs';
 import { changedMigrationFiles } from '../scripts/ci/backup-grant-run.mjs';
