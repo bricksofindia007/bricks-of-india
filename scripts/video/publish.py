@@ -398,12 +398,18 @@ def qc_frames_or_none(sb, video_path: str, video_id: str) -> list[str]:
 
 # ── Captions / metadata ──────────────────────────────────────────────────────
 
-def build_ig_caption(script: str) -> str:
-    """No AI-voiceover disclosure suffix -- explicit operator decision, 2026-07-06."""
+def build_ig_caption(script: str, short_link: str | None = None) -> str:
+    """No AI-voiceover disclosure suffix -- explicit operator decision, 2026-07-06.
+
+    short_link is 'v/<story number>' for VID-P4. When given, one price-check line with that short address is
+    added after the script (words added only). Without it the caption is unchanged.
+    """
+    check = f'Price check for this set: bricksofindia.com/{short_link}\n\n' if short_link else ''
     return (
         f'{script}\n\n'
-        f"📍 Bricks of India — India's LEGO price tracker\n"
-        f'🔗 bricksofindia.com\n\n'
+        + check
+        + f"\U0001F4CD Bricks of India \u2014 India's LEGO price tracker\n"
+        f'\U0001F517 bricksofindia.com\n\n'
         f'#LEGO #LEGOIndia #LEGOSets #BricksofIndia #Reels'
     )
 
@@ -665,7 +671,7 @@ def publish_video_post(sb, video_post: dict) -> dict:
         except QuotaBlockedError as exc:
             print(f'[publish] QC frames not uploaded (storage guard): {exc}. Publishing without them.')
 
-    caption = build_ig_caption(video_post['script'])
+    caption = build_ig_caption(video_post['script'], f"v/{video_post['story_number']}")
     yt_meta = build_yt_metadata(video_post['set_title'], video_post.get('set_number'), video_post['script'])
 
     results: dict = {}
@@ -753,7 +759,7 @@ def retry_missing_platform(sb, video_post: dict) -> dict:
         storage_url = video_post.get('storage_url')
         if not storage_url:
             return {'platform': 'ig', 'error': 'no storage_url on record -- cannot retry IG without it'}
-        caption = build_ig_caption(video_post['script'])
+        caption = build_ig_caption(video_post['script'], f"v/{video_post['story_number']}")
         try:
             ig_result = post_instagram_reels(storage_url, caption)
         except Exception as exc:
