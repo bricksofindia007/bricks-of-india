@@ -78,6 +78,10 @@ jobs:
         working-directory: scripts/video
         run: python -m unittest test_spoken_price -v
 
+      - name: Run next-set-in-a-run tests
+        working-directory: scripts/video
+        run: python -m unittest test_next_set -v
+
       - name: Run VID-P4 QC-frame and storage-retry tests
         working-directory: scripts/video
         run: python -m unittest test_qc_fallback -v

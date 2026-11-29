@@ -3039,7 +3039,21 @@ def main() -> None:
         print(f"Selected: {candidate['title']} ({candidate['product_url']})")
         print(f"Using {len(image_paths)} studio image(s) for this render.")
 
-        script, report, script_provider, script_input_tokens, script_output_tokens = run_gates_with_one_retry(sb, candidate)
+        if args.url:
+            script, report, script_provider, script_input_tokens, script_output_tokens = run_gates_with_one_retry(sb, candidate)
+        else:
+            # A14 (D-23): a set that fails its gates rests for 30 minutes; the run tries the next set, at most 3 per run.
+            # The per-set body (run_gates_with_one_retry) is unchanged; this only wraps the call.
+            import next_set
+            first = candidate
+            candidate, image_paths, (script, report, script_provider, script_input_tokens, script_output_tokens) = next_set.run_with_next_set(
+                candidates, idx,
+                lambda c: run_gates_with_one_retry(sb, c),
+                lambda c: image_paths if c is first else resolve_candidate_images(c),
+                MIN_STUDIO_IMAGES,
+                lambda: datetime.now(timezone.utc),
+                print,
+            )
         _mark("script_generation_and_gates")
         print("\n--- SCRIPT ---")
         print(script)
