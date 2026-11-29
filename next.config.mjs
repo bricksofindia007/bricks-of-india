@@ -58,8 +58,8 @@ const nextConfig = {
         permanent: true,
       },
       {
-        source: '/reviews/lego-ideas-21373-downton-abbey-worth-the-wait',
-        destination: '/reviews/lego-ideas-21373-downton-abbey-worth-33600',
+        source: '/reviews/lego-ideas-21373-downton-abbey-worth-33600',
+        destination: '/reviews/lego-ideas-21373-downton-abbey-worth-the-wait',
         permanent: true,
       },
       ] : []),

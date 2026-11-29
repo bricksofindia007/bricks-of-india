@@ -21,6 +21,7 @@ export default async function ReviewsPage() {
   const { data: reviews } = await supabase
     .from('reviews')
     .select(REVIEW_CARD_COLS)
+    .not('published_at', 'is', null)
     .order('published_at', { ascending: false });
 
   return (

@@ -36,20 +36,20 @@ describe('set-page robots: switch off equals live', () => {
   });
 });
 
-describe('the unpriced switch is declared on (order 1941); review redirects stays off', () => {
+describe('the unpriced switch is declared on; review redirects are on', () => {
   it('unpriced sets: both flag files, same name', () => {
     expect(read("config/feature_flags.py")).toMatch(/"unpriced_sets_hidden": True,/);
     expect(read("src/lib/feature-flags.ts")).toMatch(/unpricedSetsHidden: true,/);
   });
-  it('review redirects: JSON switch is off', () => {
-    expect(JSON.parse(read('config/review-redirect-switch.json')).review_duplicate_redirects).toBe(false);
+  it('review redirects: JSON switch is on', () => {
+    expect(JSON.parse(read('config/review-redirect-switch.json')).review_duplicate_redirects).toBe(true);
   });
 });
 
-describe('review URLs: switch off equals live (both answer 200, no redirect)', () => {
+describe('review URLs: switch off is no redirect; switch on redirects the two duplicates', () => {
   const REVIEW_SOURCES = [
     '/reviews/lego-sagrada-famlia-21065-worth-76400-2',
-    '/reviews/lego-ideas-21373-downton-abbey-worth-the-wait',
+    '/reviews/lego-ideas-21373-downton-abbey-worth-33600',
   ];
 
   afterEach(() => {
@@ -57,34 +57,31 @@ describe('review URLs: switch off equals live (both answer 200, no redirect)', (
     vi.resetModules();
   });
 
-  it('with the switch off, neither review URL is redirected', async () => {
-    vi.resetModules();
-    const cfg = (await import('../next.config.mjs')).default;
-    const rules = await cfg.redirects();
-    const sources = rules.map((r: { source: string }) => r.source);
-    for (const s of REVIEW_SOURCES) expect(sources, s).not.toContain(s);
-  });
-
-  it('with the switch off, the redirect list is the live list plus the accepted theme redirect', async () => {
-    vi.resetModules();
-    const cfg = (await import('../next.config.mjs')).default;
-    const rules = await cfg.redirects();
-    // Live has 43 permanent redirects. Main adds the minifig theme redirect (accepted, 0860), so 44. The two /shareables rules are permanent (decision (c), order 1846), so 46 with the switch off.
-    expect(rules.filter((r: { permanent?: boolean }) => r.permanent === true)).toHaveLength(46);
-    expect(rules.map((r: { source: string }) => r.source)).toContain('/themes/series-16-minifigures');
-  });
-
-  it('with the switch on, both review URLs redirect as before', async () => {
+  async function redirectsWithSwitch(on: boolean) {
     vi.resetModules();
     const real = await vi.importActual<typeof import('node:fs')>('node:fs');
     vi.doMock('node:fs', () => ({
       ...real,
       default: { ...real, readFileSync: (p: unknown, enc: unknown) =>
-        String(p).endsWith('review-redirect-switch.json') ? '{"review_duplicate_redirects": true}' : real.readFileSync(p as never, enc as never) },
+        String(p).endsWith('review-redirect-switch.json') ? `{"review_duplicate_redirects": ${on}}` : real.readFileSync(p as never, enc as never) },
     }));
     const cfg = (await import('../next.config.mjs')).default;
-    const rules = await cfg.redirects();
+    return cfg.redirects();
+  }
+
+  it('with the switch off, neither review URL is redirected; 46 permanent rules', async () => {
+    const rules = await redirectsWithSwitch(false);
     const sources = rules.map((r: { source: string }) => r.source);
-    for (const s of REVIEW_SOURCES) expect(sources, s).toContain(s);
+    for (const s of REVIEW_SOURCES) expect(sources, s).not.toContain(s);
+    // Live has 43 permanent redirects, plus the accepted theme redirect (0860) and the two /shareables rules (1846): 46.
+    expect(rules.filter((r: { permanent?: boolean }) => r.permanent === true)).toHaveLength(46);
+  });
+
+  it('with the switch on, both duplicates redirect to their kept pages; 48 permanent rules', async () => {
+    const rules = await redirectsWithSwitch(true);
+    const byS = Object.fromEntries(rules.map((r: { source: string; destination: string }) => [r.source, r.destination]));
+    expect(byS['/reviews/lego-sagrada-famlia-21065-worth-76400-2']).toBe('/reviews/lego-sagrada-famlia-21065-worth-76400');
+    expect(byS['/reviews/lego-ideas-21373-downton-abbey-worth-33600']).toBe('/reviews/lego-ideas-21373-downton-abbey-worth-the-wait');
+    expect(rules.filter((r: { permanent?: boolean }) => r.permanent === true)).toHaveLength(48);
   });
 });
