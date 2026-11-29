@@ -1,23 +1,71 @@
-import { describe, it, expect } from 'vitest';
-import { causeDecision, causeShouldEmit } from '../scripts/lib/cause-alert.mjs';
+import { describe, it, expect, vi } from 'vitest';
+import { causeDecision, causeAlert } from '../scripts/lib/cause-alert.mjs';
 
-describe('one email per cause, then silence until the state changes', () => {
+describe('one email per cause, then one all-clear', () => {
   it('the first firing emails once', () => {
-    expect(causeDecision(null, true)).toEqual({ emit: true, nextState: 'firing' });
+    expect(causeDecision(null, true)).toEqual({ emit: 'firing', nextState: 'firing' });
   });
 
   it('a cause that keeps firing stays silent', () => {
-    expect(causeDecision('firing', true)).toEqual({ emit: false, nextState: 'firing' });
+    expect(causeDecision('firing', true)).toEqual({ emit: null, nextState: 'firing' });
   });
 
-  it('a recovery resets the state, and the next firing emails again', () => {
-    expect(causeDecision('firing', false)).toEqual({ emit: false, nextState: 'ok' });
-    expect(causeDecision('ok', true)).toEqual({ emit: true, nextState: 'firing' });
+  it('a recovery sends one cleared email, and the next firing emails again', () => {
+    expect(causeDecision('firing', false)).toEqual({ emit: 'cleared', nextState: 'ok' });
+    expect(causeDecision('ok', true)).toEqual({ emit: 'firing', nextState: 'firing' });
   });
 
   it('a cause that is ok stays quiet', () => {
-    expect(causeDecision(null, false)).toEqual({ emit: false, nextState: 'ok' });
-    expect(causeDecision('ok', false)).toEqual({ emit: false, nextState: 'ok' });
+    expect(causeDecision(null, false)).toEqual({ emit: null, nextState: 'ok' });
+    expect(causeDecision('ok', false)).toEqual({ emit: null, nextState: 'ok' });
+  });
+});
+
+describe('causeAlert: store only after a successful send', () => {
+  it('a firing sends once and stores firing', async () => {
+    const rows: any[] = [];
+    const sb = fakeSb(rows);
+    const onFiring = vi.fn(async () => {});
+    const onCleared = vi.fn(async () => {});
+    expect(await causeAlert(sb, 'guides-stale', true, { onFiring, onCleared })).toBe('firing');
+    expect(onFiring).toHaveBeenCalledTimes(1);
+    expect(rows.find((r) => r.key === 'cause:guides-stale').band).toBe('firing');
+  });
+
+  it('a failed send leaves the old state, so the next run sends again', async () => {
+    const rows: any[] = [];
+    const sb = fakeSb(rows);
+    const failing = vi.fn(async () => { throw new Error('resend down'); });
+    await expect(causeAlert(sb, 'guides-stale', true, { onFiring: failing, onCleared: async () => {} })).rejects.toThrow('resend down');
+    expect(rows.find((r) => r.key === 'cause:guides-stale')).toBeUndefined();
+    const ok = vi.fn(async () => {});
+    expect(await causeAlert(sb, 'guides-stale', true, { onFiring: ok, onCleared: async () => {} })).toBe('firing');
+    expect(ok).toHaveBeenCalledTimes(1);
+  });
+
+  it('a recovery sends one cleared email and stores ok; a second recovery run is silent', async () => {
+    const rows: any[] = [{ key: 'cause:zero-articles-run', band: 'firing' }];
+    const sb = fakeSb(rows);
+    const onCleared = vi.fn(async () => {});
+    expect(await causeAlert(sb, 'zero-articles-run', false, { onFiring: async () => {}, onCleared })).toBe('cleared');
+    expect(await causeAlert(sb, 'zero-articles-run', false, { onFiring: async () => {}, onCleared })).toBeNull();
+    expect(onCleared).toHaveBeenCalledTimes(1);
+    expect(rows.find((r) => r.key === 'cause:zero-articles-run').band).toBe('ok');
+  });
+
+  it('a failed cleared send keeps firing, so the all-clear is retried', async () => {
+    const rows: any[] = [{ key: 'cause:guides-stale', band: 'firing' }];
+    const sb = fakeSb(rows);
+    await expect(causeAlert(sb, 'guides-stale', false, { onFiring: async () => {}, onCleared: async () => { throw new Error('down'); } })).rejects.toThrow();
+    expect(rows.find((r) => r.key === 'cause:guides-stale').band).toBe('firing');
+  });
+
+  it('causes are kept separately', async () => {
+    const rows: any[] = [];
+    const sb = fakeSb(rows);
+    const cb = { onFiring: async () => {}, onCleared: async () => {} };
+    expect(await causeAlert(sb, 'guides-stale', true, cb)).toBe('firing');
+    expect(await causeAlert(sb, 'zero-articles-run', true, cb)).toBe('firing');
   });
 });
 
@@ -35,20 +83,3 @@ function fakeSb(rows: any[]): any {
     },
   };
 }
-
-describe('causeShouldEmit against the stored state', () => {
-  it('two firings in a row email once; the stored state is firing', async () => {
-    const rows: any[] = [];
-    const sb = fakeSb(rows);
-    expect(await causeShouldEmit(sb, 'guides-stale', true)).toBe(true);
-    expect(await causeShouldEmit(sb, 'guides-stale', true)).toBe(false);
-    expect(rows.find(r => r.key === 'cause:guides-stale').band).toBe('firing');
-  });
-
-  it('causes are kept separately', async () => {
-    const rows: any[] = [];
-    const sb = fakeSb(rows);
-    expect(await causeShouldEmit(sb, 'guides-stale', true)).toBe(true);
-    expect(await causeShouldEmit(sb, 'zero-articles-run', true)).toBe(true);
-  });
-});

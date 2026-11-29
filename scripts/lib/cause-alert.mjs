@@ -1,23 +1,40 @@
 // One email per cause, then silence until the state changes (owner standard, 8 Nov 2026).
-// Each cause keeps 'firing' or 'ok' in public.alert_state under the key cause:<name>. The same table and
-// upsert pattern the egress alert uses. Only the change from ok to firing emails; a cause that stays firing
-// is silent; a cause that recovers resets to ok, so the next time it fires it emails again.
+// Each cause keeps 'firing' or 'ok' in public.alert_state under the key cause:<name>, in the same table and upsert
+// pattern the egress alert uses. A change ok -> firing sends the alert once; a change firing -> ok sends one
+// "cleared" email. A cause that stays in the same state is silent.
+// The stored state is written only after the email has been sent, so a failed send is retried on the next run.
 
+/** Pure. emit is 'firing' (send the alert), 'cleared' (send the all-clear), or null (silent). */
 export function causeDecision(lastState, firing) {
-  if (firing) return { emit: lastState !== 'firing', nextState: 'firing' };
-  return { emit: false, nextState: 'ok' };
+  if (firing) return { emit: lastState !== 'firing' ? 'firing' : null, nextState: 'firing' };
+  return { emit: lastState === 'firing' ? 'cleared' : null, nextState: 'ok' };
 }
 
-// Reads the stored state, decides, stores the new state, and returns whether the caller should email.
-// A read or write error throws; the caller's own error handling decides what that means.
-export async function causeShouldEmit(sb, name, firing) {
-  const key = `cause:${name}`;
-  const { data, error: readErr } = await sb.from('alert_state').select('band').eq('key', key).maybeSingle();
-  if (readErr) throw readErr;
-  const decision = causeDecision(data?.band ?? null, firing);
-  const { error: writeErr } = await sb.from('alert_state').upsert({
-    key, band: decision.nextState, updated_at: new Date().toISOString(),
+/** Reads the stored state for a cause (null when none is stored). A read error throws. */
+export async function causeRead(sb, name) {
+  const { data, error } = await sb.from('alert_state').select('band').eq('key', `cause:${name}`).maybeSingle();
+  if (error) throw error;
+  return data?.band ?? null;
+}
+
+/** Stores the state for a cause. A write error throws. */
+export async function causeWrite(sb, name, nextState) {
+  const { error } = await sb.from('alert_state').upsert({
+    key: `cause:${name}`, band: nextState, updated_at: new Date().toISOString(),
   });
-  if (writeErr) throw writeErr;
+  if (error) throw error;
+}
+
+/**
+ * Decides, sends, then stores. onFiring and onCleared each send one email (they throw on failure).
+ * The stored state changes only after the send has returned, so a send that throws leaves the old state in place.
+ * Returns the emit kind that was sent, or null.
+ */
+export async function causeAlert(sb, name, firing, { onFiring, onCleared }) {
+  const last = await causeRead(sb, name);
+  const decision = causeDecision(last, firing);
+  if (decision.emit === 'firing') await onFiring();
+  if (decision.emit === 'cleared') await onCleared();
+  if (decision.nextState !== last) await causeWrite(sb, name, decision.nextState);
   return decision.emit;
 }

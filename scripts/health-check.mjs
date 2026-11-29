@@ -13,7 +13,7 @@ import { sendAlert } from './lib/alert.mjs';
 import { socialCauses, alertDecision, SOCIAL_WORKFLOW, SOCIAL_SUCCESS_MAX_HOURS } from './lib/social-alerts.mjs';
 import { zeroArticleAlert } from './lib/zero-article.mjs';
 import { LIMITS } from './lib/quota-guard.mjs';
-import { causeShouldEmit } from './lib/cause-alert.mjs';
+import { causeAlert } from './lib/cause-alert.mjs';
 import { alertTestRequested, alertTestMessage } from './lib/alert-test.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -113,21 +113,24 @@ try {
   if (!data) {
     console.log('[2] /guides (/blog) freshness: NO published guides at all');
     failures.push('guides-stale');
-    if (await causeShouldEmit(sb, 'guides-stale', true)) await sendAlert(
+    await causeAlert(sb, 'guides-stale', true, {
+      onFiring: () => sendAlert(
       '⚠️ BOI Health Alert — /guides has no published guides',
       `The guides table returned zero published rows. /blog redirects to /guides, so both pages are empty.\n\nCheck generate-guide-weekly.yml and the guides table directly.`
-    );
+      ),
+      onCleared: () => sendAlert('✅ BOI Health — /guides has published guides again', 'Published guides are back. The empty-/guides alert is cleared.'),
+    });
   } else {
     const ageDays = (Date.now() - new Date(data.published_at).getTime()) / 86_400_000;
     console.log(`[2] /guides (/blog) freshness: last guide ${ageDays.toFixed(1)} days ago (${data.slug})`);
-    const guidesEmit = await causeShouldEmit(sb, 'guides-stale', ageDays > 14);
-    if (ageDays > 14) {
-      failures.push('guides-stale');
-      if (guidesEmit) await sendAlert(
+    await causeAlert(sb, 'guides-stale', ageDays > 14, {
+      onFiring: () => sendAlert(
         '⚠️ BOI Health Alert — /guides stale',
         `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}).\n\nThreshold: 14 days (two missed weekly guide runs). /blog redirects here.\n\nCheck generate-guide-weekly.yml runs and /admin/pending for guide-format drafts.`
-      );
-    }
+      ),
+      onCleared: () => sendAlert('✅ BOI Health — /guides is current again', `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}). The 14-day threshold is met again.`),
+    });
+    if (ageDays > 14) failures.push('guides-stale');
   }
 } catch (e) {
   console.error('[2] guides freshness check failed:', e.message);
@@ -467,16 +470,16 @@ try {
   if (error) throw error;
   const verdict = zeroArticleAlert(runRows?.[0] ?? null);
   console.log(`[9b] Latest generation run: ${verdict.reason}`);
-  const zeroEmit = await causeShouldEmit(sb, 'zero-articles-run', verdict.alert);
-  if (verdict.alert) {
-    failures.push('zero-articles-run');
-    if (zeroEmit) await sendAlert(
+  await causeAlert(sb, 'zero-articles-run', verdict.alert, {
+    onFiring: () => sendAlert(
       '⚠️ BOI Health Alert — Generation run published no articles',
       `${verdict.reason}.
 
 Check GitHub Actions → generate-drafts.yml for the run and its gate results.`
-    );
-  }
+    ),
+    onCleared: () => sendAlert('✅ BOI Health — generation runs publish again', `Latest generation run: ${verdict.reason}.`),
+  });
+  if (verdict.alert) failures.push('zero-articles-run');
 } catch (e) {
   console.error('[9b] zero-article check failed:', e.message);
   failures.push('zero-article-check-error');
