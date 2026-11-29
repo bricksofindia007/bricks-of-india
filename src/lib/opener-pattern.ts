@@ -41,3 +41,40 @@ export function reusedOpener(body: string, recentBodies: string[]): string | nul
 
 export const OPENER_FEEDBACK =
   'Your opening sentence is the same as one used in a recent article. Rewrite ONLY the opening sentence so it is new to this piece. BOI voice openers, wallet lines included, are fine.';
+
+// Gate 8 (opener uniqueness) and the prompt share one similarity test, so they cannot drift apart.
+export const OPENER_SIMILARITY_THRESHOLD = 0.85;
+
+export function levenshtein(a: string, b: string): number {
+  const m = a.length, n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, (_, i) => [i]);
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = a[i - 1] === b[j - 1]
+        ? dp[i - 1][j - 1]
+        : 1 + Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]);
+    }
+  }
+  return dp[m][n];
+}
+
+/** Gate 8's normal form: the first paragraph, lower case, set numbers and punctuation removed, at most 55 characters. */
+export function normalizeOpenerForSimilarity(body: string): string {
+  return (body.split(/\n\n/)[0] ?? body)
+    .slice(0, 150)
+    .toLowerCase()
+    .replace(/\b\d{4,6}\b/g, '')
+    .replace(/\d+/g, '')
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 55);
+}
+
+/** True when two normal forms are at least OPENER_SIMILARITY_THRESHOLD alike (the Gate 8 test). */
+export function openersSimilar(a: string, b: string): boolean {
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return false;
+  return 1 - levenshtein(a, b) / maxLen >= OPENER_SIMILARITY_THRESHOLD;
+}

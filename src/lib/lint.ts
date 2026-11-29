@@ -6,7 +6,9 @@
 import { unverifiedSetCitations } from './set-identity';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-import { reusedOpener, RECENT_OPENERS_WINDOW } from './opener-pattern';
+import { reusedOpener, levenshtein as _levenshtein, normalizeOpenerForSimilarity as _normalizeOpener, OPENER_SIMILARITY_THRESHOLD } from './opener-pattern';
+export { OPENER_SIMILARITY_THRESHOLD };
+import { recentOpeners, type RecentOpeners } from './recent-openers';
 import { nonStandardAffiliateMentions } from './affiliate-disclosure';
 import { g19Hits } from './g19';
 export const WORD_COUNT_TARGETS: Record<string, { pass: [number, number]; fail: [number, number] }> = {
@@ -76,6 +78,7 @@ export type LintOptions = {
                              // drafts linted in one batch before either is written can share an
                              // opener and both pass (same-batch race, found in 2026-07-02 audit).
                              // Callers looping over a batch should push each accepted body here.
+  recentOpeners?: RecentOpeners; // Gate 12: the list the caller already read (one query per generation); read here when absent.
 };
 
 // ── Set reference extraction ──────────────────────────────────────────────────
@@ -146,52 +149,22 @@ export function extractSetNameCandidates(body: string): string[] {
 // the shared template prefix for comparison. Levenshtein similarity >= 85%
 // against any recent article's normalized opener is a hard gate failure.
 
-function _levenshtein(a: string, b: string): number {
-  const m = a.length, n = b.length;
-  const dp: number[][] = Array.from({ length: m + 1 }, (_, i) => [i]);
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      dp[i][j] = a[i - 1] === b[j - 1]
-        ? dp[i - 1][j - 1]
-        : 1 + Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]);
-    }
-  }
-  return dp[m][n];
-}
-
-function _normalizeOpener(body: string): string {
-  return (body.split(/\n\n/)[0] ?? body)
-    .slice(0, 150)
-    .toLowerCase()
-    .replace(/\b\d{4,6}\b/g, '')   // strip set numbers first
-    .replace(/\d+/g, '')            // strip remaining digits
-    .replace(/[^\w\s]/g, ' ')       // strip punctuation
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 55);
-}
 
 /** Gate 12 (round 11 D1): the opening sentence of the last RECENT_OPENERS_WINDOW published articles
  * (news, reviews and guides together, newest first) plus drafts accepted earlier in this run. */
-export async function gateRecentOpener(body: string, sb: SupabaseClient, batchOpeners?: string[]): Promise<LintGateResult> {
-  const n = RECENT_OPENERS_WINDOW;
-  const res = await Promise.all(['news_articles', 'reviews', 'guides'].map((t) =>
-    sb.from(t).select('content, published_at').not('published_at', 'is', null).order('published_at', { ascending: false }).limit(n)));
-  const err = res.find((r) => r.error)?.error;
-  if (err) return { pass: true, severity: 'warn', reason: `gate 12 recent-opener query failed — check DEGRADED to batch-only: ${err.message}` };
-  const recent = res.flatMap((r) => (r.data ?? []) as { content: string | null; published_at: string }[])
-    .sort((a, b) => b.published_at.localeCompare(a.published_at)).slice(0, n).map((r) => r.content ?? '');
-  const hit = reusedOpener(body, [...(batchOpeners ?? []), ...recent]);
+export async function gateRecentOpener(body: string, sb: SupabaseClient, batchOpeners?: string[], recent?: RecentOpeners): Promise<LintGateResult> {
+  const list = recent ?? await recentOpeners(sb);
+  if (list.error) return { pass: true, severity: 'warn', reason: `gate 12 recent-opener query failed — check DEGRADED to batch-only: ${list.error}` };
+  const hit = reusedOpener(body, [...(batchOpeners ?? []), ...list.bodies]);
   return hit ? { pass: false, severity: 'fail', reason: `opener used in a recent article: "${hit.slice(0, 80)}"` } : { pass: true, severity: 'ok' };
 }
 
-export const OPENER_SIMILARITY_THRESHOLD = 0.85;
 
 export async function gateOpenerUniqueness(
   body: string,
   sb: SupabaseClient,
   batchOpeners?: string[],
+  recent?: RecentOpeners,
 ): Promise<LintGateResult> {
   const candidate = _normalizeOpener(body);
   if (candidate.length < 20) return { pass: true, severity: 'ok' };
@@ -219,48 +192,13 @@ export async function gateOpenerUniqueness(
     if (hit) return hit;
   }
 
+  // The corpus (last 30 of news, guides and reviews) is read once per generation, in recent-openers.ts.
+  const list = recent ?? await recentOpeners(sb);
+  // A query error is infrastructure failure, not "no duplicates": do not hard-fail the draft, but surface a warn.
+  if (list.error) return { pass: true, severity: 'warn', reason: `gate 8 corpus query failed — duplicate check DEGRADED to batch-only: ${list.error}` };
+
   try {
-    // Nav & Content Overhaul (2026-08-09): blog_posts is now dormant (no
-    // format resolves there anymore, see publish-draft.ts resolveTarget) --
-    // checking it here would compare against a corpus that stops growing,
-    // increasingly useless for catching REUSE of a RECENT template. Swapped
-    // for guides, since §5 turns on weekly Guides generation through this
-    // same gate for the first time and it needs the same opener-uniqueness
-    // protection news/review/opinion already had.
-    //
-    // BOI Fix Brief (2026-08-24), Phase 2.2: that last comment overstated
-    // reality -- confirmed via full git history, `reviews` was NEVER
-    // queried here, in any version of this file. A review draft's opener
-    // was checked against recent news/guides content (which would never
-    // match, different subject matter) but never against OTHER REVIEWS --
-    // exactly where the "worth ₹X" verdict-template reuse the CQS report
-    // flagged would occur. Root cause of the 100%-identical-opener
-    // warnings clustered on that template: not a threshold problem, Gate 8
-    // structurally never had a chance to catch same-format review-opener
-    // reuse at all. Added.
-    const [newsRes, guidesRes, reviewsRes] = await Promise.all([
-      sb.from('news_articles').select('content').order('created_at', { ascending: false }).limit(30),
-      sb.from('guides').select('content').order('published_at', { ascending: false }).limit(30),
-      sb.from('reviews').select('content').order('created_at', { ascending: false }).limit(30),
-    ]);
-
-    // A query error is infrastructure failure, not "no duplicates". Do not
-    // hard-fail the draft on infra (that would block publishing on a flaky
-    // read), but do NOT silently pass either — surface a warn so the gate
-    // state is visible in lint_result telemetry. (Was: bare catch → pass:ok,
-    // i.e. fully fail-open and invisible. 2026-07-02 audit item.)
-    if (newsRes.error || guidesRes.error || reviewsRes.error) {
-      const msg = newsRes.error?.message ?? guidesRes.error?.message ?? reviewsRes.error?.message ?? 'unknown';
-      return { pass: true, severity: 'warn', reason: `gate 8 corpus query failed — duplicate check DEGRADED to batch-only: ${msg}` };
-    }
-
-    const rows: string[] = [
-      ...((newsRes.data ?? []).map((r: { content: string }) => r.content)),
-      ...((guidesRes.data ?? []).map((r: { content: string | null }) => r.content ?? '')),
-      ...((reviewsRes.data ?? []).map((r: { content: string | null }) => r.content ?? '')),
-    ];
-
-    for (const row of rows) {
+    for (const row of list.gate8Bodies) {
       const hit = compare(row, 'recent published article');
       if (hit) return hit;
     }
@@ -704,10 +642,10 @@ ${body}`);
 
       // Gate 8: Opener uniqueness — hard fail if opener template reused across
       // recent articles (catches "Your wallet called. It wants to discuss…" family).
-      openerUniquenessGate = await gateOpenerUniqueness(body, sb, options.batchOpeners);
+      openerUniquenessGate = await gateOpenerUniqueness(body, sb, options.batchOpeners, options.recentOpeners);
       if (!openerUniquenessGate.pass) overallPass = false;
 
-      openerPatternGate = await gateRecentOpener(body, sb, options.batchOpeners);
+      openerPatternGate = await gateRecentOpener(body, sb, options.batchOpeners, options.recentOpeners);
       if (!openerPatternGate.pass) overallPass = false;
 
       // Gate 9: Duplicate content by set_number/topic-stem — news format only
