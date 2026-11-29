@@ -1,4 +1,4 @@
-// Order 1953 item 4b. Runs async work over a list with a fixed number of requests in flight at once.
+// Runs async work over a list with a fixed number of requests in flight at once.
 // Results keep the input order. The first error rejects the whole call (no partial result is returned).
 
 export async function mapWithConcurrency<T, R>(

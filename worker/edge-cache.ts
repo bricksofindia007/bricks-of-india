@@ -16,7 +16,7 @@ export const SET_PAGE_EDGE_TTL_SECONDS = 60 * 60;
 export const PUBLISH_SENSITIVE_TTL_SECONDS = 5 * 60;
 
 /**
- * Order 1953 item 4a. The /sets list is stored for 2 hours (it was 1 hour, the set-page time). For one more hour after
+ * The /sets list is stored for 2 hours (it was 1 hour, the set-page time). For one more hour after
  * that the stored copy is still served, and a fresh copy is fetched in the background. Worst case a list price is about
  * 3 hours old, far inside the 48 h limit. Prices on the list come from the 24 h scrape, as before.
  */
@@ -103,7 +103,7 @@ export function versionedCacheUrl(canonical: string, version: string | undefined
 }
 export const SETS_LIST_PARAMS: Record<string, (value: string) => boolean> = {
   page: (v) => /^[1-9]\d*$/.test(v) && Number(v) <= SETS_LIST_MAX_CACHED_PAGE,
-  // Order 1953 item 4a: the page filters on the theme name as written (e.g. "Star Wars"), so names with spaces are accepted.
+  // the page filters on the theme name as written (e.g. "Star Wars"), so names with spaces are accepted.
   // Length and character set are bounded, so the cache key space stays limited.
   theme: (v) => /^[A-Za-z0-9][A-Za-z0-9 .&'-]{0,79}$/.test(v),
   sort: (v) => ['newest', 'price_asc', 'price_desc', 'pieces', 'price-asc', 'price-desc'].includes(v),
@@ -218,7 +218,7 @@ export async function handleWithEdgeCache(
   }
   const ignoreNoStore = isSetsList || options.ignoreOriginNoStore === true;
   const ttl = options.ttlOverride ?? (isSetsList ? SETS_LIST_EDGE_TTL_SECONDS : routeClass(pathname).ttl);
-  // Order 1953 item 4a: the /sets list keeps a stale window after its TTL; the copy is served while a fresh one is fetched.
+  // the /sets list keeps a stale window after its TTL; the copy is served while a fresh one is fetched.
   const staleWindow = isSetsList && options.ttlOverride === undefined ? SETS_LIST_STALE_WINDOW_SECONDS : 0;
   const key = new Request(versionedCacheUrl(canonicalCacheUrl(request.url), options.cacheVersion), { method: 'GET' });
   const hit = await store.match(key);

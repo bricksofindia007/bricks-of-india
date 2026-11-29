@@ -68,7 +68,7 @@ describe('the /sets list at the edge', () => {
     const { response, puts, originCalls } = await run('/sets');
     expect(originCalls).toBe(1);
     expect(puts.length).toBe(1);
-    // Order 1953 item 4a: 2 h edge time plus a 1 h stale window (see tests/release-4-speed.test.ts).
+    // 2 h edge time plus a 1 h stale window (see tests/release-4-speed.test.ts).
     const stored = SETS_LIST_EDGE_TTL_SECONDS + SETS_LIST_STALE_WINDOW_SECONDS;
     expect(puts[0].cacheControl).toBe(`public, s-maxage=${stored}, max-age=${stored}`);
     expect(response.headers.get('x-boi-edge-cache')).toBe('miss');

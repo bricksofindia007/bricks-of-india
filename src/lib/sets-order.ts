@@ -1,4 +1,4 @@
-// Order 1953 item 4b. The default /sets order: every set, newest first, read in parallel pages instead of one page after
+// The default /sets order: every set, newest first, read in parallel pages instead of one page after
 // another (27 pages in series before). The count is read first, so the page offsets are known. The order is the same as
 // before: year descending, then set number descending (both unique together, so the result is deterministic).
 import type { SupabaseClient } from '@supabase/supabase-js';
