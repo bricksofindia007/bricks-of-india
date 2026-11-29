@@ -123,10 +123,16 @@ def sanitize_script(raw: str) -> str:
 _RUPEE_AMOUNT_RE = re.compile(r"₹\s*(\d{1,3}(?:,\d{2,3})*)(?:\.(\d+))?")
 
 
+def spoken_whole_rupees(whole: int) -> str:
+    """The spoken form of a whole-rupee amount, shortened. num2words writes a comma after
+    'thousand' and an 'and' before the last group, and the voice says both as extra words. The budget's price phrase
+    ('one thousand three hundred forty nine rupees') has neither. Same words, same figures, one word shorter."""
+    return num2words(whole, lang="en").replace(", ", " ").replace(" and ", " ")
+
 def normalize_currency_for_tts(script: str) -> str:
     def replace(m: re.Match) -> str:
         whole = int(m.group(1).replace(",", ""))
-        words = num2words(whole, lang="en")
+        words = spoken_whole_rupees(whole)
         if m.group(2):
             paise_words = num2words(int(m.group(2)), lang="en")
             return f"{words} rupees and {paise_words} paise"
