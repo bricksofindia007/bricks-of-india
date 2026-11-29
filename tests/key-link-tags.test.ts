@@ -10,11 +10,11 @@ const root = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
 describe('keyEvents flag', () => {
-  it('is off', () => {
-    expect(FEATURE_FLAGS.keyEvents).toBe(false);
+  it('is on (release 4, owner 29 Nov 2026)', () => {
+    expect(FEATURE_FLAGS.keyEvents).toBe(true);
   });
-  it('the Python flag file agrees (off)', () => {
-    expect(read('config/feature_flags.py')).toMatch(/"key_events": False/);
+  it('the Python flag file agrees (on)', () => {
+    expect(read('config/feature_flags.py')).toMatch(/"key_events": True/);
   });
 });
 
@@ -44,9 +44,16 @@ describe('trackEvent gate', () => {
   it('sends nothing for the YouTube and Instagram link events while the flag is off', () => {
     const gtag = vi.fn();
     (globalThis as { window?: unknown }).window = { gtag };
-    trackEvent('click_youtube', { location: 'footer_connect' });
-    trackEvent('click_instagram', { location: 'about_hero' });
-    expect(gtag).not.toHaveBeenCalled();
+    const flags = FEATURE_FLAGS as { keyEvents: boolean };
+    const was = flags.keyEvents;
+    flags.keyEvents = false;
+    try {
+      trackEvent('click_youtube', { location: 'footer_connect' });
+      trackEvent('click_instagram', { location: 'about_hero' });
+      expect(gtag).not.toHaveBeenCalled();
+    } finally {
+      flags.keyEvents = was;
+    }
   });
 
   it('records every Meet the founder click while the flag is off (owner decision, 27 Oct 11:19)', () => {
