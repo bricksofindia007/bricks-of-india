@@ -1067,6 +1067,8 @@ def get_recent_scripts_excluding(sb, exclude_id: str, n: int = 30) -> list[str]:
 # tightened to 90-110 on 2026-07-06 but this budget was never revisited.
 # Extra margin while the fixed retry note proves itself in production.
 MAX_GENERATION_ATTEMPTS = 6
+# A provider outage stops the run. Only gate exhaustion (exit 1) moves on to another set.
+EXIT_PROVIDER_OUTAGE = 3
 
 # Root-cause fix, 2026-07-09 (Abhinav, explicit): this used to be a single
 # static RETRY_NOTE -- "must be under 125 words" -- written 2026-07-05 for
@@ -1208,7 +1210,7 @@ def build_escalation_note(report: gates.GateReport, remediation_attempted: str) 
     }
 
 
-def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport, str, int | None, int | None]:
+def run_gates_with_one_retry(sb, candidate: dict, max_attempts: int = MAX_GENERATION_ATTEMPTS, send_skip_email: bool = True) -> tuple[str, gates.GateReport, str, int | None, int | None]:
     """Returns (sanitized_script, gate_report, provider, input_tokens,
     output_tokens) -- provider/token fields added 2026-08-19, see
     ScriptGenResult's docstring."""
@@ -1221,7 +1223,7 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
     retry_note = None
     report = None
     provider_error: BothProvidersFailedError | None = None
-    for attempt in range(1, MAX_GENERATION_ATTEMPTS + 1):
+    for attempt in range(1, max_attempts + 1):
         try:
             raw_script = generate_script(candidate["title"], candidate["price_inr"], candidate.get("pieces"), candidate.get("theme"), retry_note=retry_note, set_number=candidate.get("set_number"))
         except BothProvidersFailedError as e:
@@ -1234,10 +1236,10 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
             # outage) and retry, same as any other gate failure, still
             # bounded by MAX_GENERATION_ATTEMPTS.
             provider_error = e
-            print(f"Both providers failed on attempt {attempt}/{MAX_GENERATION_ATTEMPTS}: {e}", file=sys.stderr)
-            if attempt < MAX_GENERATION_ATTEMPTS:
+            print(f"Both providers failed on attempt {attempt}/{max_attempts}: {e}", file=sys.stderr)
+            if attempt < max_attempts:
                 _retry_backoff_sleep(attempt, provider_failure=True)
-                print(f"Regenerating (attempt {attempt + 1}/{MAX_GENERATION_ATTEMPTS})...", file=sys.stderr)
+                print(f"Regenerating (attempt {attempt + 1}/{max_attempts})...", file=sys.stderr)
                 continue
             # Final attempt, still a provider outage: break instead of the
             # old sys.exit(1) here (issue #97) -- that used to skip the
@@ -1272,10 +1274,10 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
         for r in report.results:
             if not r.passed:
                 print(f"  {r.gate}: {r.reason}", file=sys.stderr)
-        if attempt < MAX_GENERATION_ATTEMPTS:
+        if attempt < max_attempts:
             retry_note = _build_retry_note(report)
             _retry_backoff_sleep(attempt)
-            print(f"Regenerating (attempt {attempt + 1}/{MAX_GENERATION_ATTEMPTS})...", file=sys.stderr)
+            print(f"Regenerating (attempt {attempt + 1}/{max_attempts})...", file=sys.stderr)
 
     if provider_error is not None:
         # Issue #97 fix (2026-08-30): the loop ended via break on a final-
@@ -1291,15 +1293,15 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
             candidate_title = candidate.get("title") or "today's candidate"
             notifier_mod.send_skip_notification(
                 reason=f"Script for {candidate_title!r} could not be generated -- both providers "
-                       f"(Gemini and Groq/Cerebras) were unavailable on attempt {MAX_GENERATION_ATTEMPTS}/{MAX_GENERATION_ATTEMPTS}: {provider_error}",
+                       f"(Gemini and Groq/Cerebras) were unavailable on attempt {max_attempts}/{max_attempts}: {provider_error}",
                 candidate_title=candidate.get("title"),
                 gate_failures=None,
             )
         except Exception as exc:
             print(f"WARN: failed to send skip notification for provider outage: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(EXIT_PROVIDER_OUTAGE)
 
-    print(f"ERROR: script failed gates {MAX_GENERATION_ATTEMPTS} times. Aborting, not publishing.", file=sys.stderr)
+    print(f"ERROR: script failed gates {max_attempts} times. Aborting, not publishing.", file=sys.stderr)
     for r in report.results:
         status = "PASS" if r.passed else "FAIL"
         print(f"  [{status}] {r.gate}: {r.reason}", file=sys.stderr)
@@ -1322,7 +1324,8 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
         )
         gate_failures = [f"{g['gate']}: {g['what_it_caught']} ({g['technical_reason']})" for g in note["gates"]]
         candidate_title = candidate.get("title") or "today's candidate"
-        notifier_mod.send_skip_notification(
+        if send_skip_email:
+            notifier_mod.send_skip_notification(
             reason=f"Script for {candidate_title!r} failed quality gates {MAX_GENERATION_ATTEMPTS} times in a row -- no video produced today.",
             candidate_title=candidate.get("title"),
             gate_failures=gate_failures,
@@ -1330,7 +1333,10 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
     except Exception as exc:
         print(f"WARN: failed to send skip notification for exhausted gate retries: {exc}", file=sys.stderr)
 
-    sys.exit(1)
+    # The failed gates travel with the exit, so the next-set loop can name them in its one summary email.
+    _exhausted = SystemExit(1)
+    _exhausted.gate_report = report
+    raise _exhausted
 
 
 # ── STEP 6: TTS ─────────────────────────────────────────────────────────────────
@@ -3039,7 +3045,26 @@ def main() -> None:
         print(f"Selected: {candidate['title']} ({candidate['product_url']})")
         print(f"Using {len(image_paths)} studio image(s) for this render.")
 
-        script, report, script_provider, script_input_tokens, script_output_tokens = run_gates_with_one_retry(sb, candidate)
+        if args.url:
+            script, report, script_provider, script_input_tokens, script_output_tokens = run_gates_with_one_retry(sb, candidate)
+        else:
+            # A set that fails its gates rests for 30 minutes and the run tries the next set, within the run's AI call limit.
+            # A provider outage stops the run.
+            import next_set
+            import notifier as notifier_mod
+            _budget = run_budget()
+            first = candidate
+            candidate, image_paths, (script, report, script_provider, script_input_tokens, script_output_tokens) = next_set.run_with_next_set(
+                candidates, idx,
+                lambda c, max_attempts, send_skip_email: run_gates_with_one_retry(sb, c, max_attempts=max_attempts, send_skip_email=send_skip_email),
+                lambda c: image_paths if c is first else resolve_candidate_images(c),
+                MIN_STUDIO_IMAGES,
+                lambda: datetime.now(timezone.utc),
+                print,
+                calls_left=lambda: _budget["maxCalls"] - _budget["calls"],
+                notify=lambda reason, gate_failures: notifier_mod.send_skip_notification(reason=reason, candidate_title=None, gate_failures=gate_failures),
+                max_attempts=MAX_GENERATION_ATTEMPTS,
+            )
         _mark("script_generation_and_gates")
         print("\n--- SCRIPT ---")
         print(script)
