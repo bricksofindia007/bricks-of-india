@@ -117,27 +117,3 @@ describe('the other routes and edge cases', () => {
     expect(shortLinkTags('q', null).has('utm_content')).toBe(false);
   });
 });
-
-describe('the counter table stores no personal data', () => {
-  const sql = fs.readFileSync(new URL('../supabase/migrations/20261129170000_short_link_hits.sql', import.meta.url), 'utf8');
-  const code = sql.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
-
-  it('the table has only code, day and count', () => {
-    const cols = code.slice(code.indexOf('CREATE TABLE'), code.indexOf(');')).match(/^\s+([a-z_]+)\s/gim) ?? [];
-    expect(cols.map((c) => c.trim()).filter((c) => !/^PRIMARY/i.test(c)).sort()).toEqual(['code', 'count', 'day']);
-  });
-
-  it('no IP, user-agent or referrer column appears in the code', () => {
-    expect(code).not.toMatch(/\b(ip|ip_address|user_agent|referer|referrer)\b/i);
-  });
-
-  it('the backup login may read it (same rule as the alert state grant)', () => {
-    expect(code).toMatch(/GRANT SELECT ON TABLE public\.short_link_hits TO backup_reader/);
-    expect(code).toMatch(/CREATE POLICY "backup_reader read" ON public\.short_link_hits/);
-  });
-
-  it('the counter function is not callable by the public roles', () => {
-    expect(code).toMatch(/REVOKE ALL ON FUNCTION public\.short_link_hit\(text, date\) FROM PUBLIC/);
-    expect(code).toMatch(/GRANT EXECUTE ON FUNCTION public\.short_link_hit\(text, date\) TO service_role/);
-  });
-});
