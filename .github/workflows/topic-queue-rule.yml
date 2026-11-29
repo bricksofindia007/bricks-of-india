@@ -1,0 +1,44 @@
+name: Daily topic-queue rule
+
+# Rejects stale news drafts and review drafts with no in-stock listing. Dry run unless apply is set.
+# A backup of every row that would change is written first and kept as a workflow artifact.
+on:
+  schedule:
+    - cron: '45 4 * * *'   # daily
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Apply the rejections (false = dry run only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  topic-queue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Run the rule
+        run: |
+          APPLY_FLAG=""
+          if [ "${{ inputs.apply }}" = "true" ]; then APPLY_FLAG="--apply"; fi
+          node scripts/ci/topic-queue-rule.mjs $APPLY_FLAG --backup=topic-queue-backup.json
+      - name: Keep the backup
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: topic-queue-backup
+          path: topic-queue-backup.json
+          if-no-files-found: ignore
+          retention-days: 30
