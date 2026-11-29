@@ -1,8 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bricks-of-india",
-  // Wrapper entry: runs the generated OpenNext worker behind the edge cache. With BOI_EDGE_CACHE "0" (below)
-  // it passes every request straight through, so production behaves as before.
+  // Wrapper entry: runs the generated OpenNext worker behind the edge cache. With BOI_EDGE_CACHE "1" (production,
+  // see vars below) the edge cache serves stored copies; with "0" every request passes straight through.
   "main": "worker/entry.ts",
   // Set to today's date rather than pinned to the documented-template
   // minimum -- Cloudflare's guidance is to use the latest date to maximize

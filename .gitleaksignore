@@ -1,5 +1,5 @@
-# Gitleaks ignores, release 4 (order 1984, B4). Each line is one finding from secret-scan run 46232194061 that Chat
-# judged not live: a test fixture, the public IndexNow key, or content hashes. Fingerprints only; no values.
+# Findings from secret-scan run 46232194061 reviewed as not live: a test fixture, the public IndexNow key, content hashes.
+# Fingerprints only.
 14ac9abcb8b1c2f46da1400f4e2211cd5c7b370d:src/lib/indexnow.ts:generic-api-key:18
 1fef0117e22e781df12c469dcd02137e755d5500:tests/keepalive-worker.test.ts:generic-api-key:9
 47450e108ef2468cba15064afbb086b48168eda9:supabase/data-fixes/455-mybrickhouse-to-legoin-content.sql:generic-api-key:16
