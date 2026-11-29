@@ -46,3 +46,33 @@ describe('onlyVersionParity', () => {
     expect(bad.prodOnly).toEqual(['20990101000000']);
   });
 });
+
+// A7 item 1: the three cases with the target's ledger and the repo's versions passed in.
+describe('selectOnlyVersion with the ledger (A7 item 1)', () => {
+  const repoVersions = ['20261022180000', '20261026100000', '20261026140000'];
+  const applied = ['20261022180000'];
+
+  it('pending on this target: applied, as before', () => {
+    const r = selectOnlyVersion({ pendingMigrations: pending, onlyVersion: '20261026100000', versionOf, appliedVersions: applied, repoVersions });
+    expect(r.apply).toEqual(['20261026100000_run_retention_stock_state.sql']);
+    expect(r.alreadyApplied).toBeUndefined();
+  });
+
+  it('already on this target (in the ledger and the repo): passes with nothing applied', () => {
+    const pendingNow = pending.filter((f) => !f.startsWith('20261022180000'));
+    const r = selectOnlyVersion({ pendingMigrations: pendingNow, onlyVersion: '20261022180000', versionOf, appliedVersions: applied, repoVersions });
+    expect(r.alreadyApplied).toBe(true);
+    expect(r.apply).toEqual([]);
+    expect(r.error).toBeUndefined();
+  });
+
+  it('neither in the repo nor pending: refused, as before', () => {
+    const r = selectOnlyVersion({ pendingMigrations: pending, onlyVersion: '20261099000000', versionOf, appliedVersions: applied, repoVersions });
+    expect(r.error).toMatch(/found 0/);
+  });
+
+  it('in the ledger but with no repo file: refused (not an already-applied pass)', () => {
+    const r = selectOnlyVersion({ pendingMigrations: pending, onlyVersion: '20250101000000', versionOf, appliedVersions: ['20250101000000'], repoVersions });
+    expect(r.error).toMatch(/found 0/);
+  });
+});

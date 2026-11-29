@@ -218,8 +218,13 @@ async function main() {
   }
 
   // ONLY_VERSION (order 0010 item 8): apply exactly one named pending migration; every other pending migration stays held.
-  const only = selectOnlyVersion({ pendingMigrations: p.pendingMigrations, onlyVersion: process.env.ONLY_VERSION, versionOf });
+  const only = selectOnlyVersion({ pendingMigrations: p.pendingMigrations, onlyVersion: process.env.ONLY_VERSION, versionOf, appliedVersions, repoVersions: migrations.map(versionOf) });
   if (only.error) throw new Error(only.error);
+  // Already on this target's ledger (A7 item 1): one plain line, nothing applied, the job passes. The production job still runs on its own target.
+  if (only.alreadyApplied) {
+    say(`only_version ${String(process.env.ONLY_VERSION).trim()}: already applied on ${TARGET}; nothing to apply`);
+    return;
+  }
   const heldOnly = only.held;
   p.pendingMigrations = only.apply;
   say(`## db-migrate: ${TARGET} (${MODE}${SCOPE === 'migrations' ? ', migrations only' : ''}${SCOPE === 'fixes' ? ', fixes only' : ''})`);
