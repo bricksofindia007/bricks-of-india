@@ -7,6 +7,8 @@ const TOYCRA = storeDisplayName('toycra');
 const LEGO_IN = storeDisplayName('mybrickhouse');
 
 
+import { INDIA_COMPARISON_EXAMPLES } from '../india-comparisons';
+
 export const VOICE_EXAMPLES = `ANTI-FABRICATION RULES (HIGHEST PRIORITY — VIOLATIONS WILL BE REJECTED):
 
 1. NEVER invent set names, set numbers, themes, or product specifications.
@@ -52,7 +54,7 @@ a legendary Pokemon Jirachi figure, and a Panchatantra Ideas set."
 sets. This kind of content cannot ship.]
 
 INDIA PARAGRAPH MARKER DISCIPLINE:
-- The relatable Indian comparison (biryani/chai/EMI/Spotify/Netflix/petrol/mango)
+- The relatable Indian comparison (${INDIA_COMPARISON_EXAMPLES})
   MUST appear INSIDE the <!-- INDIA_PARAGRAPH --> block, not earlier in the body.
 - The marker block contains FOUR things in this order:
   1. INR price, or exactly "Official Indian pricing hasn't been announced yet." if there is no Indian price (never an estimate)
