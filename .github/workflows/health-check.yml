@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '30 2 * * *'  # 02:30 UTC = 08:00 IST
   workflow_dispatch:
+    inputs:
+      alert_test:
+        description: 'Send one TEST email through the alert sender and exit (writes no alert state)'
+        type: boolean
+        default: false
 
 jobs:
   health-check:
@@ -35,4 +40,5 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           YOUTUBE_CLIENT_SECRETS: ${{ secrets.YOUTUBE_CLIENT_SECRETS }}
+          ALERT_TEST: ${{ inputs.alert_test }}
         run: node scripts/health-check.mjs

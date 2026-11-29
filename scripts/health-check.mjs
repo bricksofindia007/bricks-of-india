@@ -13,6 +13,9 @@ import { sendAlert } from './lib/alert.mjs';
 import { socialCauses, alertDecision, SOCIAL_WORKFLOW, SOCIAL_SUCCESS_MAX_HOURS } from './lib/social-alerts.mjs';
 import { zeroArticleAlert } from './lib/zero-article.mjs';
 import { LIMITS } from './lib/quota-guard.mjs';
+import { causeAlert } from './lib/cause-alert.mjs';
+import { sendAlertChecked } from './lib/alert.mjs';
+import { alertTestRequested, alertTestMessage } from './lib/alert-test.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -48,6 +51,19 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
 }
 
 const sb = createClient(SUPABASE_URL, SERVICE_KEY);
+
+// alert_test input (manual runs only): one TEST email through the same sender, then exit. No alert state is read or written.
+if (alertTestRequested(process.env)) {
+  const msg = alertTestMessage(new Date());
+  try {
+    const sent = await sendAlertChecked(msg.subject, msg.body);
+    console.log(sent ? '[alert-test] one TEST email sent through the alert sender; no alert state written.' : '[alert-test] test mode: nothing sent; no alert state written.');
+    process.exit(0);
+  } catch (e) {
+    console.error(`[alert-test] ${e.message}`);
+    process.exit(1);
+  }
+}
 
 const failures = [];
 
@@ -103,20 +119,24 @@ try {
   if (!data) {
     console.log('[2] /guides (/blog) freshness: NO published guides at all');
     failures.push('guides-stale');
-    await sendAlert(
+    await causeAlert(sb, 'guides-stale', true, {
+      onFiring: () => sendAlertChecked(
       '⚠️ BOI Health Alert — /guides has no published guides',
       `The guides table returned zero published rows. /blog redirects to /guides, so both pages are empty.\n\nCheck generate-guide-weekly.yml and the guides table directly.`
-    );
+      ),
+      onCleared: () => sendAlertChecked('✅ BOI Health — /guides has published guides again', 'Published guides are back. The empty-/guides alert is cleared.'),
+    });
   } else {
     const ageDays = (Date.now() - new Date(data.published_at).getTime()) / 86_400_000;
     console.log(`[2] /guides (/blog) freshness: last guide ${ageDays.toFixed(1)} days ago (${data.slug})`);
-    if (ageDays > 14) {
-      failures.push('guides-stale');
-      await sendAlert(
+    await causeAlert(sb, 'guides-stale', ageDays > 14, {
+      onFiring: () => sendAlertChecked(
         '⚠️ BOI Health Alert — /guides stale',
         `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}).\n\nThreshold: 14 days (two missed weekly guide runs). /blog redirects here.\n\nCheck generate-guide-weekly.yml runs and /admin/pending for guide-format drafts.`
-      );
-    }
+      ),
+      onCleared: () => sendAlertChecked('✅ BOI Health — /guides is current again', `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}). The 14-day threshold is met again.`),
+    });
+    if (ageDays > 14) failures.push('guides-stale');
   }
 } catch (e) {
   console.error('[2] guides freshness check failed:', e.message);
@@ -456,15 +476,16 @@ try {
   if (error) throw error;
   const verdict = zeroArticleAlert(runRows?.[0] ?? null);
   console.log(`[9b] Latest generation run: ${verdict.reason}`);
-  if (verdict.alert) {
-    failures.push('zero-articles-run');
-    await sendAlert(
+  await causeAlert(sb, 'zero-articles-run', verdict.alert, {
+    onFiring: () => sendAlertChecked(
       '⚠️ BOI Health Alert — Generation run published no articles',
       `${verdict.reason}.
 
 Check GitHub Actions → generate-drafts.yml for the run and its gate results.`
-    );
-  }
+    ),
+    onCleared: () => sendAlertChecked('✅ BOI Health — generation runs publish again', `Latest generation run: ${verdict.reason}.`),
+  });
+  if (verdict.alert) failures.push('zero-articles-run');
 } catch (e) {
   console.error('[9b] zero-article check failed:', e.message);
   failures.push('zero-article-check-error');
