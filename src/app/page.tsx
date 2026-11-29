@@ -62,6 +62,7 @@ async function getHomepageData() {
     supabase
       .from('reviews')
       .select(REVIEW_CARD_COLS)
+      .not('published_at', 'is', null)
       .order('published_at', { ascending: false })
       .limit(3),
     supabase

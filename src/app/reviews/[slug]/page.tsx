@@ -62,7 +62,7 @@ function verdictBadge(verdict: string | null): { emoji: string; label: string; c
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
-  const { data: review } = await supabase.from('reviews').select('*, sets(name)').eq('slug', params.slug).single();
+  const { data: review } = await supabase.from('reviews').select('*, sets(name)').eq('slug', params.slug).not('published_at', 'is', null).single();
   if (!review) return { title: 'Review Not Found' };
   const ratingBlurb = review.rating != null ? `${review.rating}/5 stars. ` : '';
   // issue #109: review.sets is null whenever a review has no matched catalog
