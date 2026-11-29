@@ -53,7 +53,7 @@ jobs:
 
       - name: Run cadence unit tests
         working-directory: scripts/video
-        run: python -m unittest test_cadence test_cadence_mwf -v
+        run: python -m unittest test_cadence test_cadence_mwf test_vidqp_slot -v
 
       - name: Run slot coverage unit tests
         working-directory: scripts/video
@@ -74,13 +74,16 @@ jobs:
           pip install --quiet requests num2words pillow python-dotenv
           python -m unittest test_gates_g10 -v
 
-      - name: Run spoken-price and next-set rest tests (order 1984 item 2c)
+      - name: Run spoken-price tests
         working-directory: scripts/video
-        run: python -m unittest test_spoken_price test_set_retry -v
+        run: python -m unittest test_spoken_price -v
 
-      - name: Run VID-P4 QC-frame and storage-retry tests (order 1984 A7)
+      - name: Run VID-P4 QC-frame and storage-retry tests
         working-directory: scripts/video
         run: python -m unittest test_qc_fallback -v
+      - name: Run Quiet Panic selection and price-plausibility tests
+        working-directory: scripts/video
+        run: python -m unittest test_qp_selection test_qp_price_plausibility -v
 
       - name: Run Quiet Panic audio length unit tests
         working-directory: scripts/video

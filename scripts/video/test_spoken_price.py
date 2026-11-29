@@ -1,4 +1,4 @@
-"""Spoken-price shortening (order 1984 item 2c, D-23). The voice text for a rupee amount is one word shorter than before,
+"""Spoken-price shortening. The voice text for a rupee amount is one word shorter than before,
 and matches the price phrase the word budget counts. Pure string checks; no network.
 """
 import unittest
