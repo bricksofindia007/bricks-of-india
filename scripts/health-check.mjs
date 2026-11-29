@@ -13,6 +13,7 @@ import { sendAlert } from './lib/alert.mjs';
 import { socialCauses, alertDecision, SOCIAL_WORKFLOW, SOCIAL_SUCCESS_MAX_HOURS } from './lib/social-alerts.mjs';
 import { zeroArticleAlert } from './lib/zero-article.mjs';
 import { LIMITS } from './lib/quota-guard.mjs';
+import { causeShouldEmit } from './lib/cause-alert.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -103,16 +104,17 @@ try {
   if (!data) {
     console.log('[2] /guides (/blog) freshness: NO published guides at all');
     failures.push('guides-stale');
-    await sendAlert(
+    if (await causeShouldEmit(sb, 'guides-stale', true)) await sendAlert(
       '⚠️ BOI Health Alert — /guides has no published guides',
       `The guides table returned zero published rows. /blog redirects to /guides, so both pages are empty.\n\nCheck generate-guide-weekly.yml and the guides table directly.`
     );
   } else {
     const ageDays = (Date.now() - new Date(data.published_at).getTime()) / 86_400_000;
     console.log(`[2] /guides (/blog) freshness: last guide ${ageDays.toFixed(1)} days ago (${data.slug})`);
+    const guidesEmit = await causeShouldEmit(sb, 'guides-stale', ageDays > 14);
     if (ageDays > 14) {
       failures.push('guides-stale');
-      await sendAlert(
+      if (guidesEmit) await sendAlert(
         '⚠️ BOI Health Alert — /guides stale',
         `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}).\n\nThreshold: 14 days (two missed weekly guide runs). /blog redirects here.\n\nCheck generate-guide-weekly.yml runs and /admin/pending for guide-format drafts.`
       );
@@ -456,9 +458,10 @@ try {
   if (error) throw error;
   const verdict = zeroArticleAlert(runRows?.[0] ?? null);
   console.log(`[9b] Latest generation run: ${verdict.reason}`);
+  const zeroEmit = await causeShouldEmit(sb, 'zero-articles-run', verdict.alert);
   if (verdict.alert) {
     failures.push('zero-articles-run');
-    await sendAlert(
+    if (zeroEmit) await sendAlert(
       '⚠️ BOI Health Alert — Generation run published no articles',
       `${verdict.reason}.
 
