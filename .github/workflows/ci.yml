@@ -22,6 +22,8 @@ jobs:
     outputs:
       code: ${{ steps.s.outputs.code }}
       merged: ${{ steps.s.outputs.merged }}
+      schema: ${{ steps.s.outputs.schema }}
+      mention: ${{ steps.s.outputs.mention }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -39,6 +41,20 @@ jobs:
           CODE=$(git diff --name-only $RANGE | grep -vE '^(docs/|supabase/data-fixes/|briefs/|audit/)|\.md$' | wc -l)
           echo "changed code files: $CODE"
           if [ "$CODE" -gt 0 ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
+          # The two data checks read production data. A push to main always runs them; a pull request runs them only when it
+          # changes a file they check (their scripts, the code they exercise, the schema and the packages).
+          SCHEMA_RE='^(scripts/check-review-schema-integrity\.ts|scripts/ci/review-schema-core\.ts|scripts/ci/with-retry\.ts|src/lib/schemas\.ts|src/lib/get-secret\.ts|src/app/sets/\[slug\]/page\.tsx|supabase/migrations/.*|package(-lock)?\.json|\.github/workflows/ci\.yml)$'
+          MENTION_RE='^(scripts/check-set-mention-links\.ts|scripts/ci/set-link-pattern\.ts|src/lib/utils\.ts|src/lib/get-secret\.ts|src/lib/link-set-mentions\.ts|src/lib/set-identity\.ts|src/lib/set-slug\.ts|src/lib/publish-draft\.ts|src/app/sets/\[slug\]/page\.tsx|supabase/migrations/.*|package(-lock)?\.json|\.github/workflows/ci\.yml)$'
+          if [ "$EVENT" = "push" ]; then
+            SCHEMA=true; MENTION=true
+          else
+            CHANGED=$(git diff --name-only $RANGE)
+            if echo "$CHANGED" | grep -qE "$SCHEMA_RE"; then SCHEMA=true; else SCHEMA=false; fi
+            if echo "$CHANGED" | grep -qE "$MENTION_RE"; then MENTION=true; else MENTION=false; fi
+          fi
+          echo "schema=$SCHEMA" >> "$GITHUB_OUTPUT"
+          echo "mention=$MENTION" >> "$GITHUB_OUTPUT"
+          echo "data checks: schema=$SCHEMA mention=$MENTION"
 
   verify-no-email-in-client-bundle:
     needs: scope
@@ -79,6 +95,7 @@ jobs:
       - run: npm ci
 
       - name: Review/aggregateRating schema integrity check (GSC-01)
+        if: needs.scope.outputs.schema == 'true'
         env:
           NEXT_PUBLIC_SUPABASE_URL:      ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
@@ -86,6 +103,7 @@ jobs:
         run: npx tsx scripts/check-review-schema-integrity.ts
 
       - name: Set-mention link integrity check (GEO-05b)
+        if: needs.scope.outputs.mention == 'true'
         env:
           NEXT_PUBLIC_SUPABASE_URL:      ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}

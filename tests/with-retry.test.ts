@@ -37,6 +37,9 @@ describe('withRetry (review schema check read)', () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-review-schema-integrity.ts'), 'utf8');
-    expect(src).toMatch(/await withRetry\(\(\) => sb\s*\n?\s*\.from\('sets'\)/);
+    // Both sets reads go through the paged helper, and the helper wraps every page in the retry.
+    expect(src).toMatch(/const \{ data, error \} = await withRetry\(\(\) => query\(/);
+    expect(src).toMatch(/pageAll<[^>]*>\(\(from, to\) => sb\s*\n?\s*\.from\('sets'\)/);
+    expect(src).toMatch(/pageAll<SetRow>\(\(from, to\) => sb\.from\('sets'\)/);
   });
 });
