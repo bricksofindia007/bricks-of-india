@@ -1,4 +1,4 @@
-// BOI_DRAFT marker handling for the draft generator (A17).
+// BOI_DRAFT marker handling for the draft generator.
 // A reply with no BOI_DRAFT markers is retried once on the same provider; if that reply also has no markers,
 // the caller fails over to the next provider. Every call goes through the provider, so the per-run call and
 // token caps (config/ai-limits.json, scripts/lib/ai-guard.mjs) apply to the retry too. AiLimitError is never caught here.

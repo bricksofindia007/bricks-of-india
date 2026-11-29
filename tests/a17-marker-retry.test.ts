@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AiLimitError } from '../scripts/lib/ai-guard.mjs';
 
-// A17: a reply without BOI_DRAFT markers is retried once on the same provider, then fails over to Groq.
+// A reply without BOI_DRAFT markers is retried once on the same provider, then fails over to Groq.
 // Providers are faked with a per-provider reply queue (a string-or-result, or an Error to throw). Lint is faked.
 type Reply = { text: string; finishReason?: string } | Error;
 const queue: Record<string, Reply[]> = { gemini: [], groq: [], cerebras: [] };
