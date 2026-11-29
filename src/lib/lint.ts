@@ -4,6 +4,7 @@
 // Gate 5 (factuality) and Gate 6 (sourceFidelity) require a Supabase client.
 
 import { unverifiedSetCitations } from './set-identity';
+import { INDIA_COMPARISON_PATTERN } from './india-comparisons';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { reusedOpener, RECENT_OPENERS_WINDOW } from './opener-pattern';
@@ -18,7 +19,8 @@ export const WORD_COUNT_TARGETS: Record<string, { pass: [number, number]; fail: 
 
 export const VALID_VERDICTS = new Set(['BUY NOW', 'WAIT', 'IMPORT ONLY', 'AVOID']);
 
-export const INDIA_COMPARISON_RE = /\b(biryani|chai|EMI|Spotify|Netflix|petrol|samosa|litre|liter|movie.?ticket|PVR|butter.?chicken|Swiggy|Zomato|iPhone|months? of|weeks? of|auto.?rickshaw|mango)\b/i;
+// The gate reads the shared list in india-comparisons.ts (A18), the same list the draft prompt shows.
+export const INDIA_COMPARISON_RE = INDIA_COMPARISON_PATTERN;
 export const INDIA_STORE_RE      = /\b(Toycra|MyBrickHouse|lego\.in|Amazon|Flipkart|import.?only)\b/i;
 
 // Numbers that are years — excluded from set-number candidates
