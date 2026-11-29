@@ -17,6 +17,7 @@ import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { getSecret } from '../src/lib/get-secret';
 import { slugify } from '../src/lib/utils';
+import { LINK_RE, SET_LINK_FILTER } from './ci/set-link-pattern';
 
 dotenv.config({ path: '.env.local' });
 
@@ -30,14 +31,13 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
 
 const sb = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
-const LINK_RE = /\]\(\/sets\/([0-9]{4,7}-[a-z0-9-]*)\)/g;
 const tables = ['news_articles', 'blog_posts', 'reviews'] as const;
 
 async function main() {
   const foundSlugs = new Map<string, { table: string; articleSlug: string }[]>(); // linkedSlug -> occurrences
 
   for (const table of tables) {
-    const { data, error } = await sb.from(table).select('slug, content').not('content', 'is', null);
+    const { data, error } = await sb.from(table).select('slug, content').not('content', 'is', null).like('content', SET_LINK_FILTER);
     if (error) throw error;
     for (const row of data ?? []) {
       const content = row.content as string;
