@@ -19,16 +19,20 @@ BEGIN
   END LOOP;
 END $$;
 
--- Self-check: the backup login holds nothing but SELECT on public tables, and none of the two security tables.
--- Any extra rolls the whole migration back.
+-- Self-check: the backup login holds only SELECT, only on public, growth and boi_backups tables (boi_backups read
+-- access comes from 20261026140000), and never on the two security tables or any copy of them. Any extra rolls the
+-- whole migration back.
 DO $$
 DECLARE extra text;
 BEGIN
   SELECT string_agg(DISTINCT table_schema || '.' || table_name || ':' || privilege_type, ', ') INTO extra
   FROM information_schema.role_table_grants
   WHERE grantee = 'backup_reader'
-    AND (privilege_type <> 'SELECT' OR table_schema NOT IN ('public', 'growth')
-         OR table_name IN ('login_attempts', 'admin_sessions'));
+    AND (privilege_type <> 'SELECT'
+         OR table_schema NOT IN ('public', 'growth', 'boi_backups')
+         OR table_name IN ('login_attempts', 'admin_sessions')
+         OR (table_schema = 'boi_backups'
+             AND (table_name LIKE '%login_attempts%' OR table_name LIKE '%admin_sessions%')));
   IF extra IS NOT NULL THEN
     RAISE EXCEPTION 'backup_reader holds more than the intended read access: % -- rolling back', extra;
   END IF;
