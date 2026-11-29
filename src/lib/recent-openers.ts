@@ -37,6 +37,12 @@ export async function recentOpeners(sb: SupabaseClient, perTable: number = GATE8
   }
 }
 
+/** Feedback for the one regeneration when the opener repeats a recent one: names the openings to avoid. */
+export function openerReuseFeedback(avoid: string[]): string {
+  const list = avoid.map((s) => `"${s}"`).join(' ');
+  return `Your opening sentence is too close to one of these recent openings, so it is not allowed: ${list} Write a new opening that uses none of these sentences, and not their shape or wording.`;
+}
+
 /**
  * The openings the prompt shows: the batch's accepted drafts first, then the recent published pieces, then the Gate 8
  * corpus. An opening the Gate 8 test would reject against one already listed is dropped, and the list is capped.
