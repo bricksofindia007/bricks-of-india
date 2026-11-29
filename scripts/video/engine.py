@@ -3127,7 +3127,7 @@ def main() -> None:
         file_stem = f"story{story_number:04d}_{video_id}"
         print("Stage 2: uploading captioned video + QC frames to storage...")
         storage_url = publish_mod.upload_video_to_storage(sb, str(output_path), f"{file_stem}.mp4")
-        qc_urls = publish_mod.extract_and_upload_qc_frames(sb, str(output_path), file_stem)
+        qc_urls = publish_mod.qc_frames_or_none(sb, str(output_path), file_stem)  # A7: a QC failure no longer stops the row
         _mark("upload_video_and_qc_frames")
 
         # Generation-to-ready timing: real measurement, stored under the
