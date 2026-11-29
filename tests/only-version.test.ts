@@ -47,8 +47,8 @@ describe('onlyVersionParity', () => {
   });
 });
 
-// A7 item 1: the three cases with the target's ledger and the repo's versions passed in.
-describe('selectOnlyVersion with the ledger (A7 item 1)', () => {
+// The three cases with the target's ledger and the repo's versions passed in.
+describe('selectOnlyVersion with the ledger', () => {
   const repoVersions = ['20261022180000', '20261026100000', '20261026140000'];
   const applied = ['20261022180000'];
 
