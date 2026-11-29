@@ -1,6 +1,7 @@
+-- boi:issue 1038
 -- Backup grant rule: the backup login can read public.alert_state (health-check and alert state, no personal data).
 -- Guarded: does nothing if the role, the grant or the policy already exists, and does nothing if the table has no RLS.
--- NOT APPLIED here. It goes in the release-4 migration window with the other held migrations, after a staging rehearsal.
+-- Applied only after a staging rehearsal, through the migration job.
 
 DO $$
 BEGIN
