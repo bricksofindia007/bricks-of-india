@@ -8,5 +8,9 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest, { params }: { params: Promise<{ n: string }> }) {
   const { n } = await params;
   const { location } = await resolveShortLink('q', n, shortLinkDeps);
-  return NextResponse.redirect(new URL(location, req.url), 301);
+  // 302 and no-store: the counter must see every visit, so no browser or cache may keep the redirect.
+  return NextResponse.redirect(new URL(location, req.url), {
+    status: 302,
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }

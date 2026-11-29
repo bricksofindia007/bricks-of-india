@@ -1,5 +1,5 @@
 // Short links for video captions (release 4, B4). /v/<n> is a VID-P4 story number and /q/<n> a Quiet Panic
-// sequence number. The route looks up the video's set and sends the visitor on, permanently (301), to that set's
+// sequence number. The route looks up the video's set and sends the visitor on (302, never cached), to that set's
 // page with four UTM tags. An unknown number goes to the home page, still tagged. A resolved hit adds 1 to the
 // counter, keyed by code and Indian calendar day; no IP address and no personal data is stored.
 
