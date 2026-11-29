@@ -2980,8 +2980,11 @@ def main() -> None:
             preflight_or_exit(sb, 'VID-P4')
             # P23b: the bank of approved, unposted videos is full -> skip generation.
             import generation_bank
-            generate_ok, bank_line = generation_bank.bank_decision(sb, datetime.now(timezone.utc))
+            _now = datetime.now(timezone.utc)
+            generate_ok, bank_line = generation_bank.bank_decision(sb, _now)
             print(bank_line)
+            for _line in generation_bank.housekeeping(sb, 'vidp4', _now):
+                print(_line)
             if not generate_ok:
                 return
         if args.cloud_generate and not args.pick:

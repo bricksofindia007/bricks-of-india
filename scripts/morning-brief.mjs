@@ -8,6 +8,7 @@ import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { waitingCutoffIso, knownIssueRows, WAITING_DAYS } from './lib/brief-known-issues.mjs';
+import { formatReserveLine } from './lib/reserve-line.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -77,6 +78,20 @@ function freshnessColor(days, warn) {
 // ── Section 1: Pipeline output (counted from the database, last 24 h or 7 days) ──
 // Each pipeline row shows its run status and what it produced. The batch generator shows its latest run
 // (published of attempted), read from generator_runs. A PASS with no output is shown as PASS, 0 OUTPUT.
+
+async function fetchReserve() {
+  const count = (table, status) => sb.from(table).select("*", { count: "exact", head: true }).eq("status", status);
+  const [va, vw, qa, qw] = await Promise.all([
+    count("video_posts", "approved"), count("video_posts", "pending_approval"),
+    count("quiet_panic_posts", "approved"), count("quiet_panic_posts", "pending_approval"),
+  ]);
+  const failed = [va, vw, qa, qw].find(r => r.error);
+  if (failed) return { err: failed.error.message };
+  return {
+    vidp4: { approved: va.count ?? 0, waiting: vw.count ?? 0 },
+    vidqp: { approved: qa.count ?? 0, waiting: qw.count ?? 0 },
+  };
+}
 
 async function fetchOutputs() {
   const since24 = new Date(Date.now() - 86_400_000).toISOString();
@@ -200,7 +215,7 @@ function todaySignoff() {
 
 // ── HTML builder ──────────────────────────────────────────────────────────────
 
-function buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues }) {
+function buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues, reserve }) {
   const pipeRows = pipelines.map(p => {
     const out = outputs[p.file] ?? {};
     const ok = p.status === "success";
@@ -220,8 +235,10 @@ function buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues 
       <td style="padding:5px 0 5px 10px;font-size:11px;font-weight:bold;color:${statusColor};text-align:right;white-space:nowrap;vertical-align:top;">${statusLabel}</td>
     </tr>`;
   }).join("");
+  const reserveText = reserve?.err ? `reserve unavailable: ${reserve.err}` : formatReserveLine(reserve);
   const s2 = card("1 &mdash; Pipeline Status and Output",
-    `<table width="100%" cellpadding="0" cellspacing="0">${pipeRows}</table>`);
+    `<table width="100%" cellpadding="0" cellspacing="0">${pipeRows}</table>`
+    + `<div style="font-size:12px;color:#777;margin-top:8px;">${reserveText}</div>`);
 
   const freshRows = freshness.map(f => {
     if (f.err || f.days === null) {
@@ -325,11 +342,12 @@ const today = new Date().toLocaleDateString('en-IN', {
 
 console.log('BRIEF-01: collecting data...');
 
-const [pipelines, freshness, pending, outputs] = await Promise.all([
+const [pipelines, freshness, pending, outputs, reserve] = await Promise.all([
   fetchPipelineStatus(),
   fetchFreshness(),
   fetchPending(),
   fetchOutputs(),
+  fetchReserve(),
 ]);
 
 console.log('Pipelines:', pipelines.map(p => `${p.label}=${p.status} [${outputs[p.file]?.text ?? outputs[p.file]?.err ?? '-'}]`).join(', '));
@@ -337,7 +355,7 @@ console.log('Freshness:', freshness.map(f => `${f.label}=${f.days != null ? f.da
 console.log(`Pending: approved=${pending.approved} draft=${pending.draft} waiting>${WAITING_DAYS}d=${pending.waitingOver14}`);
 
 const knownIssues = loadKnownIssues();
-const html = buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues });
+const html = buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues, reserve });
 
 const res = await fetch('https://api.resend.com/emails', {
   method: 'POST',
