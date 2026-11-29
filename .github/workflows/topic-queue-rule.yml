@@ -1,0 +1,49 @@
+name: Daily topic-queue rule
+
+# Rejects stale news drafts and review drafts with no in-stock listing. Dry run unless apply is set.
+# Scheduled runs apply only when the repo variable TOPIC_QUEUE_APPLY is 'true' (unset until Chat has read a dry run).
+# A backup of every row that would change is written on the runner before any update; each rejected row is printed
+# with its id in the run log, which is the undo record. No artifact: the backup holds draft text, and the repo is public.
+on:
+  schedule:
+    - cron: '45 4 * * *'   # daily
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Apply the rejections (false = dry run only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  topic-queue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Run the rule
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          APPLY_INPUT: ${{ inputs.apply }}
+          APPLY_VARIABLE: ${{ vars.TOPIC_QUEUE_APPLY }}
+        run: |
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            APPLY="$APPLY_VARIABLE"
+          else
+            APPLY="$APPLY_INPUT"
+          fi
+          if [ "$APPLY" = "true" ]; then
+            node scripts/ci/topic-queue-rule.mjs --apply --backup=topic-queue-backup.json
+          else
+            node scripts/ci/topic-queue-rule.mjs --backup=topic-queue-backup.json
+          fi
