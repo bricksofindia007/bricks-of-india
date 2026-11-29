@@ -1,4 +1,4 @@
-// Order 1953 decision 3: openings vary within a batch. The uniqueness threshold and the approved opener lines stay as they are.
+// Openings vary within a batch and against the last published pieces. The uniqueness threshold and the approved opener lines stay as they are.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildSystemPrompt, BATCH_OPENING_SHAPES, VOICE_EXAMPLES } from '../src/lib/prompts/draft-prompt';
 import { RECENT_OPENERS_WINDOW, reusedOpener, openingSentence } from '../src/lib/opener-pattern';
@@ -27,7 +27,7 @@ describe('buildSystemPrompt batch variety', () => {
 
   it('lists earlier openings and asks for a different one', () => {
     const p = buildSystemPrompt(['Your wallet is already nervous about this one.']);
-    expect(p).toContain('BATCH VARIETY');
+    expect(p).toContain('OPENING VARIETY');
     expect(p).toContain('"Your wallet is already nervous about this one."');
     expect(p).toContain('Do not open with any of them');
     expect(p.startsWith(VOICE_EXAMPLES)).toBe(true);
@@ -56,7 +56,7 @@ describe('guide drafts get the earlier openings of the same run', () => {
     const earlier = 'Your wallet already knows this one is a keeper. More text follows here.';
     await generateWithFailover(guideInput as any, {} as any, 'k', undefined, undefined, [earlier]);
     expect(sent.length).toBeGreaterThan(0);
-    expect(sent[0]).toContain('BATCH VARIETY');
+    expect(sent[0]).toContain('OPENING VARIETY');
     expect(sent[0]).toContain('"Your wallet already knows this one is a keeper."');
     expect(sent[0]).toContain('Do not open with any of them');
   });
@@ -64,7 +64,7 @@ describe('guide drafts get the earlier openings of the same run', () => {
   it('a guide draft with no earlier openings gets the unchanged prompt', async () => {
     await generateWithFailover(guideInput as any, {} as any, 'k', undefined, undefined, []);
     expect(sent.length).toBeGreaterThan(0);
-    expect(sent[0]).not.toContain('BATCH VARIETY');
+    expect(sent[0]).not.toContain('OPENING VARIETY');
     expect(sent[0]).toBe(buildSystemPrompt());
   });
 });
@@ -81,3 +81,25 @@ describe('opener uniqueness is unchanged', () => {
     expect(openingSentence('<!-- x -->Hello there, friend. Rest.')).toBe('Hello there, friend.');
   });
 });
+
+describe('the recent published openings reach the prompt, with or without a batch', () => {
+  it('lists recent openings even when the batch is empty', () => {
+    const p = buildSystemPrompt([], ['A recent published opening sentence here.']);
+    expect(p).toContain('OPENING VARIETY');
+    expect(p).toContain('"A recent published opening sentence here."');
+    expect(p).not.toContain('For this piece, open with');
+  });
+
+  it('a guide with no batch still gets the recent published openings (one read per generation)', async () => {
+    sent.length = 0; reply = guideReply;
+    const recentSb = {
+      from: (table: string) => ({
+        select() { return this; }, not() { return this; }, order() { return this; },
+        limit: async () => ({ data: table === 'guides' ? [{ content: 'A recent guide opening here. More text.', published_at: '2026-11-20T00:00:00Z' }] : [], error: null }),
+      }),
+    };
+    await generateWithFailover(guideInput as any, recentSb as any, 'k', undefined, undefined, []);
+    expect(sent[0]).toContain('"A recent guide opening here."');
+  });
+});
+

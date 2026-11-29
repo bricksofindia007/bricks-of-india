@@ -6,7 +6,8 @@
 import { unverifiedSetCitations } from './set-identity';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-import { reusedOpener, RECENT_OPENERS_WINDOW } from './opener-pattern';
+import { reusedOpener } from './opener-pattern';
+import { recentOpeners, type RecentOpeners } from './recent-openers';
 import { nonStandardAffiliateMentions } from './affiliate-disclosure';
 import { g19Hits } from './g19';
 export const WORD_COUNT_TARGETS: Record<string, { pass: [number, number]; fail: [number, number] }> = {
@@ -76,6 +77,7 @@ export type LintOptions = {
                              // drafts linted in one batch before either is written can share an
                              // opener and both pass (same-batch race, found in 2026-07-02 audit).
                              // Callers looping over a batch should push each accepted body here.
+  recentOpeners?: RecentOpeners; // Gate 12: the list the caller already read (one query per generation); read here when absent.
 };
 
 // ── Set reference extraction ──────────────────────────────────────────────────
@@ -174,15 +176,10 @@ function _normalizeOpener(body: string): string {
 
 /** Gate 12 (round 11 D1): the opening sentence of the last RECENT_OPENERS_WINDOW published articles
  * (news, reviews and guides together, newest first) plus drafts accepted earlier in this run. */
-export async function gateRecentOpener(body: string, sb: SupabaseClient, batchOpeners?: string[]): Promise<LintGateResult> {
-  const n = RECENT_OPENERS_WINDOW;
-  const res = await Promise.all(['news_articles', 'reviews', 'guides'].map((t) =>
-    sb.from(t).select('content, published_at').not('published_at', 'is', null).order('published_at', { ascending: false }).limit(n)));
-  const err = res.find((r) => r.error)?.error;
-  if (err) return { pass: true, severity: 'warn', reason: `gate 12 recent-opener query failed — check DEGRADED to batch-only: ${err.message}` };
-  const recent = res.flatMap((r) => (r.data ?? []) as { content: string | null; published_at: string }[])
-    .sort((a, b) => b.published_at.localeCompare(a.published_at)).slice(0, n).map((r) => r.content ?? '');
-  const hit = reusedOpener(body, [...(batchOpeners ?? []), ...recent]);
+export async function gateRecentOpener(body: string, sb: SupabaseClient, batchOpeners?: string[], recent?: RecentOpeners): Promise<LintGateResult> {
+  const list = recent ?? await recentOpeners(sb);
+  if (list.error) return { pass: true, severity: 'warn', reason: `gate 12 recent-opener query failed — check DEGRADED to batch-only: ${list.error}` };
+  const hit = reusedOpener(body, [...(batchOpeners ?? []), ...list.bodies]);
   return hit ? { pass: false, severity: 'fail', reason: `opener used in a recent article: "${hit.slice(0, 80)}"` } : { pass: true, severity: 'ok' };
 }
 
@@ -707,7 +704,7 @@ ${body}`);
       openerUniquenessGate = await gateOpenerUniqueness(body, sb, options.batchOpeners);
       if (!openerUniquenessGate.pass) overallPass = false;
 
-      openerPatternGate = await gateRecentOpener(body, sb, options.batchOpeners);
+      openerPatternGate = await gateRecentOpener(body, sb, options.batchOpeners, options.recentOpeners);
       if (!openerPatternGate.pass) overallPass = false;
 
       // Gate 9: Duplicate content by set_number/topic-stem — news format only

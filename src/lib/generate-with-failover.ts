@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AiLimitError } from '../../scripts/lib/ai-guard.mjs';
 
 import { OPENER_FEEDBACK, openingSentence } from './opener-pattern';
+import { recentOpeners, recentOpeningSentences } from './recent-openers';
 import { AFFILIATE_FEEDBACK } from './affiliate-disclosure';
 import { gate14Check, blocking, type Gate14Facts, type Gate14Finding } from './gate14';
 import { gate14Feedback } from './gate14-facts';
@@ -111,7 +112,12 @@ export async function generateWithFailover(
   cerebrasKey: string | undefined,
   batchOpeners?: string[],   // bodies accepted earlier in this same batch run (Gate 8 same-batch race fix, 2026-07-02)
 ): Promise<GenerationOutcome> {
-  const systemPrompt = buildSystemPrompt((batchOpeners ?? []).map((b) => openingSentence(b ?? '')));
+  // One read of the last published openings per generation: the prompt shows them and Gate 12 checks them.
+  const recent = await recentOpeners(sb);
+  const systemPrompt = buildSystemPrompt(
+    (batchOpeners ?? []).map((b) => openingSentence(b ?? '')),
+    recentOpeningSentences(recent.bodies),
+  );
   const userPrompt   = buildUserPrompt(input);
 
   async function runLint(body: string, verdict: string | null, wordCount: number, title?: string): Promise<LintResult> {
@@ -128,7 +134,7 @@ export async function generateWithFailover(
           source_excerpt: input.sourceExcerpt,
         },
       },
-      { supabase: sb, skipHeroImage: true, batchOpeners },
+      { supabase: sb, skipHeroImage: true, batchOpeners, recentOpeners: recent },
     );
   }
 
