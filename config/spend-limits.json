@@ -1,5 +1,5 @@
 {
-  "_status": "Caps are PROPOSED for owner confirmation. Prices checked 2026-10-18 from the provider pages. The rupee stop binds for every model with a price; a model with null price is counted by its caps only.",
+  "_status": "Caps confirmed by the owner 29 Nov 2026 (values unchanged). Prices checked 2026-10-18 from the provider pages. The rupee stop binds for every model with a price; a model with null price is counted by its caps only.",
   "ai": {
     "warn_fraction": 0.6,
     "providers": {

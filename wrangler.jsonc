@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bricks-of-india",
-  // Wrapper entry (order 0520): runs the generated OpenNext worker behind the edge cache. With BOI_EDGE_CACHE "0" (below)
+  // Wrapper entry: runs the generated OpenNext worker behind the edge cache. With BOI_EDGE_CACHE "0" (below)
   // it passes every request straight through, so production behaves as before.
   "main": "worker/entry.ts",
   // Set to today's date rather than pinned to the documented-template

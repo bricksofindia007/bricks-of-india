@@ -109,9 +109,9 @@ export const FEATURE_FLAGS = {
   myCollectionHearts: true,
   myCollectionPage: false,
 
-  // Link tags for YouTube and Instagram links (placements list, 23 Oct 2026). Off: the tags send nothing;
+  // Link tags for YouTube and Instagram links (placements list, 23 Oct 2026). On (release 4, owner 29 Nov 2026): the tags send click_youtube and click_instagram;
   // the links are unchanged. Mirrored in config/feature_flags.py; keep in sync.
-  keyEvents: false,
+  keyEvents: true,
 
   // Sign-in by email code (owner Option A, 23 Oct 2026). Off: no code is issued, counted or sent.
   // Mirrored in config/feature_flags.py; keep in sync.
