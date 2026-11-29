@@ -186,9 +186,11 @@ def posted_today_ist() -> dict | None:
     return result.data[0] if result.data else None
 
 
-def mark_as_posted(set_num: str, set_name: str, platforms_dict: dict) -> None:
+def mark_as_posted(set_num: str, set_name: str, platforms_dict: dict, media_ids: dict | None = None) -> None:
     """
     platforms_dict keys: ig_feed, ig_reels (bool). yt_shorts recorded if present.
+    media_ids keys (optional): ig_feed_media_id, ig_reels_media_id -- the Instagram ids the publisher returned.
+    A key with no value is left out of the row.
     """
     client = _client()
     row = {
@@ -198,6 +200,10 @@ def mark_as_posted(set_num: str, set_name: str, platforms_dict: dict) -> None:
         'ig_reels_posted': platforms_dict.get('ig_reels', False),
         'yt_shorts_posted': platforms_dict.get('yt_shorts', False),
     }
+    for key in ('ig_feed_media_id', 'ig_reels_media_id'):
+        value = (media_ids or {}).get(key)
+        if value:
+            row[key] = str(value)
     result = client.table('posted_sets').insert(row).execute()
     print(f'[db] Marked {set_num} as posted. Row ID: {result.data[0]["id"]}')
 

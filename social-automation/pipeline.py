@@ -170,6 +170,7 @@ def main() -> None:
                            f'price (G6): {price_issues}')
 
     platforms = {'ig_feed': False, 'ig_reels': False, 'yt_shorts': False}
+    media_ids = {'ig_feed_media_id': None, 'ig_reels_media_id': None}  # kept apart from platforms (notifier reads that)
 
     # Instagram and YouTube are independent platforms — one failing (e.g. an
     # expired IG token) must not prevent the other from posting. Each gets its
@@ -180,11 +181,11 @@ def main() -> None:
         # IG carousel: 7 gallery images + stats card = 8 total (Meta allows up to 10)
         carousel_urls = image_urls[:7] + [image_urls[-1]]
         print(f'[pipeline] Step 7: Posting to Instagram carousel ({len(carousel_urls)} images)...')
-        publisher.post_instagram_carousel(carousel_urls, caption_text)
+        media_ids['ig_feed_media_id'] = publisher.post_instagram_carousel(carousel_urls, caption_text)
         platforms['ig_feed'] = True
 
         print('[pipeline] Step 8: Posting to Instagram Reels...')
-        publisher.post_instagram_reels(reels_url, caption_text)
+        media_ids['ig_reels_media_id'] = publisher.post_instagram_reels(reels_url, caption_text)
         platforms['ig_reels'] = True
         db.record_heartbeat('instagram', success=True)
     except Exception as ig_exc:
@@ -210,7 +211,7 @@ def main() -> None:
 
     # ── Step 7: Record in Supabase ────────────────────────────────────────────
     print('[pipeline] Step 10: Recording in posted_sets...')
-    db.mark_as_posted(set_num, set_data.get('name', ''), platforms)
+    db.mark_as_posted(set_num, set_data.get('name', ''), platforms, media_ids=media_ids)
 
     # ── Step 8: Clean up tmp/ ─────────────────────────────────────────────────
     print('[pipeline] Step 11: Cleaning up tmp/ files...')
