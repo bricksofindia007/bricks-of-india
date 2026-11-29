@@ -21,15 +21,15 @@ describe('one email per cause, then silence until the state changes', () => {
   });
 });
 
-function fakeSb(rows) {
+function fakeSb(rows: any[]): any {
   return {
-    from(table) {
+    from(table: string) {
       expect(table).toBe('alert_state');
-      const q = {
+      const q: any = {
         select() { return q; },
-        eq(_c, v) { q.key = v; return q; },
-        async maybeSingle() { return { data: rows.find(r => r.key === q.key) ?? null, error: null }; },
-        async upsert(row) { const i = rows.findIndex(r => r.key === row.key); if (i >= 0) rows[i] = row; else rows.push(row); return { error: null }; },
+        eq(_c: string, v: string) { q.key = v; return q; },
+        async maybeSingle() { return { data: rows.find((r: any) => r.key === q.key) ?? null, error: null }; },
+        async upsert(row: any) { const i = rows.findIndex((r: any) => r.key === row.key); if (i >= 0) rows[i] = row; else rows.push(row); return { error: null }; },
       };
       return q;
     },
@@ -38,7 +38,7 @@ function fakeSb(rows) {
 
 describe('causeShouldEmit against the stored state', () => {
   it('two firings in a row email once; the stored state is firing', async () => {
-    const rows = [];
+    const rows: any[] = [];
     const sb = fakeSb(rows);
     expect(await causeShouldEmit(sb, 'guides-stale', true)).toBe(true);
     expect(await causeShouldEmit(sb, 'guides-stale', true)).toBe(false);
@@ -46,7 +46,7 @@ describe('causeShouldEmit against the stored state', () => {
   });
 
   it('causes are kept separately', async () => {
-    const rows = [];
+    const rows: any[] = [];
     const sb = fakeSb(rows);
     expect(await causeShouldEmit(sb, 'guides-stale', true)).toBe(true);
     expect(await causeShouldEmit(sb, 'zero-articles-run', true)).toBe(true);
