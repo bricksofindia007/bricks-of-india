@@ -263,6 +263,16 @@ def send_pending_approval_digest(rows: list[dict]) -> None:
         print(f'[notifier] Failed to send pending-approval digest: {exc}')
 
 
+def send_reserve_alert(pipeline_label: str, approved: int) -> None:
+    """One alert when approved videos fall below 3. Sent through the same _send as the others."""
+    needed = 3 - approved
+    _send(
+        f'{pipeline_label}: {approved} approved video(s) left',
+        f'<p>{pipeline_label} has {approved} approved video(s) left. The alert starts below 3, and {needed} more are needed for the reserve.</p>'
+        '<p>Videos waiting for your review are the next to approve.</p>',
+    )
+
+
 def send_skip_notification(reason: str, candidate_title: str | None = None, gate_failures: list[str] | None = None) -> None:
     """
     Stage E requirement: if a day is skipped (gates failed / candidate pool

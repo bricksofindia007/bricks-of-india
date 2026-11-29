@@ -44,8 +44,20 @@ class _CountQuery:
         self._filters[col] = val
         return self
 
+    def in_(self, col, vals):
+        self._filters[col] = ('in', tuple(vals))
+        return self
+
     def execute(self):
-        matched = [r for r in self._rows if all(r.get(k) == v for k, v in self._filters.items())]
+        def ok(r):
+            for k, v in self._filters.items():
+                if isinstance(v, tuple) and v and v[0] == 'in':
+                    if r.get(k) not in v[1]:
+                        return False
+                elif r.get(k) != v:
+                    return False
+            return True
+        matched = [r for r in self._rows if ok(r)]
         return _Res(data=matched, count=len(matched))
 
 
@@ -202,12 +214,11 @@ class GenerationBank(unittest.TestCase):
     FRI = utc('2026-10-16T10:00:00')  # Fri 2026-10-16 15:30 IST
     SUN = utc('2026-10-18T10:00:00')  # Sun 2026-10-18 15:30 IST
 
-    def test_friday_with_bank_at_four_skips_generation(self):
-        ok, line = generation_bank.decide(4, self.FRI)
+    def test_friday_with_reserve_at_five_skips_generation(self):
+        ok, line = generation_bank.decide(5, self.FRI)
         self.assertFalse(ok)
-        self.assertIn('skipped on Fri 2026-10-16', line)
-        self.assertIn('4 approved, unposted', line)
-        self.assertIn('limit 4', line)
+        self.assertIn('reserve full (5) on Fri 2026-10-16', line)
+        self.assertIn('Limit 5', line)
 
     def test_bank_below_limit_generates(self):
         ok, line = generation_bank.decide(3, self.FRI)
@@ -218,25 +229,25 @@ class GenerationBank(unittest.TestCase):
         # The bank limit is a count. Every weekday gives the same answer for the same count.
         for d, name in WEEK:
             at = utc(f'{d.isoformat()}T10:00:00')
-            self.assertFalse(generation_bank.decide(4, at)[0], name)
-            self.assertTrue(generation_bank.decide(3, at)[0], name)
+            self.assertFalse(generation_bank.decide(5, at)[0], name)
+            self.assertTrue(generation_bank.decide(4, at)[0], name)
 
     def test_count_uses_approved_rows_only(self):
         rows = [{'id': 'a', 'status': 'approved'}, {'id': 'b', 'status': 'approved'},
                 {'id': 'c', 'status': 'posted_both'}, {'id': 'd', 'status': 'pending_approval'}]
         self.assertEqual(generation_bank.count_approved(_CountSB(rows)), 2)
 
-    def test_full_bank_on_friday_end_to_end(self):
-        rows = [{'id': str(i), 'status': 'approved'} for i in range(4)]
+    def test_full_reserve_on_friday_end_to_end(self):
+        rows = [{'id': str(i), 'status': 'approved'} for i in range(5)]
         ok, line = generation_bank.bank_decision(_CountSB(rows), self.FRI)
         self.assertFalse(ok)
-        self.assertIn('4 approved, unposted', line)
+        self.assertIn('reserve full (5)', line)
 
-    def test_full_bank_on_sunday_end_to_end(self):
-        rows = [{'id': str(i), 'status': 'approved'} for i in range(4)]
+    def test_full_reserve_on_sunday_end_to_end(self):
+        rows = [{'id': str(i), 'status': 'approved'} for i in range(5)]
         ok, line = generation_bank.bank_decision(_CountSB(rows), self.SUN)
         self.assertFalse(ok)
-        self.assertIn('skipped on Sun 2026-10-18', line)
+        self.assertIn('reserve full (5) on Sun 2026-10-18', line)
 
 
 if __name__ == '__main__':
