@@ -14,6 +14,7 @@ import { socialCauses, alertDecision, SOCIAL_WORKFLOW, SOCIAL_SUCCESS_MAX_HOURS 
 import { zeroArticleAlert } from './lib/zero-article.mjs';
 import { LIMITS } from './lib/quota-guard.mjs';
 import { causeShouldEmit } from './lib/cause-alert.mjs';
+import { alertTestRequested, alertTestMessage } from './lib/alert-test.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -49,6 +50,14 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
 }
 
 const sb = createClient(SUPABASE_URL, SERVICE_KEY);
+
+// alert_test input (manual runs only): one TEST email through the same sender, then exit. No alert state is read or written.
+if (alertTestRequested(process.env)) {
+  const msg = alertTestMessage(new Date());
+  await sendAlert(msg.subject, msg.body);
+  console.log('[alert-test] one TEST email sent through the alert sender; no alert state written.');
+  process.exit(0);
+}
 
 const failures = [];
 
