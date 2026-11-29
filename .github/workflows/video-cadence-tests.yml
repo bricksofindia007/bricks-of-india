@@ -53,7 +53,7 @@ jobs:
 
       - name: Run cadence unit tests
         working-directory: scripts/video
-        run: python -m unittest test_cadence test_cadence_mwf -v
+        run: python -m unittest test_cadence test_cadence_mwf test_vidqp_slot -v
 
       - name: Run slot coverage unit tests
         working-directory: scripts/video
