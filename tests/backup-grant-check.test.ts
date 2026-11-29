@@ -43,3 +43,15 @@ describe('the check', () => {
     expect(checkMigrations([{ name: '20261129160000', sql }]).ok).toBe(true);
   });
 });
+import { EXCLUDED_TABLES } from '../scripts/ci/backup-grant-check.mjs';
+import { changedMigrationFiles } from '../scripts/ci/backup-grant-run.mjs';
+
+describe('the excluded list and the file list', () => {
+  it('is the four security and usage tables, as in the backup script', () => {
+    expect([...EXCLUDED_TABLES].sort()).toEqual(['admin_sessions', 'ai_model_usage', 'login_attempts', 'usd_inr_rate']);
+  });
+  it('lists only the .sql migration files from the diff against the base', () => {
+    const fakeGit: any = () => 'supabase/migrations/20261129160000_a.sql\n\nsupabase/migrations/readme.txt\n';
+    expect(changedMigrationFiles('origin/main', fakeGit)).toEqual(['supabase/migrations/20261129160000_a.sql']);
+  });
+});

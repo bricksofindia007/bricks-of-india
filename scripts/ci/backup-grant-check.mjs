@@ -4,6 +4,10 @@
 
 export const POLICY_NAME = 'backup_reader read';
 
+// Tables the nightly backup leaves out (security tables). Must match EXCLUDED_TABLES in scripts/backup/backup.sh in the
+// private boi-ops repo. The two lists are kept in step by hand; a change to one must change the other.
+export const EXCLUDED_TABLES = ['admin_sessions', 'login_attempts', 'ai_model_usage', 'usd_inr_rate'];
+
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Pure. Lower-case table names created by CREATE TABLE in the given SQL (public schema or unqualified). */
