@@ -1,3 +1,5 @@
+-- boi:issue 1037
+-- boi:backup-tables public.posted_sets
 -- BOI Social posts keep their Instagram media ids (posted_sets).
 -- The publisher already returns and prints the id; the pipeline now passes it to the row.
 -- Older posts are not back-filled. Additive only: no existing column changes.
