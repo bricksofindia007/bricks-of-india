@@ -1,4 +1,4 @@
-// The one list of Indian comparisons (A18). The draft prompt shows the first seven as examples, and the India
+// The one list of Indian comparisons. The draft prompt shows the first seven as examples, and the India
 // Paragraph gate (lint.ts, Gate 2) accepts any entry, singular or plural. Add a comparison here only: the prompt
 // and the gate both read this list, so there is no second list to keep in step.
 

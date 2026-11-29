@@ -19,7 +19,7 @@ export const WORD_COUNT_TARGETS: Record<string, { pass: [number, number]; fail: 
 
 export const VALID_VERDICTS = new Set(['BUY NOW', 'WAIT', 'IMPORT ONLY', 'AVOID']);
 
-// The gate reads the shared list in india-comparisons.ts (A18), the same list the draft prompt shows.
+// The gate reads the shared list in india-comparisons.ts, the same list the draft prompt shows.
 export const INDIA_COMPARISON_RE = INDIA_COMPARISON_PATTERN;
 export const INDIA_STORE_RE      = /\b(Toycra|MyBrickHouse|lego\.in|Amazon|Flipkart|import.?only)\b/i;
 

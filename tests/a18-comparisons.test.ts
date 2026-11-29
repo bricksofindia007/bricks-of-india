@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { INDIA_COMPARISONS, INDIA_COMPARISON_EXAMPLES, INDIA_COMPARISON_PATTERN } from '../src/lib/india-comparisons';
 import { INDIA_COMPARISON_RE } from '../src/lib/lint';
 
-// A18: one allow-list of Indian comparisons, read by both the draft prompt and the India Paragraph gate.
+// One allow-list of Indian comparisons, read by both the draft prompt and the India Paragraph gate.
 
 describe('one shared list', () => {
   it('the gate uses the shared pattern (no second list)', () => {
