@@ -67,6 +67,10 @@ http.createServer((req, res) => {
       sets: null, author: null, youtube_url: null, tags: [], image_url: null, source_url: null, name: 'CI fixture',
     });
   }
+  // Author page (search step 7): one fixture author, so the revalidate audit can read the author route's cadence.
+  if (req.method === 'GET' && /^\/rest\/v1\/authors\?/.test(req.url ?? '') && new URL(req.url, 'http://x').searchParams.get('slug') === 'eq.ci-fixture' && accept.includes('application/vnd.pgrst.object+json')) {
+    return json(200, { slug: 'ci-fixture', name: 'CI fixture author', role: 'Fixture', bio: 'CI fixture bio.', published: true });
+  }
   // P10: the set page's separate 6 h offers read, for fixture sets.
   const fx = req.method === 'GET' && /^\/rest\/v1\/(store_prices|set_price_summary)\?/.exec(req.url ?? '');
   if (fx) {
