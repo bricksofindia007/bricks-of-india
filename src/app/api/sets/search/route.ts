@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { searchSets } from '@/lib/rebrickable';
+import { searchNeedle } from '@/lib/search-needle';
 
 const PAGE_SIZE = 48;
 
@@ -36,11 +37,13 @@ export async function GET(request: NextRequest) {
 
   // ── Rebrickable-first path (plain text search, no price filter) ─────────────
   // Price/theme filters can't be applied to Rebrickable, so those go Supabase-only.
-  const useRebrickable = !!q && !themeFilter && priceMin === null && priceMax === null;
+  // Search text is cleaned first (see searchNeedle): characters that break the database filter are dropped.
+  const needle = searchNeedle(q);
+  const useRebrickable = !!needle && !themeFilter && priceMin === null && priceMax === null;
 
   if (useRebrickable) {
     try {
-      const rbResult = await searchSets(q, page, PAGE_SIZE);
+      const rbResult = await searchSets(needle as string, page, PAGE_SIZE);
 
       if (rbResult.results.length > 0) {
         // Hydrate with Supabase price/MRP data where available
@@ -94,13 +97,16 @@ export async function GET(request: NextRequest) {
     const from = (page - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
 
+    // A search that leaves nothing usable after cleaning returns an empty result, not an error.
+    if (q && !needle) return NextResponse.json({ sets: [], total: 0 });
+
     let query = supabase
       .from('sets')
       .select('*', { count: 'exact' })
       .order('year', { ascending: false })
       .range(from, to);
 
-    if (q) query = query.or(`name.ilike.%${q}%,set_number.ilike.%${q}%`);
+    if (needle) query = query.or(`name.ilike.%${needle}%,set_number.ilike.%${needle}%`);
     if (themeFilter) query = query.ilike('theme', `%${themeFilter}%`);
     if (priceMin !== null) query = query.gte('lego_mrp_inr', priceMin);
     if (priceMax !== null) query = query.lte('lego_mrp_inr', priceMax);
