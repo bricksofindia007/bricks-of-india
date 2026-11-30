@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { staticParamsForBuild } from '@/lib/no-storage-render';
 import { createServerClient } from '@/lib/supabase';
 import { authorIsShown, bioToShow, type AuthorRow } from '@/lib/author';
+import { buildMetadata } from '@/lib/metadata';
 
 // Author pages change rarely: once a day, like the other content pages (a literal, as segment config requires).
 export const revalidate = 86400;
@@ -28,11 +29,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const { slug } = await props.params;
   const author = await loadAuthor(slug);
   if (!authorIsShown(author)) return { title: 'Author Not Found', robots: { index: false, follow: false } };
-  return {
-    title: `${author.name}, ${author.role} | Bricks of India`,
+  // Built with buildMetadata, as the guide pages are: the brand suffix is added once, by buildMetadata.
+  return buildMetadata({
+    title: `${author.name}, ${author.role}`,
     description: bioToShow(author) ?? `${author.name} writes for Bricks of India.`,
-    alternates: { canonical: `/author/${author.slug}` },
-  };
+    path: `/author/${author.slug}`,
+  });
 }
 
 export default async function AuthorPage(props: Props) {
