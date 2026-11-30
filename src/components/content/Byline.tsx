@@ -49,7 +49,7 @@ export function Byline({ publishedAt, updatedAt, onDark = false }: Props) {
     >
       <span>By</span>
       <Link
-        href="/about"
+        href="/author/abhinav-bhargav"
         className="font-semibold hover:underline"
         style={{ color: linkColor }}
       >
