@@ -23,7 +23,13 @@ for (const q of inputs) {
   const total = res.headers.get('content-range') ?? 'n/a';
   if (res.status !== 200) allOk = false;
   console.log(`input ${JSON.stringify(q)}: status=${res.status} rows=${rows} content-range=${total}`);
-  if (res.status !== 200) console.log(`  error body: ${text.slice(0, 300)}`);
+  if (res.status !== 200) {
+    // A JSON error body is printed as is. An HTML page (for example a CDN block) is summarised by its title and ray id.
+    const title = /<title>([^<]{0,200})<\/title>/i.exec(text)?.[1] ?? '';
+    const ray = /Ray ID:?\s*<?[^>]*>?\s*([0-9a-f]{12,20})/i.exec(text)?.[1] ?? '';
+    const errCode = /error[ _-]?(?:code)?[^0-9]{0,20}(\d{3,4})/i.exec(text)?.[1] ?? '';
+    console.log(text.trimStart().startsWith('<') ? `  error body (HTML): title=${JSON.stringify(title)} ray=${ray || 'none'} code=${errCode || 'none'}` : `  error body: ${text.slice(0, 300)}`);
+  }
 }
 console.log(allOk ? 'RESULT: all inputs 200' : 'RESULT: at least one input not 200');
 return allOk ? 0 : 1;
