@@ -25,6 +25,8 @@ function lowPrices(html) {
 }
 
 for (const [setNumber, f] of Object.entries(FIXTURES)) {
+  // DIAG raw: curl header dump, three sequential requests.
+  for (let i = 1; i <= 3; i++) { const { execFileSync } = await import('node:child_process'); const out = execFileSync('curl', ['-s', '-o', '/dev/null', '-D', '-', '-H', 'x-forwarded-proto: https', `${base}/sets/99001-ci-fixture`]).toString(); console.log(`DIAG raw #${i}: ` + out.split(/\r?\n/).filter((l) => /^(HTTP|location|content-type|x-nextjs|vary):?/i.test(l)).join('  |  ')); }
   // DIAG (throwaway): what the first response and its Location return inside CI.
   {
     const hdr = { 'x-forwarded-proto': 'https' };
