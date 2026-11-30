@@ -33,29 +33,19 @@ export function canonicalSetSlugFor(set: { set_number: string; name: string }): 
   return `${set.set_number}-${slugify(set.name)}`;
 }
 
-/** Query string from Next's searchParams, without the leading '?'. */
-export function queryFromSearchParams(sp: Record<string, string | string[] | undefined> | undefined): string {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp ?? {})) {
-    if (Array.isArray(v)) v.forEach((x) => q.append(k, x));
-    else if (v !== undefined) q.append(k, v);
-  }
-  return q.toString();
-}
-
 /**
  * What a request for /sets/{slug} gets. A set with no row is 404. A slug that is not exactly the
- * canonical one (wrong name, bare number, other case) goes to the canonical address, with the query
- * string kept. Only the exact canonical slug is served as the page.
+ * canonical one (wrong name, bare number, other case) goes to the canonical address (no query string).
+ * Only the exact canonical slug is served as the page.
  */
 export type SetAddress =
   | { kind: 'notfound' }
   | { kind: 'ok' }
   | { kind: 'redirect'; location: string };
 
-export function setAddress(slug: string, set: { set_number: string; name: string } | null | undefined, query = ''): SetAddress {
+export function setAddress(slug: string, set: { set_number: string; name: string } | null | undefined): SetAddress {
   if (!set) return { kind: 'notfound' };
   const canonical = canonicalSetSlugFor(set);
   if (slug === canonical) return { kind: 'ok' };
-  return { kind: 'redirect', location: `/sets/${canonical}${query ? `?${query}` : ''}` };
+  return { kind: 'redirect', location: `/sets/${canonical}` };
 }

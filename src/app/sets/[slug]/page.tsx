@@ -27,7 +27,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { buildProductSchema, buildFAQSchema } from '@/lib/schemas';
 import { getStores, storeLabels } from '@/lib/stores';
-import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor, setAddress, queryFromSearchParams } from '@/lib/set-slug';
+import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor, setAddress } from '@/lib/set-slug';
 import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
 import { hasIndianPrice } from '@/lib/indexing-price';
@@ -48,7 +48,6 @@ export async function generateStaticParams() {
 
 interface Props {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Stores come from the retailer registry (FP5.1, src/lib/stores.ts): enabled
@@ -187,12 +186,11 @@ export default async function SetPage(props: Props) {
   // throws DYNAMIC_SERVER_USAGE in that render (500 on the no-storage build). The price reads are not cached on that
   // build (storedCache), and the dummy incremental cache keeps nothing, so each miss reads the source again.
   const params = await props.params;
-  const searchParams = await props.searchParams;
   const pageData = await getSetPageData(params.slug);
   if (!pageData?.set) notFound();
   const set = pageData.set;
-  // One address per set: any other slug (wrong name, bare number, other case) is a permanent redirect to the canonical one, query string kept.
-  const address = setAddress(params.slug, set, queryFromSearchParams(searchParams));
+  // One address per set: any other slug (wrong name, bare number, other case) is a permanent redirect to the canonical one.
+  const address = setAddress(params.slug, set);
   if (address.kind === 'redirect') permanentRedirect(address.location);
   // Same clock as the page: 6 h when priced, 14 days when not (see getStores).
   const stores = await getStores(pageData.store_prices?.length ? SET_PAGE_REVALIDATE_SECONDS : UNPRICED_SET_REVALIDATE_SECONDS);

@@ -1,5 +1,7 @@
 ﻿import { describe, it, expect } from 'vitest';
-import { setAddress, canonicalSetSlugFor, queryFromSearchParams } from '../src/lib/set-slug';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setAddress, canonicalSetSlugFor } from '../src/lib/set-slug';
 import { slugify } from '../src/lib/utils';
 
 const McLaren = { set_number: '10330', name: 'McLaren MP4/4 & Ayrton Senna' };
@@ -32,13 +34,10 @@ describe('one address per set', () => {
     expect(setAddress('99999999', undefined)).toEqual({ kind: 'notfound' });
   });
 
-  it('the query string is kept on the redirect', () => {
-    const q = queryFromSearchParams({ utm_source: 'qr', utm_medium: 'print', a: ['1', '2'] });
-    expect(setAddress('10330', McLaren, q)).toEqual({ kind: 'redirect', location: `/sets/${canonical}?utm_source=qr&utm_medium=print&a=1&a=2` });
-  });
-
-  it('no query string gives no trailing ?', () => {
-    expect(setAddress('10330', McLaren, '')).toEqual({ kind: 'redirect', location: `/sets/${canonical}` });
+  it('the redirect goes to the canonical address with no query string', () => {
+    const r = setAddress('10330', McLaren);
+    expect(r).toEqual({ kind: 'redirect', location: `/sets/${canonical}` });
+    expect(r.kind === 'redirect' && r.location.includes('?')).toBe(false);
   });
 
   it('a set number that contains a dash keeps it in the canonical slug', () => {
@@ -55,3 +54,16 @@ describe('one address per set', () => {
   });
 });
 
+describe('the set page stays static (no per-request reads of the request)', () => {
+  const src = readFileSync(join(__dirname, '..', 'src', 'app', 'sets', '[slug]', 'page.tsx'), 'utf8');
+
+  it('does not read searchParams, headers() or cookies()', () => {
+    expect(src).not.toMatch(/searchParams/);
+    expect(src).not.toMatch(/\bheaders\(\)/);
+    expect(src).not.toMatch(/\bcookies\(\)/);
+  });
+
+  it('keeps the revalidate setting at 1209600 seconds', () => {
+    expect(src).toMatch(/export const revalidate = 1209600;/);
+  });
+});
