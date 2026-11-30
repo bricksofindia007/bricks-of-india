@@ -22,9 +22,11 @@ import { getSecret } from '../src/lib/get-secret';
 import { submitToIndexNow } from '../src/lib/indexnow';
 import { slugify } from '../src/lib/utils';
 import { PING_COLUMNS, PING_TIERS, changedSince, pendingFromRows, type PingRow } from './lib/indexnow-pending';
+import { chunkList } from './lib/chunk-list';
 
 dotenv.config({ path: '.env.local' });
 
+const MARK_CHUNK = 500; // set numbers per marking request
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = getSecret('SUPABASE_SERVICE_ROLE_KEY');
 
@@ -80,8 +82,11 @@ async function main() {
   if (allOk) {
     const now = new Date().toISOString();
     const setNumbers = pending.map((s) => s.set_number);
-    const { error: updateErr } = await sb.from('sets').update({ indexnow_submitted_at: now }).in('set_number', setNumbers);
-    if (updateErr) throw updateErr;
+    // Marked in chunks: one request with about 20,000 set numbers was refused with HTTP 414 (30 Nov 2026).
+    for (const part of chunkList(setNumbers, MARK_CHUNK)) {
+      const { error: updateErr } = await sb.from('sets').update({ indexnow_submitted_at: now }).in('set_number', part);
+      if (updateErr) throw updateErr;
+    }
     console.log(`[IndexNow] marked ${setNumbers.length} set(s) as submitted at ${now}.`);
   } else {
     console.log('[IndexNow] submission had at least one non-ok chunk -- not marking sets as submitted, will retry next run.');
