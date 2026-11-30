@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { searchSets } from '@/lib/rebrickable';
 import { setSearchFilter } from '@/lib/search-filter';
+import { isEdgeBlockPage, edgeBlockRayId } from '@/lib/search-edge-block';
 
 const PAGE_SIZE = 48;
 
@@ -109,9 +110,14 @@ export async function GET(request: NextRequest) {
     if (priceMin !== null) query = query.gte('lego_mrp_inr', priceMin);
     if (priceMax !== null) query = query.lte('lego_mrp_inr', priceMax);
 
-    const { data, count, error } = await query;
+    const { data, count, error, status } = await query;
 
     if (error) {
+      // The provider's edge block page: an empty result, one warning line with the status and ray id only.
+      if (isEdgeBlockPage(status, error)) {
+        console.warn(`[Search] database request blocked at the edge: status ${status}, ray ${edgeBlockRayId(error.message) ?? 'none'}`);
+        return NextResponse.json({ sets: [], total: 0 });
+      }
       console.error('[Search] Supabase error:', error.message);
       return NextResponse.json({ sets: [], total: 0, error: 'Search failed' }, { status: 500 });
     }
