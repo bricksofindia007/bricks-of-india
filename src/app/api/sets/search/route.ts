@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { searchSets } from '@/lib/rebrickable';
-import { searchNeedle } from '@/lib/search-needle';
+import { setSearchFilter } from '@/lib/search-filter';
 
 const PAGE_SIZE = 48;
 
@@ -29,7 +29,10 @@ function stripSuffix(setNum: string): string {
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const q = (searchParams.get('q') ?? '').trim();
+  // Spaces only: an empty result, with no database call. An absent or empty q is the normal listing.
+  const rawQ = searchParams.get('q') ?? '';
+  if (rawQ !== '' && rawQ.trim() === '') return NextResponse.json({ sets: [], total: 0 });
+  const q = rawQ.trim();
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1'));
   const themeFilter = searchParams.get('theme') ?? '';
   const priceMin = searchParams.get('price_min') ? parseInt(searchParams.get('price_min')!) : null;
@@ -37,13 +40,11 @@ export async function GET(request: NextRequest) {
 
   // ── Rebrickable-first path (plain text search, no price filter) ─────────────
   // Price/theme filters can't be applied to Rebrickable, so those go Supabase-only.
-  // Search text is cleaned first (see searchNeedle): characters that break the database filter are dropped.
-  const needle = searchNeedle(q);
-  const useRebrickable = !!needle && !themeFilter && priceMin === null && priceMax === null;
+  const useRebrickable = !!q && !themeFilter && priceMin === null && priceMax === null;
 
   if (useRebrickable) {
     try {
-      const rbResult = await searchSets(needle as string, page, PAGE_SIZE);
+      const rbResult = await searchSets(q, page, PAGE_SIZE);
 
       if (rbResult.results.length > 0) {
         // Hydrate with Supabase price/MRP data where available
@@ -97,16 +98,13 @@ export async function GET(request: NextRequest) {
     const from = (page - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
 
-    // A search that leaves nothing usable after cleaning returns an empty result, not an error.
-    if (q && !needle) return NextResponse.json({ sets: [], total: 0 });
-
     let query = supabase
       .from('sets')
       .select('*', { count: 'exact' })
       .order('year', { ascending: false })
       .range(from, to);
 
-    if (needle) query = query.or(`name.ilike.%${needle}%,set_number.ilike.%${needle}%`);
+    if (q) query = query.or(setSearchFilter(q));
     if (themeFilter) query = query.ilike('theme', `%${themeFilter}%`);
     if (priceMin !== null) query = query.gte('lego_mrp_inr', priceMin);
     if (priceMax !== null) query = query.lte('lego_mrp_inr', priceMax);
