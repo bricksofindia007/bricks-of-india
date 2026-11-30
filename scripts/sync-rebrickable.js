@@ -120,15 +120,37 @@ async function upsertPage(results) {
       pieces:         set.num_parts,
       image_url:      set.set_img_url,
       rebrickable_id: set.set_num,
-      updated_at:     new Date().toISOString(),
+      updated_at:     new Date().toISOString(), // kept only for new or changed rows (see stampChangedRows below)
     });
   }
 
-  // One Supabase call per group: rows whose theme lookup failed are upserted WITHOUT the theme
-  // column, so an existing theme is never overwritten (a new row gets NULL, never "Unknown").
-  const known = rows.filter((r) => r.theme), unknown = rows.filter((r) => !r.theme).map(({ theme, ...r }) => r);
+  // Only a new or changed row gets updated_at (stampChangedRows). Stored rows are read first, in chunks, so the
+  // comparison is against what the database holds. A failed read ends this page as failed, never as a silent write.
+  const { stampChangedRows, chunkNumbers } = await import('./lib/set-change.mjs');
+  const existingByNumber = new Map();
+  for (const part of chunkNumbers(rows.map((r) => r.set_number))) {
+    const { data, error: readErr } = await supabase.from('sets')
+      .select('set_number, name, theme, year, pieces, image_url, rebrickable_id')
+      .in('set_number', part);
+    if (readErr) {
+      console.error(`  ✗ Could not read stored sets for the change check: ${readErr.message}`);
+      return { synced: 0, failed: results.length, deduped: results.length - rows.length };
+    }
+    for (const row of data ?? []) existingByNumber.set(row.set_number, row);
+  }
+  const stamped = stampChangedRows(rows, existingByNumber, new Date().toISOString());
+
+  // One Supabase call per group. Rows whose theme lookup failed are upserted WITHOUT the theme column, so an
+  // existing theme is never overwritten (a new row gets NULL, never "Unknown"). Rows with and without updated_at
+  // are separate calls, so a missing key in one row cannot reset updated_at on the unchanged rows.
+  const withTheme = stamped.filter((r) => r.theme);
+  const noTheme = stamped.filter((r) => !r.theme).map(({ theme, ...r }) => r);
+  const groups = [
+    withTheme.filter((r) => 'updated_at' in r), withTheme.filter((r) => !('updated_at' in r)),
+    noTheme.filter((r) => 'updated_at' in r), noTheme.filter((r) => !('updated_at' in r)),
+  ];
   let error = null;
-  for (const group of [known, unknown]) {
+  for (const group of groups) {
     if (!group.length) continue;
     const res = await supabase.from('sets').upsert(group, { onConflict: 'set_number', defaultToNull: false });
     if (res.error) { error = res.error; break; }

@@ -106,8 +106,12 @@ jobs:
       # P14 4.5 (#454): only after a real write -- never on a dry run, a
       # failed scrape, or a run where every guarded store was held and
       # nothing was upserted. Toycra writes still count as a write.
+      # Non-fatal by design (order 2010): the prices are already written when this runs. A failure here is
+      # reported in its own alert line below and never changes the price scrape's result.
       - name: Sync new/changed sets to IndexNow
+        id: notify
         if: steps.scrape.outcome == 'success' && steps.scrape.outputs.wrote == 'true' && github.event.inputs.dry_run != 'true'
+        continue-on-error: true
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -131,6 +135,11 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: npx tsx scripts/check-price-freshness.ts
+
+      # Own alert line for the search-engine notify step. It does not fail the job.
+      - name: Notify step alert line
+        if: steps.notify.outcome == 'failure'
+        run: echo "::warning title=IndexNow notify failed::Prices were written; the search-engine notify step failed. The price scrape result is unchanged. See the 'Sync new/changed sets to IndexNow' step log."
 
       # Same alert path as retention-cleanup.yml (#192).
       - name: Send failure alert
