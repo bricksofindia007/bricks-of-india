@@ -8,6 +8,7 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { notFound } from 'next/navigation';
 import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
+import { relatedFor, type RelatedCandidate } from '@/lib/related';
 import { supabaseRead as supabase } from '@/lib/supabase';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { formatDate, whatsappShareUrl, twitterShareUrl, socialCardImage } from '@/lib/utils';
@@ -80,9 +81,36 @@ export default async function NewsArticlePage(props: Props) {
   // P6 Step 2a (egress): only the columns the three related cards show. `content` was ~3 KB of
   // every related row and was used only for "N min read"; without it the card omits reading time
   // (never a made-up value, G14).
-  const { data: related } = await supabase.from('news_articles')
-    .select('id, slug, title, category, excerpt, hero_image, published_at')
-    .eq('category', article.category).neq('slug', params.slug).limit(3);
+  // Step 4 (D-2026-11-30-03): up to four published items that share a set number or the category, newest first.
+  const orFilter = article.set_number
+    ? `set_number.eq.${article.set_number},category.eq.${article.category}`
+    : `category.eq.${article.category}`;
+  const { data: relatedRows } = await supabase.from('news_articles')
+    .select('id, slug, title, category, excerpt, hero_image, published_at, set_number')
+    .not('published_at', 'is', null)
+    .or(orFilter)
+    .neq('slug', params.slug)
+    .order('published_at', { ascending: false })
+    .limit(30);
+  const relatedCandidates: Array<RelatedCandidate & { row: any }> = (relatedRows ?? []).map((r: any) => ({
+    kind: 'news',
+    slug: r.slug,
+    published: true,
+    published_at: r.published_at,
+    set_numbers: r.set_number ? [r.set_number] : [],
+    tags: r.category ? [r.category] : [],
+    row: r,
+  }));
+  const related = relatedFor(
+    {
+      kind: 'news',
+      slug: params.slug,
+      set_numbers: article.set_number ? [article.set_number] : [],
+      tags: article.category ? [article.category] : [],
+    },
+    relatedCandidates,
+    4,
+  ).map((x) => x.row);
 
   const shareUrl = `https://bricksofindia.com/news/${params.slug}`;
   const waText = `${article.title} — via Bricks of India. Use code ABHINAV12 for 12% off full-price sets at Toycra!`;
