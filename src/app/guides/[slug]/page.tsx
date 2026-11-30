@@ -8,6 +8,7 @@ import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
 import { supabase } from '@/lib/supabase';
 import { formatDate } from '@/lib/utils';
 import { JsonLd } from '@/components/JsonLd';
+import { relatedFor, type RelatedCandidate } from '@/lib/related';
 import { buildArticleSchema } from '@/lib/schemas';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 
@@ -42,12 +43,29 @@ export default async function GuideArticlePage(props: Props) {
   const { data: guide } = await supabase.from('guides').select('*').eq('slug', params.slug).single();
   if (!guide) notFound();
 
-  const { data: related } = await supabase
+  // Step 4 (D-2026-11-30-03): up to four published guides in the same category, newest first, never this guide.
+  const { data: relatedRows } = await supabase
     .from('guides')
     .select('id, slug, title, excerpt, category, read_time_minutes, published_at')
     .eq('category', guide.category)
+    .not('published_at', 'is', null)
     .neq('slug', params.slug)
-    .limit(3);
+    .order('published_at', { ascending: false })
+    .limit(30);
+  const guideCandidates: Array<RelatedCandidate & { row: any }> = (relatedRows ?? []).map((r: any) => ({
+    kind: 'guide',
+    slug: r.slug,
+    published: true,
+    published_at: r.published_at,
+    set_numbers: [],
+    tags: r.category ? [r.category] : [],
+    row: r,
+  }));
+  const related = relatedFor(
+    { kind: 'guide', slug: params.slug, set_numbers: [], tags: guide.category ? [guide.category] : [] },
+    guideCandidates,
+    4,
+  ).map((x) => x.row);
 
   return (
     <div className="bg-white min-h-screen">
