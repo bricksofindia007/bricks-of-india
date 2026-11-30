@@ -8,6 +8,8 @@ import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
 import { supabase } from '@/lib/supabase';
 import { formatDate } from '@/lib/utils';
 import { JsonLd } from '@/components/JsonLd';
+import { answerBlockToShow, buildFaqSchema } from '@/lib/answer-block';
+import { AnswerBlockView } from '@/components/content/AnswerBlock';
 import { buildArticleSchema } from '@/lib/schemas';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 
@@ -51,6 +53,7 @@ export default async function GuideArticlePage(props: Props) {
 
   return (
     <div className="bg-white min-h-screen">
+      {buildFaqSchema(answerBlockToShow(guide), `https://bricksofindia.com/guides/${params.slug}`) && <JsonLd data={buildFaqSchema(answerBlockToShow(guide), `https://bricksofindia.com/guides/${params.slug}`)!} />}
       <JsonLd data={buildArticleSchema({ title: guide.title, excerpt: guide.excerpt, published_at: guide.published_at, updated_at: guide.updated_at, hero_image: guide.featured_image_url, url: `https://bricksofindia.com/guides/${params.slug}` }, 'Article')} />
 
       {/* Breadcrumb */}
@@ -84,6 +87,8 @@ export default async function GuideArticlePage(props: Props) {
         </div>
 
         <h1 className="font-heading text-dark text-5xl md:text-6xl mb-6">{guide.title}</h1>
+
+        <AnswerBlockView block={answerBlockToShow(guide)} />
 
         <div className="prose prose-gray max-w-none font-body leading-relaxed text-gray-700 mb-8 prose-p:mb-5 prose-p:leading-relaxed prose-headings:mt-8 prose-headings:mb-3 prose-h2:text-2xl prose-h3:text-xl">
           <ArticleMarkdown>{guide.content}</ArticleMarkdown>
