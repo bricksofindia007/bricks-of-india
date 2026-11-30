@@ -1,4 +1,5 @@
 import { staticParamsForBuild } from '@/lib/no-storage-render';
+import { canonicalSetSlugFor } from '@/lib/set-slug';
 import Image from 'next/image';
 import Link from 'next/link';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
@@ -225,7 +226,7 @@ export default async function ReviewPage(props: Props) {
 
             {/* Review content */}
             {hasTypedStorePrice(cleanContent) && (
-              <PriceAsOfNote date={formatDate(review.published_at)} href={set?.set_number ? `/sets/${set.set_number}` : '/deals'} />
+              <PriceAsOfNote date={formatDate(review.published_at)} href={set?.set_number && set.name ? `/sets/${canonicalSetSlugFor(set)}` : '/deals'} />
             )}
             <div className="prose prose-gray max-w-none font-body leading-relaxed text-gray-700 mb-8 prose-p:mb-5 prose-p:leading-relaxed prose-headings:mt-8 prose-headings:mb-3 prose-h2:text-2xl prose-h3:text-xl">
               <ArticleMarkdown>{cleanContent}</ArticleMarkdown>
@@ -309,7 +310,7 @@ export default async function ReviewPage(props: Props) {
                           <>
                             {' '}— LEGO includes it free with a qualifying purchase of{' '}
                             <Link
-                              href={`/sets/${gwpParentSet.set_number}-${gwpParentSet.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                              href={`/sets/${canonicalSetSlugFor(gwpParentSet)}`}
                               className="text-primary font-bold hover:underline"
                             >
                               {gwpParentSet.name} (#{gwpParentSet.set_number})
@@ -383,7 +384,7 @@ export default async function ReviewPage(props: Props) {
                     )}
                   </div>
 
-                  <Link href={`/sets/${set.set_number}-${set.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                  <Link href={`/sets/${canonicalSetSlugFor({ set_number: set.set_number, name: set.name ?? '' })}`}
                     className="block w-full text-center bg-primary text-white font-bold py-2.5 rounded-lg hover:bg-yellow-400 hover:text-dark transition-colors text-sm">
                     Compare Prices →
                   </Link>

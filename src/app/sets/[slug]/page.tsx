@@ -7,7 +7,7 @@ import { AFFILIATE_NOTE } from '@/lib/affiliate-disclosure';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { buildMetadata } from '@/lib/metadata';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase';
 import { SET_PAGE_REVALIDATE_SECONDS, UNPRICED_SET_REVALIDATE_SECONDS, bestInStock, isPriceFresh, formatIst } from '@/lib/price-freshness';
 import { storedCache } from '@/lib/no-storage-render';
@@ -27,7 +27,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { buildProductSchema, buildFAQSchema } from '@/lib/schemas';
 import { getStores, storeLabels } from '@/lib/stores';
-import { setNumberCandidates, pickSetNumber, slugMatchesSet } from '@/lib/set-slug';
+import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor, setAddress } from '@/lib/set-slug';
 import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
 import { hasIndianPrice } from '@/lib/indexing-price';
@@ -158,7 +158,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     ...buildMetadata({
       title: `${set.name} (${set.set_number}) Price in India 2026`,
       description: setMetaDescription(set.name),
-      path: `/sets/${params.slug}`,
+      path: `/sets/${canonicalSetSlugFor(set)}`,
       image: socialCardImage(set.image_url),
       ogTitle: `${set.name} (${set.set_number}) — Best Price in India`,
       ogDescription: `Compare ${set.name} prices across Indian stores.`,
@@ -189,6 +189,9 @@ export default async function SetPage(props: Props) {
   const pageData = await getSetPageData(params.slug);
   if (!pageData?.set) notFound();
   const set = pageData.set;
+  // One address per set: any other slug (wrong name, bare number, other case) is a permanent redirect to the canonical one.
+  const address = setAddress(params.slug, set);
+  if (address.kind === 'redirect') permanentRedirect(address.location);
   // Same clock as the page: 6 h when priced, 14 days when not (see getStores).
   const stores = await getStores(pageData.store_prices?.length ? SET_PAGE_REVALIDATE_SECONDS : UNPRICED_SET_REVALIDATE_SECONDS);
   const TRACKED_STORES = stores.map((st) => ({ id: st.id, name: st.name, url: st.site_url }));
@@ -274,14 +277,14 @@ export default async function SetPage(props: Props) {
   ].sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
 
   const review = set.reviews?.[0] || null;
-  const shareUrl = `https://bricksofindia.com/sets/${params.slug}`;
+  const shareUrl = `https://bricksofindia.com/sets/${canonicalSetSlugFor(set)}`;
   const waText   = `Check out ${set.name} price comparison on Bricks of India — use code ABHINAV12 for 12% off full-price sets at Toycra!`;
 
 
 
   return (
     <div className="bg-white min-h-screen">
-      <JsonLd data={buildProductSchema(set, activePrices, params.slug, STORE_NAMES, setMetaDescription(set.name), review)} />
+      <JsonLd data={buildProductSchema(set, activePrices, canonicalSetSlugFor(set), STORE_NAMES, setMetaDescription(set.name), review)} />
 
       {/* Breadcrumb */}
       <div className="max-w-site mx-auto px-4 py-3">
