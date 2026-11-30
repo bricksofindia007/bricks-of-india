@@ -31,3 +31,19 @@ describe('related items', () => {
     expect(r.map((x) => x.slug)).toEqual(['s5', 's4', 's3', 's2']);
   });
 });
+describe('related reviews (same theme)', () => {
+  const current = { kind: 'review', slug: 'this-review', set_numbers: [], tags: ['Technic'] };
+  const rv = (slug: string, theme: string, published_at = '2026-11-20T00:00:00Z'): RelatedCandidate => ({ kind: 'review', slug, published_at, published: true, set_numbers: [], tags: [theme] });
+
+  it('a review matches only reviews of its own theme', () => {
+    const r = relatedFor(current, [rv('same', 'Technic'), rv('other', 'City')]);
+    expect(r.map((x) => x.slug)).toEqual(['same']);
+  });
+
+  it('newest first, at most four, never itself', () => {
+    const items = [1, 2, 3, 4, 5].map((i) => rv(`r${i}`, 'Technic', `2026-11-0${i}T00:00:00Z`));
+    items.push(rv('this-review', 'Technic'));
+    const r = relatedFor(current, items);
+    expect(r.map((x) => x.slug)).toEqual(['r5', 'r4', 'r3', 'r2']);
+  });
+});

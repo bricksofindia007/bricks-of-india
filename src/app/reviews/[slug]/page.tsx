@@ -2,6 +2,8 @@ import { staticParamsForBuild } from '@/lib/no-storage-render';
 import { canonicalSetSlugFor } from '@/lib/set-slug';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ReviewCard } from '@/components/content/ArticleCard';
+import { relatedFor, type RelatedCandidate } from '@/lib/related';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { AFFILIATE_NOTE } from '@/lib/affiliate-disclosure';
 import type { Metadata } from 'next';
@@ -99,6 +101,34 @@ export default async function ReviewPage(props: Props) {
     .single();
 
   if (!review) notFound();
+
+  // Step 4 (D-2026-11-30-03): up to four published reviews of the same theme, newest first, never this one.
+  const reviewTheme: string | null = review.sets?.theme ?? null;
+  let relatedReviews: any[] = [];
+  if (reviewTheme) {
+    const { data: themeRows } = await supabase
+      .from('reviews')
+      .select('id, slug, title, rating, excerpt, published_at, sets!inner(name, set_number, theme, image_url, rebrickable_id)')
+      .eq('sets.theme', reviewTheme)
+      .not('published_at', 'is', null)
+      .neq('slug', params.slug)
+      .order('published_at', { ascending: false })
+      .limit(30);
+    const reviewCandidates: Array<RelatedCandidate & { row: any }> = (themeRows ?? []).map((r: any) => ({
+      kind: 'review',
+      slug: r.slug,
+      published: true,
+      published_at: r.published_at,
+      set_numbers: [],
+      tags: [reviewTheme],
+      row: { ...r, set: r.sets },
+    }));
+    relatedReviews = relatedFor(
+      { kind: 'review', slug: params.slug, set_numbers: [], tags: [reviewTheme] },
+      reviewCandidates,
+      4,
+    ).map((x) => x.row);
+  }
 
   const set = review.sets;
   const cleanContent = review.content
@@ -448,6 +478,14 @@ export default async function ReviewPage(props: Props) {
           </div>
         </div>
       </div>
+      {relatedReviews.length > 0 && (
+        <section className="max-w-site mx-auto px-4 pb-10">
+          <h2 className="font-heading text-dark text-2xl mb-4">Related reviews</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {relatedReviews.map((r: any) => <ReviewCard key={r.id} review={r} />)}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
