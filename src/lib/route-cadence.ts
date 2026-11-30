@@ -61,6 +61,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/news/[slug]': READ_REVALIDATE_SECONDS,
   '/reviews/[slug]': READ_REVALIDATE_SECONDS,
   '/guides/[slug]': READ_REVALIDATE_SECONDS,
+  '/author/[slug]': READ_REVALIDATE_SECONDS,
   // retired: next.config.mjs 301s every /blog/:slug before the page is reached
   '/blog/[slug]': DYNAMIC,
   '/community/[slug]': READ_REVALIDATE_SECONDS,
