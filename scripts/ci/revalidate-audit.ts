@@ -31,6 +31,7 @@ const CI_SAMPLES: Record<string, string[]> = {
   '/reviews/[slug]': ['/reviews/ci-fixture'],
   '/guides/[slug]': ['/guides/ci-fixture'],
   '/community/[slug]': ['/community/ci-fixture'],
+  '/author/[slug]': ['/author/ci-fixture'],
   '/themes/[theme]': ['/themes/city'],
   '/themes/[theme]/page/[page]': ['/themes/city/page/2'],
   // The shared list page answers 404 on the stub (its switch is off); its revalidate is checked in the route file.
