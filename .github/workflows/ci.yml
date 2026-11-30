@@ -275,7 +275,7 @@ jobs:
           done < /tmp/routes.txt
           # #220: JSON-LD lowPrice = displayed best in-stock price on 3
           # fixture set pages served by the stub (scripts/ci/jsonld-price-fixtures.mjs).
-          node scripts/ci/check-jsonld-price.mjs http://localhost:3000 || FAIL=1
+          node scripts/ci/check-jsonld-price.mjs http://localhost:3000 || FAIL=1; echo '--- DIAG stub log tail ---'; tail -n 150 /tmp/supabase-stub.log; echo '--- DIAG end ---'
           # P10: every route's effective revalidate == its intended cadence
           # (src/lib/route-cadence.ts). Build-time routes from the prerender
           # manifest; per-param routes rendered from stub fixtures.

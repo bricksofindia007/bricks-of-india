@@ -25,6 +25,23 @@ function lowPrices(html) {
 }
 
 for (const [setNumber, f] of Object.entries(FIXTURES)) {
+  // DIAG (throwaway): what the first response and its Location return inside CI.
+  {
+    const hdr = { 'x-forwarded-proto': 'https' };
+    const p1 = await fetch(`${base}/sets/${setNumber}-ci-fixture`, { headers: hdr, redirect: 'manual' });
+    const loc = p1.headers.get('location');
+    console.log(`DIAG first /sets/${setNumber}-ci-fixture: status=${p1.status} location=${loc}`);
+    if (loc) {
+      const abs = new URL(loc, base).toString();
+      const p2 = await fetch(abs, { headers: hdr, redirect: 'manual' });
+      const body = (await p2.text()).slice(0, 300).replace(/\s+/g, ' ');
+      console.log(`DIAG location ${abs}: status=${p2.status} location2=${p2.headers.get('location')} body300=${body}`);
+      const p3 = await fetch(abs, { headers: hdr });
+      console.log(`DIAG followed ${abs}: status=${p3.status} final=${p3.url}`);
+    }
+    const p4 = await fetch(`${base}/sets/${setNumber}-ci-fixture-set-${setNumber}`, { headers: hdr, redirect: 'manual' });
+    console.log(`DIAG direct canonical /sets/${setNumber}-ci-fixture-set-${setNumber}: status=${p4.status}`);
+  }
   const url = `${base}/sets/${setNumber}-ci-fixture`;
   const res = await fetch(url, { headers: { 'x-forwarded-proto': 'https' } });
   const html = await res.text();
