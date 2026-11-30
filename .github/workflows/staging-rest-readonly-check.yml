@@ -23,3 +23,5 @@ jobs:
       - run: npm ci
       - name: Read-only checks, staging only
         run: bash scripts/ci/staging-rest-readonly.sh
+      - name: Search filter proof (GET only, staging only)
+        run: npx tsx scripts/ci/staging-search-filter-proof.ts

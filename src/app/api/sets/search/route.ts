@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { searchSets } from '@/lib/rebrickable';
+import { setSearchFilter } from '@/lib/search-filter';
+import { isEdgeBlockPage, edgeBlockRayId } from '@/lib/search-edge-block';
 
 const PAGE_SIZE = 48;
 
@@ -28,7 +30,10 @@ function stripSuffix(setNum: string): string {
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const q = (searchParams.get('q') ?? '').trim();
+  // Spaces only: an empty result, with no database call. An absent or empty q is the normal listing.
+  const rawQ = searchParams.get('q') ?? '';
+  if (rawQ !== '' && rawQ.trim() === '') return NextResponse.json({ sets: [], total: 0 });
+  const q = rawQ.trim();
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1'));
   const themeFilter = searchParams.get('theme') ?? '';
   const priceMin = searchParams.get('price_min') ? parseInt(searchParams.get('price_min')!) : null;
@@ -100,14 +105,19 @@ export async function GET(request: NextRequest) {
       .order('year', { ascending: false })
       .range(from, to);
 
-    if (q) query = query.or(`name.ilike.%${q}%,set_number.ilike.%${q}%`);
+    if (q) query = query.or(setSearchFilter(q));
     if (themeFilter) query = query.ilike('theme', `%${themeFilter}%`);
     if (priceMin !== null) query = query.gte('lego_mrp_inr', priceMin);
     if (priceMax !== null) query = query.lte('lego_mrp_inr', priceMax);
 
-    const { data, count, error } = await query;
+    const { data, count, error, status } = await query;
 
     if (error) {
+      // The provider's edge block page: an empty result, one warning line with the status and ray id only.
+      if (isEdgeBlockPage(status, error)) {
+        console.warn(`[Search] database request blocked at the edge: status ${status}, ray ${edgeBlockRayId(error.message) ?? 'none'}`);
+        return NextResponse.json({ sets: [], total: 0 });
+      }
       console.error('[Search] Supabase error:', error.message);
       return NextResponse.json({ sets: [], total: 0, error: 'Search failed' }, { status: 500 });
     }
