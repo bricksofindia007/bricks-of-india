@@ -9,6 +9,7 @@ if (!base.includes('vdixqwjiiifliepzufpc')) { console.log('REFUSED: not the stag
 if (!key) { console.log('REFUSED: staging publishable key not set'); process.exit(1); }
 
 const inputs = ['a,b', '(x)', "Harry Potter's", '7.5', 'a "quoted" word', '71051-6', "' OR 1=1--", 'café', 'lego'];
+async function main(): Promise<number> {
 let allOk = true;
 for (const q of inputs) {
   const qs = new URLSearchParams({ select: 'set_number', or: `(${setSearchFilter(q)})`, limit: '1000' }).toString();
@@ -25,4 +26,6 @@ for (const q of inputs) {
   if (res.status !== 200) console.log(`  error body: ${text.slice(0, 300)}`);
 }
 console.log(allOk ? 'RESULT: all inputs 200' : 'RESULT: at least one input not 200');
-process.exit(allOk ? 0 : 1);
+return allOk ? 0 : 1;
+}
+main().then((code) => process.exit(code));
