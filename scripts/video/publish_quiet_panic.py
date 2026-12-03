@@ -134,13 +134,29 @@ def upload_video_to_storage(sb, local_path: str, filename: str) -> str:
 # fetch-back-verify sequence, copied as its own function here.
 # ---------------------------------------------------------------------------
 
-def build_ig_caption(script: str) -> str:
+def build_ig_caption(script: str, short_link: str | None = None) -> str:
+    """short_link is 'q/<sequence number>' for Quiet Panic. When given, one price-check line with that short address is
+    added after the script (words added only). Without it the caption is unchanged."""
+    check = f'Price check for this set: bricksofindia.com/{short_link}\n\n' if short_link else ''
     return (
         f'{script}\n\n'
-        f"📍 Bricks of India — India's LEGO price tracker\n"
-        f'🔗 bricksofindia.com\n\n'
+        + check
+        + f"\U0001F4CD Bricks of India \u2014 India's LEGO price tracker\n"
+        f'\U0001F517 bricksofindia.com\n\n'
         f'#LEGO #LEGOIndia #LEGOSets #BricksofIndia #QuietPanic #Reels'
     )
+
+
+def short_link_for(prefix: str, number) -> str | None:
+    """'<prefix>/<number>' when number is an integer of 1 or more (a boolean is not a number here); None otherwise,
+    so no price-check line is added for a missing or unusable number."""
+    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+        return None
+    return f'{prefix}/{number}'
+
+
+def caption_for_quiet_panic_post(post: dict) -> str:
+    return build_ig_caption(post['script'], short_link_for('q', post.get('sequence_number')))
 
 
 def _ig_check(resp: requests.Response, context: str) -> dict:
@@ -351,7 +367,7 @@ def publish_quiet_panic_post(sb, post: dict) -> dict:
         storage_url = upload_video_to_storage(sb, local_video_path, filename)
         sb.table('quiet_panic_posts').update({'storage_url': storage_url}).eq('id', post['id']).execute()
 
-    caption = build_ig_caption(post['script'])
+    caption = caption_for_quiet_panic_post(post)
     yt_meta = build_yt_metadata(post['set_title'], post.get('set_number'), post['script'])
 
     results: dict = {}
@@ -425,7 +441,7 @@ def retry_missing_platform(sb, post: dict) -> dict:
         storage_url = post.get('storage_url')
         if not storage_url:
             return {'platform': 'ig', 'error': 'no storage_url on record -- cannot retry IG without it'}
-        caption = build_ig_caption(post['script'])
+        caption = caption_for_quiet_panic_post(post)
         try:
             ig_result = post_instagram_reels(storage_url, caption)
         except Exception as exc:
