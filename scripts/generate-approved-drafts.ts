@@ -37,6 +37,8 @@ const REJECTED_BY_GATES = 'rejected_by_gates: ';
 import { FEATURE_FLAGS } from '../src/lib/feature-flags';
 import { formatHardRuleFailures } from '../src/lib/hard-rules';
 import { AiLimitError } from './lib/ai-guard.mjs';
+import { sendAlertChecked } from './lib/alert.mjs';
+import { guideOpenerAlert } from './lib/guide-opener-alert';
 
 // ── CLI flags ─────────────────────────────────────────────────────────────────
 
@@ -605,6 +607,12 @@ if (IS_MAIN) (async () => {
         if (outcome.failoverUsed) { fallbackAttempted++; fallbackLintFailed++; } else { geminiLintFailed++; }
         const failoverNote = outcome.failoverUsed ? ` [${outcome.provider.toUpperCase()} FAILOVER]` : '';
         console.log(`REJECTED, kept 30 days (${outcome.wordCount}w, format=${outcome.format}, provider=${outcome.provider}${failoverNote}) — ${failureReasons || 'gate failure'}`);
+        // A guide rejected at the opener gate (after its one regeneration) sends one alert naming the draft.
+        const openerAlert = guideOpenerAlert({ format: draft.draft_format, title: draft.draft_title ?? draft.source_title, draftId: draft.id, reasons: failureReasons });
+        if (openerAlert) {
+          try { await sendAlertChecked(openerAlert.subject, openerAlert.body); }
+          catch (alertErr) { console.error(`[guide-opener-alert] not sent: ${(alertErr as Error).message}`); }
+        }
       }
     } catch (err: unknown) {
       // A safety-limit refusal stops the whole run (fail loudly); it is not counted as one failed draft.
