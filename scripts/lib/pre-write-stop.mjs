@@ -105,7 +105,7 @@ export function planStoreWrite({ baseline, stats, rows, storedRows, policy, appr
     policy_ok: policy?.ok ?? false,
   };
 
-  if (!policy?.ok) reasons.push(`policy: robots/agents hash or status differs from the approved fingerprint (${(policy?.results ?? []).filter((r) => !r.match).map((r) => `${r.url} status=${r.status} sha256=${(r.sha256 ?? r.error ?? '').slice(0, 12)}`).join('; ')})`);
+  if (!policy?.ok) reasons.push(`policy: robots/agents hash or status differs from the approved fingerprint (${(policy?.results ?? []).filter((r) => !r.match).map((r) => `${r.url} status=${r.status} sha256=${r.sha256 ?? r.error ?? ''}`).join('; ')})`);
   if (stats.products < RULES.minParsedRatio * baseline.approved_products) reasons.push(`parsed ${stats.products} < 90% of approved ${baseline.approved_products}`);
 
   const approved = approval && approval.store === baseline.approve_key && Number.isFinite(approval.available) && approval.available > 0;
