@@ -284,6 +284,14 @@ describe('a publish still refreshes the page it should', () => {
     expect(routeClass('/reviews/new-review').ttl).toBeLessThanOrEqual(5 * 60);
     expect(routeClass('/news/new-article').ttl).toBeLessThanOrEqual(5 * 60);
   });
+  it('the /news and /reviews list pages keep their copy 60 minutes (D-2026-12-07-01); the home page stays at five', () => {
+    expect(routeClass('/news').ttl).toBe(60 * 60);
+    expect(routeClass('/news/').ttl).toBe(60 * 60);
+    expect(routeClass('/reviews').ttl).toBe(60 * 60);
+    expect(routeClass('/news').name).toBe('publish');
+    expect(routeClass('/').ttl).toBeLessThanOrEqual(5 * 60);
+    expect(routeClass('/guides').ttl).toBeLessThanOrEqual(5 * 60);
+  });
 });
 
 describe('production is off, and the build flag for the no-storage build exists', () => {
