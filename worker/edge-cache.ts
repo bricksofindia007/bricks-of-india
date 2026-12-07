@@ -12,6 +12,11 @@ export const EDGE_TTL_OVERRIDE_VAR = 'BOI_EDGE_TTL_OVERRIDE_SECONDS';
 
 /** Edge time (s-maxage of the stored copy). Set pages: a price is at most this old plus the 24 h scrape, far under 48 h. */
 export const SET_PAGE_EDGE_TTL_SECONDS = 60 * 60;
+/**
+ * Edge time for the /news and /reviews list pages (owner decision D-2026-12-07-01): 60 minutes. A new article has its own
+ * address and shows at once; it can take up to an hour to appear on these two lists. Each list render reads every row.
+ */
+export const LIST_PAGE_EDGE_TTL_SECONDS = 60 * 60;
 /** Edge time for pages where a publish or a deal must show quickly. */
 export const PUBLISH_SENSITIVE_TTL_SECONDS = 5 * 60;
 
@@ -60,10 +65,13 @@ const NEVER = /^\/(admin|api|auth|account|_next|cdn-cgi)(\/|$)/;
 const SET = /^\/sets(\/|$)/;
 /** First path segments of pages where a publish or a deal must show quickly. '' is the home page. */
 const PUBLISH_FIRST_SEGMENT = new Set(['', 'news', 'reviews', 'guides', 'community', 'blog', 'corrections', 'opinion', 'deals']);
+/** The two list pages that read every row on each render (D-2026-12-07-01). Their article pages stay 'publish'. */
+const LIST_PAGE = /^\/(news|reviews)\/?$/;
 
 export function routeClass(pathname: string): RouteClass {
   if (NEVER.test(pathname)) return { name: 'never', ttl: 0 };
   if (SET.test(pathname)) return { name: 'set', ttl: SET_PAGE_EDGE_TTL_SECONDS };
+  if (LIST_PAGE.test(pathname)) return { name: 'publish', ttl: LIST_PAGE_EDGE_TTL_SECONDS };
   const first = pathname.split('/')[1] ?? '';
   if (PUBLISH_FIRST_SEGMENT.has(first)) return { name: 'publish', ttl: PUBLISH_SENSITIVE_TTL_SECONDS };
   return { name: 'default', ttl: DEFAULT_EDGE_TTL_SECONDS };
