@@ -27,14 +27,25 @@ const pick = (row: Record<string, unknown>, cols: string) =>
 describe('list cards show the same with the narrow columns', () => {
   it('news card: identical HTML, reading time kept, article text not kept', () => {
     const before = renderToStaticMarkup(h(ArticleCard, { article: NEWS_FULL as any, type: 'news' }));
-    const card = toNewsCard(pick(NEWS_FULL, NEWS_CARD_COLS) as any);
+    const card = toNewsCard({ ...pick(NEWS_FULL, NEWS_CARD_COLS), content: NEWS_FULL.content } as any);
     expect(card).not.toHaveProperty('content');
     expect(card.reading_time).toBe('5 min read');
     expect(renderToStaticMarkup(h(ArticleCard, { article: card as any, type: 'news' }))).toBe(before);
   });
-  it('home news (narrow columns incl. content): identical HTML', () => {
+  it('news list columns never include the article text (egress)', () => {
+    const cols = NEWS_CARD_COLS.split(',').map((c) => c.trim());
+    expect(cols).not.toContain('content');
+    expect(cols).not.toContain('*');
+    expect(cols).toContain('reading_minutes');
+  });
+  it('stored reading_minutes gives the same card as the text did', () => {
     const before = renderToStaticMarkup(h(ArticleCard, { article: NEWS_FULL as any, type: 'news' }));
-    expect(renderToStaticMarkup(h(ArticleCard, { article: pick(NEWS_FULL, NEWS_CARD_COLS) as any, type: 'news' }))).toBe(before);
+    const card = toNewsCard({ ...pick(NEWS_FULL, NEWS_CARD_COLS), reading_minutes: 5 } as any);
+    expect(card.reading_time).toBe('5 min read');
+    expect(renderToStaticMarkup(h(ArticleCard, { article: card as any, type: 'news' }))).toBe(before);
+  });
+  it('no stored minutes and no text: no reading time', () => {
+    expect(toNewsCard({ ...pick(NEWS_FULL, NEWS_CARD_COLS), reading_minutes: null } as any).reading_time).toBeNull();
   });
   it('review card: identical HTML without the review text', () => {
     const before = renderToStaticMarkup(h(ReviewCard, { review: REVIEW_FULL as any }));

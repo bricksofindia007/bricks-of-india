@@ -9,7 +9,7 @@ import { NewsletterSignup } from '@/components/ui/NewsletterSignup';
 import { YouTubeSection } from '@/components/ui/YouTubeSection';
 import { SetCard } from '@/components/sets/SetCard';
 import { ArticleCard, ReviewCard } from '@/components/content/ArticleCard';
-import { NEWS_CARD_COLS, REVIEW_CARD_COLS } from '@/lib/article-cards';
+import { NEWS_CARD_COLS, REVIEW_CARD_COLS, toNewsCard } from '@/lib/article-cards';
 import { YoutubeStrip } from '@/components/content/YoutubeStrip';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
 import { TricolourStripe } from '@/components/ui/TricolourStripe';
@@ -124,7 +124,7 @@ async function getHomepageData() {
     sets,
     dealSummaries,
     reviews: reviewsRes.status === 'fulfilled' ? (reviewsRes.value.data || []) : [],
-    news: newsRes.status === 'fulfilled' ? (newsRes.value.data || []) : [],
+    news: newsRes.status === 'fulfilled' ? ((newsRes.value.data as any[]) || []).map(toNewsCard) : [],
     guides: guideCards,
     featuredVideos: featuredVideosRes.status === 'fulfilled' ? ((featuredVideosRes.value as any).data || []) : [],
     setsCount,
