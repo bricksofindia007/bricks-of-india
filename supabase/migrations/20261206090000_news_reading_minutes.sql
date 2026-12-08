@@ -1,4 +1,4 @@
--- boi:issue egress
+-- boi:issue 264
 -- News list size: the reading time is stored with each article, so the news list no longer reads every article's text.
 -- A generated column: worked out by the database whenever the text changes; no writer has to set it.
 -- Word count matches the site's readingTime() (src/lib/utils.ts): text trimmed, split on the same whitespace characters
