@@ -6,6 +6,7 @@ import generated from "../.open-next/worker.js";
 // @ts-ignore: same generated file as above
 export { DOQueueHandler, DOShardedTagCache, BucketCachePurge } from "../.open-next/worker.js";
 import { EDGE_CACHE_VAR, EDGE_TTL_OVERRIDE_VAR, EDGE_IGNORE_ORIGIN_NO_STORE_VAR, handleWithEdgeCache, type EdgeStore } from "./edge-cache";
+import { headAsGet } from "./head-as-get";
 
 type Env = Record<string, string | undefined>;
 type Ctx = { waitUntil(p: Promise<unknown>): void };
@@ -16,8 +17,9 @@ export default {
     const store = (globalThis as unknown as { caches: { default: EdgeStore } }).caches.default;
     // Only the local proof sets the override (wrangler dev --var); production leaves it unset, so the default TTLs apply.
     const override = Number(env[EDGE_TTL_OVERRIDE_VAR]);
-    return handleWithEdgeCache(
-      request,
+    // HEAD requests use the stored copy too (worker/head-as-get.ts).
+    return headAsGet(request, (req) => handleWithEdgeCache(
+      req,
       (r) => generated.fetch(r, env, ctx),
       store,
       (p) => ctx.waitUntil(p),
@@ -29,6 +31,6 @@ export default {
         // Order 1944 item 3: this deploy's version (wrangler version_metadata binding). Keys stored pages per deploy.
         cacheVersion: (env as unknown as { CF_VERSION_METADATA?: { id?: string } }).CF_VERSION_METADATA?.id,
       },
-    );
+    ));
   },
 };
