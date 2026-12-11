@@ -3,13 +3,14 @@
 // Why: on that build the data cache (unstable_cache, and the Supabase fetch cache) keeps a read until its window passes, and
 // then tries a background refresh through the revalidation queue. That queue is OpenNext's dummy on the no-storage build and
 // always fails, so the stored price is served again and again in that Worker and never refreshed (measured locally, t2-r59).
-// The edge copy (worker/edge-cache.ts) is the only cache on that build: a price is then at most the edge copy time plus one
-// hour of any in-memory window, which is what the bound needs.
+// The edge copy (worker/edge-cache.ts) and a one-hour in-memory copy (memoryWindow below, added 12 Dec 2026 to cut database
+// egress) are the only caches on that build: a price is then at most the edge copy time plus one hour, which is what the
+// bound needs.
 //
 // The current production build is unchanged: storedCache() there is unstable_cache with the same arguments.
 import { unstable_cache } from 'next/cache';
 import { unstable_noStore } from 'next/cache';
-import { NO_STORAGE_BUILD } from './price-freshness';
+import { NO_STORAGE_BUILD, NO_STORAGE_PRICE_MEMORY_SECONDS } from './price-freshness';
 
 /** Renders the page on each request on the no-storage build (the edge copy is the only cache). A no-op elsewhere. */
 export function renderPerRequestOnNoStorageBuild(): void {
@@ -17,16 +18,54 @@ export function renderPerRequestOnNoStorageBuild(): void {
 }
 
 /**
- * Wraps a price read. On the no-storage build the read runs every time. Elsewhere it is unstable_cache with the given keys
- * and options, exactly as before.
+ * Wraps a read. On the no-storage build the result is kept in memory for the read's window, at most one hour (memoryWindow).
+ * Elsewhere it is unstable_cache with the given keys and options, exactly as before.
  */
 export function storedCache<A extends unknown[], R>(
   fn: (...args: A) => Promise<R>,
   keyParts: string[],
   options: { revalidate: number; tags?: string[] },
 ): (...args: A) => Promise<R> {
-  if (NO_STORAGE_BUILD) return fn;
+  if (NO_STORAGE_BUILD) return memoryWindow(fn, keyParts, options.revalidate);
   return unstable_cache(fn, keyParts, options);
+}
+
+/**
+ * The no-storage build's only data cache: a copy kept in this Worker's memory, never longer than
+ * NO_STORAGE_PRICE_MEMORY_SECONDS (one hour), the in-memory window the price bound already allows (price-freshness.ts:
+ * 1 h edge copy + 1 h in memory + 24 h scrape = 26 h, under 48 h). It needs no refresh queue: an expired copy is simply read
+ * again on the next request. A window of 0 keeps nothing (reads that must be fresh on each render). A failed read is never
+ * kept, so an error is retried on the next request rather than served for an hour (G14). Only finished values are kept, never
+ * a running read: Workers do not let one request wait on another request's I/O. The number of copies is capped; the oldest
+ * goes first.
+ */
+export const MEMORY_WINDOW_MAX_ENTRIES = 400;
+type MemoryEntry = { until: number; value: unknown };
+const memory = new Map<string, MemoryEntry>();
+
+export function memoryWindow<A extends unknown[], R>(
+  fn: (...args: A) => Promise<R>,
+  keyParts: string[],
+  revalidateSeconds: number,
+  now: () => number = Date.now,
+): (...args: A) => Promise<R> {
+  const windowMs = Math.min(Math.max(revalidateSeconds, 0), NO_STORAGE_PRICE_MEMORY_SECONDS) * 1000;
+  if (windowMs === 0) return fn;
+  return async (...args: A): Promise<R> => {
+    const key = JSON.stringify([keyParts, args]);
+    const hit = memory.get(key);
+    if (hit && hit.until > now()) return hit.value as R;
+    if (hit) memory.delete(key);
+    const value = await fn(...args); // a thrown read is not kept
+    memory.set(key, { until: now() + windowMs, value });
+    while (memory.size > MEMORY_WINDOW_MAX_ENTRIES) memory.delete(memory.keys().next().value as string);
+    return value;
+  };
+}
+
+/** Test hook: empties the in-memory copies. */
+export function clearMemoryWindow(): void {
+  memory.clear();
 }
 
 /**

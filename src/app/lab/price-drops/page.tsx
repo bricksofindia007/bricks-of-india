@@ -178,7 +178,7 @@ export default async function PriceDropsPage(props: Props) {
   if (pctFilter)   allRows = allRows.filter(r => r.drop_pct >= pctFilter);
 
   // Sort: biggest ₹ drop first
-  allRows.sort((a, b) => b.drop_inr - a.drop_inr);
+  allRows = [...allRows].sort((a, b) => b.drop_inr - a.drop_inr); // a copy: the cached rows are shared between requests
 
   const hasFilters = !!(storeFilter || themeFilter || pctFilter);
 

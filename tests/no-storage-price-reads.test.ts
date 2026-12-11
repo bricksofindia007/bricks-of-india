@@ -1,5 +1,5 @@
-// Order 0620: on the no-storage build, price reads run on each render (no data cache), and the current production build keeps
-// its data cache. Pins the helper and the price reads that use it.
+// Order 0620: on the no-storage build, price reads are not held in the data cache (12 Dec 2026: a one-hour in-memory copy at
+// most, to cut database egress), and the current production build keeps its data cache. Pins the helper and the price reads that use it.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,16 +26,20 @@ afterEach(() => {
 });
 
 describe('storedCache', () => {
-  it('on the no-storage build the read is returned as it is (no data cache)', async () => {
+  it('on the no-storage build the read is kept in memory for its window, at most one hour (12 Dec 2026, egress)', async () => {
     const m = await loadHelper({ NEXT_PUBLIC_BOI_NO_STORAGE: '1' });
-    const fn = async () => 42;
-    expect(m.storedCache(fn, ['k'], { revalidate: 3600 })).toBe(fn);
-  });
-  it('on the cutover flag too', async () => {
+    m.clearMemoryWindow();
+    let calls = 0;
+    const read = m.storedCache(async () => ++calls, ['k-window'], { revalidate: 3600 });
+    expect(await read()).toBe(1);
+    expect(await read()).toBe(1);
+    expect(calls).toBe(1);
+  }, 20_000); // the first import compiles the helper's module graph; under a full parallel run that alone can pass 5 s
+  it('on the no-storage build a window of 0 keeps nothing', async () => {
     const m = await loadHelper({ NEXT_PUBLIC_BOI_NO_STORAGE: '1' });
     const fn = async () => 1;
-    expect(m.storedCache(fn, ['k'], { revalidate: 3600 })).toBe(fn);
-  }, 20_000); // the first import compiles the helper's module graph; under a full parallel run that alone can pass 5 s
+    expect(m.storedCache(fn, ['k'], { revalidate: 0 })).toBe(fn);
+  });
   it('on the current production build it is unstable_cache with the same arguments', async () => {
     const m = await loadHelper({});
     const fn = async () => 1;
