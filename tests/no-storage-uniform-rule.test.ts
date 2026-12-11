@@ -25,10 +25,10 @@ describe('the layout applies the rule to every route', () => {
     expect(layout).toMatch(/import \{ renderPerRequestOnNoStorageBuild \} from "@\/lib\/no-storage-render";/);
     expect(layout).toMatch(/export default function RootLayout[\s\S]*renderPerRequestOnNoStorageBuild\(\);/);
   });
-  it('the helper calls unstable_noStore only on the flag, and storedCache passes through only on the flag', () => {
+  it('the helper calls unstable_noStore only on the flag, and storedCache uses the in-memory window only on the flag', () => {
     const h = read('src/lib/no-storage-render.ts');
     expect(h).toMatch(/if \(NO_STORAGE_BUILD\) unstable_noStore\(\);/);
-    expect(h).toMatch(/if \(NO_STORAGE_BUILD\) return fn;/);
+    expect(h).toMatch(/if \(NO_STORAGE_BUILD\) return memoryWindow\(fn, keyParts, options\.revalidate\);/);
     expect(h).toMatch(/return unstable_cache\(fn, keyParts, options\);/);
   });
 });
