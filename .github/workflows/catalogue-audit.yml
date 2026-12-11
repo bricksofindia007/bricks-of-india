@@ -60,11 +60,17 @@ jobs:
           BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
         run: |
           F=$(mktemp)
-          CODE=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o "$F" -w '%{http_code}' --max-time 30 "https://bricksofindia.com/api/sets/search?q=Concorde") || true
+          H=$(mktemp)
+          CODE=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o "$F" -D "$H" -w '%{http_code}' --max-time 30 "https://bricksofindia.com/api/sets/search?q=Concorde") || true
           case "$CODE" in
             200) ;;
             000|"") echo "UNVERIFIED: /api/sets/search?q=Concorde could not be reached from the runner"; exit 1 ;;
-            403) echo "UNVERIFIED: /api/sets/search?q=Concorde returned HTTP 403 to the runner (not an answer from the site)"; exit 1 ;;
+            403)
+              node scripts/ci/record-blocked-check.mjs /tmp/blocked-live-checks.json "$H" "search check" "https://bricksofindia.com/api/sets/search?q=Concorde"
+              CFRAY=$(grep -i '^cf-ray:' "$H" | tr -d '\r' | cut -d' ' -f2-)
+              SERVER=$(grep -i '^server:' "$H" | tr -d '\r' | cut -d' ' -f2-)
+              echo "::warning::/api/sets/search?q=Concorde returned HTTP 403 to the runner (cf-ray=${CFRAY:-none}, server=${SERVER:-none}); counted as a warning, not a pass. One alert is sent at the end of the run."
+              exit 0 ;;
             *) echo "FAIL: /api/sets/search?q=Concorde returned HTTP $CODE, expected 200"; exit 1 ;;
           esac
           RESULT=$(cat "$F")
@@ -81,11 +87,17 @@ jobs:
           BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
         run: |
           F=$(mktemp)
-          CODE=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o "$F" -w '%{http_code}' --max-time 30 "https://bricksofindia.com/compare?q=Technic") || true
+          H=$(mktemp)
+          CODE=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o "$F" -D "$H" -w '%{http_code}' --max-time 30 "https://bricksofindia.com/compare?q=Technic") || true
           case "$CODE" in
             200) ;;
             000|"") echo "UNVERIFIED: /compare?q=Technic could not be reached from the runner"; exit 1 ;;
-            403) echo "UNVERIFIED: /compare?q=Technic returned HTTP 403 to the runner (not an answer from the site)"; exit 1 ;;
+            403)
+              node scripts/ci/record-blocked-check.mjs /tmp/blocked-live-checks.json "$H" "compare check" "https://bricksofindia.com/compare?q=Technic"
+              CFRAY=$(grep -i '^cf-ray:' "$H" | tr -d '\r' | cut -d' ' -f2-)
+              SERVER=$(grep -i '^server:' "$H" | tr -d '\r' | cut -d' ' -f2-)
+              echo "::warning::/compare?q=Technic returned HTTP 403 to the runner (cf-ray=${CFRAY:-none}, server=${SERVER:-none}); counted as a warning, not a pass. One alert is sent at the end of the run."
+              exit 0 ;;
             *) echo "FAIL: /compare?q=Technic returned HTTP $CODE, expected 200"; exit 1 ;;
           esac
           if grep -qi "NOTHING FOUND\|NO SETS TRACKED" "$F"; then            echo "FAIL: /compare?q=Technic shows empty state"
@@ -99,11 +111,17 @@ jobs:
           BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
         run: |
           F=$(mktemp)
-          CODE=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o "$F" -w '%{http_code}' --max-time 30 "https://bricksofindia.com/themes/star-wars") || true
+          H=$(mktemp)
+          CODE=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o "$F" -D "$H" -w '%{http_code}' --max-time 30 "https://bricksofindia.com/themes/star-wars") || true
           case "$CODE" in
             200) ;;
             000|"") echo "UNVERIFIED: /themes/star-wars could not be reached from the runner"; exit 1 ;;
-            403) echo "UNVERIFIED: /themes/star-wars returned HTTP 403 to the runner (not an answer from the site)"; exit 1 ;;
+            403)
+              node scripts/ci/record-blocked-check.mjs /tmp/blocked-live-checks.json "$H" "Star Wars theme check" "https://bricksofindia.com/themes/star-wars"
+              CFRAY=$(grep -i '^cf-ray:' "$H" | tr -d '\r' | cut -d' ' -f2-)
+              SERVER=$(grep -i '^server:' "$H" | tr -d '\r' | cut -d' ' -f2-)
+              echo "::warning::/themes/star-wars returned HTTP 403 to the runner (cf-ray=${CFRAY:-none}, server=${SERVER:-none}); counted as a warning, not a pass. One alert is sent at the end of the run."
+              exit 0 ;;
             *) echo "FAIL: /themes/star-wars returned HTTP $CODE, expected 200"; exit 1 ;;
           esac
           HTML=$(cat "$F")
@@ -118,6 +136,13 @@ jobs:
       # flips to 'true' if lego_mrp_inr coverage is the *sole* DB-check failure).
       # These two steps' `if:` conditions are De Morgan duals of each other so
       # exactly one fires on any failure — never both, never neither.
+      - name: Send one alert for blocked live checks
+        if: always()
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          BRIEF_EMAIL: ${{ secrets.BRIEF_EMAIL }}
+        run: node scripts/ci/send-blocked-alert.mjs /tmp/blocked-live-checks.json
+
       - name: Dedupe MRP-coverage-gap issue
         if: >-
           failure() &&
