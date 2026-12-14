@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AiLimitError } from '../../scripts/lib/ai-guard.mjs';
 
 import { OPENER_FEEDBACK, openingSentence } from './opener-pattern';
-import { recentOpeners, promptOpeningSentences } from './recent-openers';
+import { recentOpeners, promptOpeningSentences, openerReuseFeedback } from './recent-openers';
 import { AFFILIATE_FEEDBACK } from './affiliate-disclosure';
 import { gate14Check, blocking, type Gate14Facts, type Gate14Finding } from './gate14';
 import { gate14Feedback } from './gate14-facts';
@@ -115,6 +115,8 @@ export async function generateWithFailover(
 ): Promise<GenerationOutcome> {
   // One read of the last published openings per generation: the prompt shows them and Gate 12 checks them.
   const recent = await recentOpeners(sb);
+  // The recent openings the model is told to avoid when a draft repeats one (Gate 8 retry).
+  const recentAvoid = promptOpeningSentences(batchOpeners ?? [], recent).slice(0, 12);
   const systemPrompt = buildSystemPrompt(
     (batchOpeners ?? []).map((b) => openingSentence(b ?? '')),
     promptOpeningSentences(batchOpeners ?? [], recent),
@@ -155,16 +157,19 @@ export async function generateWithFailover(
     const citationFailed = !!lint?.gates.citationIdentity && !lint.gates.citationIdentity.pass;
     const openerFailed = !!lint?.gates.openerPattern && !lint.gates.openerPattern.pass;
     const affiliateFailed = !!lint?.gates.affiliateDisclosure && !lint.gates.affiliateDisclosure.pass;
+    // Gate 8 (opener uniqueness): one regeneration with the recent openings named as ones to avoid.
+    const uniquenessFailed = !!lint?.gates.openerUniqueness && !lint.gates.openerUniqueness.pass;
     const g14First = gate14For(first);
     const gate14Failed = !!input.gate14?.enforce && blocking(g14First).length > 0;
-    if (!citationFailed && !openerFailed && !affiliateFailed && !gate14Failed) return { parsed: first, lint: withGate14(lint, g14First), retried: false, gate14: g14First };
+    if (!citationFailed && !openerFailed && !uniquenessFailed && !affiliateFailed && !gate14Failed) return { parsed: first, lint: withGate14(lint, g14First), retried: false, gate14: g14First };
     const feedback: string[] = [];
     if (citationFailed) feedback.push(citationFeedback(await unverifiedSetCitations(sb, `${first.title}
 ${first.body}`)));
     if (openerFailed) feedback.push(OPENER_FEEDBACK);
+    if (uniquenessFailed) feedback.push(openerReuseFeedback(recentAvoid));
     if (affiliateFailed) feedback.push(AFFILIATE_FEEDBACK);
     if (gate14Failed) feedback.push(gate14Feedback(blocking(g14First)));
-    vlog(`Feedback gates failed (${[citationFailed && 'Gate 11', openerFailed && 'Gate 12', affiliateFailed && 'Gate 13', gate14Failed && 'Gate 14'].filter(Boolean).join(', ')}) -- regenerating once with feedback`);
+    vlog(`Feedback gates failed (${[citationFailed && 'Gate 11', openerFailed && 'Gate 12', uniquenessFailed && 'Gate 8', affiliateFailed && 'Gate 13', gate14Failed && 'Gate 14'].filter(Boolean).join(', ')}) -- regenerating once with feedback`);
     try {
       const text = await call(`${userPrompt}
 
