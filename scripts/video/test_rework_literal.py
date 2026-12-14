@@ -1,17 +1,31 @@
 """Tests for the literal rework mode (order 0400 item 3). Run: python -m unittest scripts/video/test_rework_literal.py"""
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-# The G19 term list is read once, at import, from the repository secret. A placeholder keeps the tests runnable
-# where the secret is absent; with the secret present, the real list is used.
-os.environ.setdefault('G19_TERMS', '{"terms": {"test": ["zzqqxxyy"]}, "allow": []}')
 
 import quiet_panic_script_gen as qpg  # noqa: E402
 import rework_literal as rl  # noqa: E402
+from config import g19 as _g19  # noqa: E402
+
+
+def setUpModule():
+    # The G19 term list is read once, when config/g19.py is first imported, from the G19_TERMS secret. Other test
+    # modules import it earlier, so setting the environment variable here came too late. Instead, for this module
+    # only, a placeholder list is patched in when the real one is absent; the real list is left alone when present.
+    # The patch is removed when the module finishes, so no other test sees it.
+    if _g19._CFG is None:
+        patcher = mock.patch.object(_g19, '_CFG', {
+            'terms': [('test', re.compile('zzqqxxyy', re.IGNORECASE))],
+            'allow': [],
+            'rule': None,
+        })
+        patcher.start()
+        unittest.addModuleCleanup(patcher.stop)
 
 SEGMENTS_FILE = Path(__file__).resolve().parent / 'rework-literal' / 'row-660c4b8f-segments.json'
 PRICE_INR = 1349  # row 45's price ("one thousand three hundred forty nine rupees", 7 words)
