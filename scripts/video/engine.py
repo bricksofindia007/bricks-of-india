@@ -1149,6 +1149,8 @@ def _build_retry_note(report: "gates.GateReport") -> str:
             if r.gate == "G1_word_count":
                 n = len(report.sanitized_script.split())
                 lines.append(f"- {_word_count_retry_note(n)}")
+            elif r.gate == "G3_contains_rupee":
+                lines.append("- Write every price with the rupee sign, for example ₹12,999. Never write \"Rs\" or the word \"rupees\".")
             else:
                 lines.append(f"- {r.gate}: {r.reason}")
     lines.append("Fix ALL of the above in this attempt -- do not regenerate blind and risk introducing a new problem elsewhere in the script.")
@@ -1709,7 +1711,9 @@ def resolve_candidate_images(candidate: dict) -> list[Path]:
 
     print(f"  [Brickset images for {candidate['title']} (set {set_number})]", file=sys.stderr)
     brickset_urls = brickset_gallery_images(set_number)
-    downloaded = download_images(brickset_urls, prefix="brickset", max_images=12)
+    # Every official photo Brickset returns (9 to 28 in practice), bounded at 40, is downloaded before
+    # the studio and composite tests pick the clean ones; the tests themselves are unchanged.
+    downloaded = download_images(brickset_urls, prefix="brickset", max_images=40)
     studio = filter_studio_images(downloaded)
     if len(studio) >= MIN_STUDIO_IMAGES:
         _log_image_diag(set_number, len(brickset_urls), len(downloaded), len(studio), False, len(studio))
