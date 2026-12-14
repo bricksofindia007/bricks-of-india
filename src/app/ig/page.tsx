@@ -1,17 +1,20 @@
-import type { Metadata } from 'next';
 import Image from 'next/image';
 import posts from '@/content/ig-bio-posts.json';
 import { igBioTiles, type IgBioPost } from '@/lib/ig-bio';
+import { buildMetadata } from '@/lib/metadata';
 
 // Cache: the same daily cadence as the other public read pages (= READ_REVALIDATE_SECONDS in src/lib/price-freshness.ts;
 // route-cadence.ts lists this route). Segment config must be a literal.
 export const revalidate = 86400;
 
-// Not indexed: this page is for the Instagram bio link, not for search.
-export const metadata: Metadata = {
+// Canonical /ig and og:url /ig come from buildMetadata. Not indexed, but followed, so the set pages the tiles link to
+// are still reached from here.
+export const metadata = buildMetadata({
   title: 'Latest on Instagram',
-  robots: { index: false, follow: false },
-};
+  description: 'The LEGO sets we have posted lately on Instagram, newest first, with what each one really costs in India.',
+  path: '/ig',
+  robots: { index: false, follow: true },
+});
 
 // DRAFT COPY for Chat's approval before merge. Heading and one line of intro only.
 const HEADING = 'Before your wallet finds out';

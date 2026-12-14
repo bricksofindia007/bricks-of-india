@@ -84,3 +84,21 @@ describe('cache cadence', () => {
     expect(page.revalidate).toBe(86400);
   });
 });
+
+describe('page metadata', () => {
+  const md = page.metadata as { alternates?: { canonical?: string }; openGraph?: { url?: string }; description?: string; robots?: unknown };
+
+  it('canonical is /ig and og:url matches it', () => {
+    expect(md.alternates?.canonical).toMatch(/\/ig$/);
+    expect(md.openGraph?.url).toBe(md.alternates?.canonical);
+  });
+
+  it('has its own description, not the site default', () => {
+    expect(md.description).toBeTruthy();
+    expect(md.description).not.toMatch(/^Compare LEGO prices across India/);
+  });
+
+  it('is not indexed but is followed', () => {
+    expect(md.robots).toEqual({ index: false, follow: true });
+  });
+});
