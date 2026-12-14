@@ -31,6 +31,7 @@ jobs:
       - id: s
         env:
           EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
           BASE: ${{ github.event.pull_request.base.sha }}
           SUBJECT: ${{ github.event.head_commit.message }}
         run: |
@@ -39,6 +40,8 @@ jobs:
           echo "merged=false" >> "$GITHUB_OUTPUT"
           if [ "$EVENT" = "pull_request" ]; then RANGE="$BASE...HEAD"; else RANGE="HEAD~1..HEAD"; fi
           CODE=$(git diff --name-only $RANGE | grep -vE '^(docs/|supabase/data-fixes/|briefs/|audit/)|\.md$' | wc -l)
+          # A hotfix's code may already be on main, so the merged diff can show no change; its own code must still be checked.
+          if [ "$EVENT" = "pull_request" ] && [ "${HEAD_REF#hotfix/}" != "$HEAD_REF" ]; then CODE=1; fi
           echo "changed code files: $CODE"
           if [ "$CODE" -gt 0 ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
           # The two data checks read production data. A push to main always runs them; a pull request runs them only when it
@@ -81,6 +84,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ startsWith(github.head_ref, 'hotfix/') && github.event.pull_request.head.sha || '' }}
 
       - uses: actions/setup-node@v6
         with:
@@ -292,6 +297,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ startsWith(github.head_ref, 'hotfix/') && github.event.pull_request.head.sha || '' }}
 
       - uses: actions/setup-node@v6
         with:
