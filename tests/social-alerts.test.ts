@@ -24,7 +24,8 @@ describe('thresholds match the schedule', () => {
   });
   it('the workflow file has that cron, and the limit is one week plus one day', () => {
     const wf = read('.github/workflows/social-automation.yml');
-    expect(wf).toContain(`cron: '${SOCIAL_WEEKLY_CRON}'`);
+    expect(wf).not.toMatch(/^\s*schedule:/m); // C-N73: the Worker dispatches it (dispatch.ts, Mondays 03:40 UTC)
+    expect(read('workers/boi-scheduler/src/dispatch.ts')).toContain("{ days: 'MON', time: '03:40', file: 'social-automation.yml'");
     expect(SOCIAL_WEEKLY_MAX_HOURS).toBe(7 * 24 + 24);
     expect(SOCIAL_WORKFLOW).toBe('social-automation.yml');
   });

@@ -11,8 +11,9 @@ const cron = readFileSync(join(root, '.github/workflows/social-automation.yml'),
 const alerts = readFileSync(join(root, 'scripts/lib/social-alerts.mjs'), 'utf8');
 
 describe('social attempt limit in the health check', () => {
-  it('the workflow still runs once a week, on Monday', () => {
-    expect(cron).toMatch(/cron: '30 6 \* \* 1'/);
+  it('the workflow runs once a week, on Monday, dispatched by the Worker (no GitHub schedule, C-N73)', () => {
+    expect(cron).not.toMatch(/^\s*schedule:/m);
+    expect(readFileSync(join(root, 'workers/boi-scheduler/src/dispatch.ts'), 'utf8')).toContain("{ days: 'MON', time: '03:40', file: 'social-automation.yml'");
   });
   it('the limit is one week plus one day, defined once', () => {
     expect(src).toMatch(/const SOCIAL_ATTEMPT_MAX_HOURS = 7 \* 24 \+ 24;/);

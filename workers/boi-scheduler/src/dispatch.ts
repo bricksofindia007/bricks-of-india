@@ -47,7 +47,8 @@ export const VIDEO_DISPATCH: Record<string, { file: string; name: string }> = {
 export const GRID_CRON = '25,30,40 0-3,17 * * *';
 
 /**
- * The workflows the Worker dispatches at their current GitHub times (order 1060). Days are day names (ALL = every day).
+ * The workflows the Worker dispatches on the grid (order 1060). generate-drafts and social-automation (C-N73) moved here
+ * from their GitHub schedules, which were removed so that each run happens once. Days are day names (ALL = every day).
  * `inputs` must be inputs the workflow declares (GitHub refuses unknown inputs). `source: worker` lets the workflow's
  * same-day guard tell a Worker dispatch from a manual run.
  */
@@ -60,6 +61,11 @@ export const SCHEDULED_WORKFLOWS: ScheduledWorkflow[] = [
   { days: 'ALL', time: '01:30', file: 'brief.yml', name: 'morning-brief', inputs: { source: 'worker' } },
   { days: 'ALL', time: '03:25', file: 'video-pending-approval-digest.yml', name: 'pending-digest', inputs: { source: 'worker' } },
   { days: 'ALL', time: '02:40', file: 'migration-parity.yml', name: 'migration-parity', inputs: {} },
+  // C-N73: moved here from its GitHub schedule (removed from the workflow). 17:40 UTC is the grid time after the Gemini
+  // quota reset at 07:00 UTC (the grid has no hours 04-16). Limit 30 is the scheduled default the workflow used.
+  { days: 'ALL', time: '17:40', file: 'generate-drafts.yml', name: 'generate-drafts', inputs: { limit: '30' } },
+  // C-N73: Mondays 03:40 UTC (09:10 IST), the nearest free grid time to the old 06:30 UTC Monday run. 17:25 stays unused.
+  { days: 'MON', time: '03:40', file: 'social-automation.yml', name: 'social-automation', inputs: {} },
 ];
 const SCHED_KEY_PREFIX = 'sched:';
 const SCHED_BY_KEY: Record<string, ScheduledWorkflow> = Object.fromEntries(

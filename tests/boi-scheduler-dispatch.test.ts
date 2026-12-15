@@ -287,8 +287,9 @@ describe('cron resolution: exact text first, then the scheduled time (order 1000
   });
 
   it('the time index has one entry per weekday for each configured time', () => {
-    // scrape 2 x 7 days; VID-P4 2 x 3; VID-QP 2 x 3; generators 2 x 7 (daily); other scheduled workflows 5 x 7
-    expect(Object.keys(TIME_INDEX).length).toBe(2 * 7 + 2 * 3 + 2 * 3 + 2 * 7 + 5 * 7);
+    // scrape 2 x 7 days; VID-P4 2 x 3; VID-QP 2 x 3; generators 2 x 7 (daily); other scheduled workflows 5 x 7;
+    // C-N73 adds generate-drafts (1 x 7) and social-automation (1 x 1, Monday only)
+    expect(Object.keys(TIME_INDEX).length).toBe(2 * 7 + 2 * 3 + 2 * 3 + 2 * 7 + 5 * 7 + 7 + 1);
     expect(Object.keys(SCRAPE_STORE_BY_CRON).length).toBe(2);
   });
 });
@@ -366,6 +367,21 @@ describe('scheduled workflows through the grid cron (order 1060)', () => {
     expect(planScheduled(GRID, at(9, 2, 40)).video?.file).toBe('migration-parity.yml');
     expect(planScheduled(GRID, at(9, 1, 30)).video).toEqual({ file: 'brief.yml', name: 'morning-brief', inputs: { source: 'worker' } });
     expect(planScheduled(GRID, at(9, 3, 25)).video?.file).toBe('video-pending-approval-digest.yml');
+  });
+
+  // C-N73: generate-drafts and social-automation moved from their GitHub schedules to the grid.
+  it('generate-drafts runs daily at 17:40 UTC, after the 07:00 UTC Gemini quota reset, with limit 30', () => {
+    for (const d of [8, 9, 10, 11, 12, 13, 14]) {
+      expect(planScheduled(GRID, at(d, 17, 40))).toEqual({ match: 'fallback', resolved_cron: 'workflow generate-drafts.yml ALL 17:40 UTC', store: null, video: { file: 'generate-drafts.yml', name: 'generate-drafts', inputs: { limit: '30' } } });
+    }
+    expect(SCHEDULED_WORKFLOWS.find((w) => w.file === 'generate-drafts.yml')!.time).toBe('17:40');
+    expect(Date.UTC(2026, 10, 8, 17, 40)).toBeGreaterThan(Date.UTC(2026, 10, 8, 7, 0));
+  });
+
+  it('social-automation runs on Mondays only, at 03:40 UTC, with no inputs', () => {
+    expect(planScheduled(GRID, at(9, 3, 40)).video).toEqual({ file: 'social-automation.yml', name: 'social-automation', inputs: {} });
+    expect(planScheduled(GRID, at(10, 3, 40))).toEqual({ match: 'none', resolved_cron: null, store: null, video: null }); // Tuesday
+    expect(planScheduled(GRID, at(8, 3, 40))).toEqual({ match: 'none', resolved_cron: null, store: null, video: null }); // Sunday
   });
 
   it('a grid time that no entry uses does nothing (for example 00:40 and 17:25)', () => {

@@ -15,8 +15,9 @@ const entry = (file: string) => {
 };
 
 describe('Check 9 social limit', () => {
-  it('the workflow still runs once a week, on Monday', () => {
-    expect(cron).toMatch(/cron: '30 6 \* \* 1'/);
+  it('the workflow runs once a week, on Monday, dispatched by the Worker (no GitHub schedule, C-N73)', () => {
+    expect(cron).not.toMatch(/^\s*schedule:/m);
+    expect(readFileSync(join(root, 'workers/boi-scheduler/src/dispatch.ts'), 'utf8')).toContain("{ days: 'MON', time: '03:40', file: 'social-automation.yml'");
   });
   it('the social-automation entry uses the same 192-hour limit as Checks 6 and 6c', () => {
     expect(entry('social-automation.yml')).toBe(7 * 24 + 24);
