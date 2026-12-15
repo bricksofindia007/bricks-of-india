@@ -1,4 +1,4 @@
-// The social posting run is weekly (social-automation.yml: Mondays 12:00 IST). The health check's attempt limit for the
+﻿// The social posting run is weekly (social-automation.yml: Mondays 09:10 IST). The health check's attempt limit for the
 // Instagram and YouTube pipelines is one week plus one day. The success limits use SOCIAL_SUCCESS_MAX_HOURS (192 hours).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ describe('social attempt limit in the health check', () => {
   });
   // Order 1690: the alert wording moved to scripts/lib/social-alerts.mjs (the health check imports it). Asserted there.
   it('the alert text says weekly, not daily (wording now in the social-alerts module)', () => {
-    expect(alerts).toMatch(/Threshold: \$\{SOCIAL_WEEKLY_MAX_HOURS\} hours \(weekly, Mondays 12:00 IST, with one day of margin\)\./);
+    expect(alerts).toMatch(/Threshold: \$\{SOCIAL_WEEKLY_MAX_HOURS\} hours \(weekly, Mondays 09:10 IST, with one day of margin\)\./);
     expect(alerts).not.toMatch(/runs daily/);
     expect(alerts).toMatch(/export const SOCIAL_WEEKLY_MAX_HOURS = 7 \* 24 \+ 24;/);
   });

@@ -389,3 +389,83 @@ describe('scheduled workflows through the grid cron (order 1060)', () => {
     expect(planScheduled(GRID, at(9, 17, 25)).match).toBe('none');
   });
 });
+
+// C-N73: a dispatch that fails every attempt is mailed once per workflow per UTC day, through the watchdog's mail path.
+describe('dispatch failure alert (C-N73)', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const alertsOn = () => {
+    const { kv, env } = envFor();
+    return { kv, env: { ...env, ALERTS_ENABLED: 'true', RESEND_API_KEY: 'resend-key-not-printed', BRIEF_EMAIL: 'alerts@example.invalid' } };
+  };
+  // GitHub answers with githubStatus; the mail provider answers with resendStatus.
+  const router = (githubStatus: number, resendStatus = 200) =>
+    vi.fn(async (url: string) => {
+      if (String(url).includes('api.resend.com')) return { status: resendStatus, ok: resendStatus < 300 };
+      return { status: githubStatus, ok: githubStatus >= 200 && githubStatus < 300 };
+    });
+  const mails = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter(([u]) => String(u).includes('api.resend.com'));
+
+  it('a dispatch that fails every attempt sends one mail naming the workflow and the status', async () => {
+    const f = router(422);
+    vi.stubGlobal('fetch', f);
+    const { kv, env } = alertsOn();
+    const status = await dispatchWorkflow(env, 'generate-drafts.yml', { limit: '30' }, 'generate-drafts', '2026-12-15T17:40:00.000Z', [0, 0, 0]);
+    expect(status).toBe(422);
+    const m = mails(f);
+    expect(m).toHaveLength(1);
+    const body = JSON.parse(m[0][1].body);
+    expect(body.subject).toBe('BOI Scheduler: dispatch of generate-drafts.yml failed (HTTP 422)');
+    expect(body.to).toEqual(['alerts@example.invalid']);
+    expect(body.text).toContain('after 3 attempts: 422');
+    expect(body.text).not.toContain('resend-key-not-printed');
+    expect(kv.store.has(`meta:dispatch_alert:generate-drafts.yml:${today}`)).toBe(true);
+    expect(kv.store.has('meta:dispatch_fail')).toBe(true);
+  });
+
+  it('a second failure of the same workflow the same day sends nothing more', async () => {
+    const f = router(500);
+    vi.stubGlobal('fetch', f);
+    const { env } = alertsOn();
+    await dispatchWorkflow(env, 'generate-drafts.yml', { limit: '30' }, 'generate-drafts', 'slot-a', [0]);
+    await dispatchWorkflow(env, 'generate-drafts.yml', { limit: '30' }, 'generate-drafts', 'slot-b', [0]);
+    expect(mails(f)).toHaveLength(1);
+  });
+
+  it('a different workflow failing the same day gets its own mail', async () => {
+    const f = router(500);
+    vi.stubGlobal('fetch', f);
+    const { env } = alertsOn();
+    await dispatchWorkflow(env, 'generate-drafts.yml', { limit: '30' }, 'generate-drafts', 'slot-a', [0]);
+    await dispatchWorkflow(env, 'social-automation.yml', {}, 'social-automation', 'slot-a', [0]);
+    expect(mails(f)).toHaveLength(2);
+  });
+
+  it('a successful dispatch sends no mail', async () => {
+    const f = router(204);
+    vi.stubGlobal('fetch', f);
+    const { kv, env } = alertsOn();
+    expect(await dispatchWorkflow(env, 'generate-drafts.yml', { limit: '30' }, 'generate-drafts', 'slot-a', [0])).toBe(204);
+    expect(mails(f)).toHaveLength(0);
+    expect(kv.store.has('meta:dispatch_fail')).toBe(false);
+  });
+
+  it('with alerts switched off the failure is recorded and nothing is mailed', async () => {
+    const f = router(422);
+    vi.stubGlobal('fetch', f);
+    const { kv, env } = envFor();
+    await dispatchWorkflow(env, 'generate-drafts.yml', { limit: '30' }, 'generate-drafts', 'slot-a', [0]);
+    expect(mails(f)).toHaveLength(0);
+    expect(kv.store.has('meta:dispatch_fail')).toBe(true);
+    expect(kv.store.has(`meta:dispatch_alert:generate-drafts.yml:${today}`)).toBe(false);
+  });
+
+  it('a failed mail send does not change the dispatch result or its record, and the day is not retried', async () => {
+    const f = router(422, 500);
+    vi.stubGlobal('fetch', f);
+    const { kv, env } = alertsOn();
+    expect(await dispatchWorkflow(env, 'generate-drafts.yml', { limit: '30' }, 'generate-drafts', 'slot-a', [0])).toBe(422);
+    expect(kv.store.has('meta:dispatch_fail')).toBe(true);
+    await dispatchWorkflow(env, 'generate-drafts.yml', { limit: '30' }, 'generate-drafts', 'slot-b', [0]);
+    expect(mails(f)).toHaveLength(1);
+  });
+});

@@ -10,6 +10,8 @@
 // Gate: inert unless BOTH the BOI_SCHEDULER_DISPATCH_TOKEN secret exists AND flag:v1.dispatch_enabled is true,
 // and only on the production Worker. The same switches the scrape dispatch uses.
 
+import { sendAlertMail, type FreshnessEnv } from './freshness';
+
 export const VERSION_UA = 'boi-scheduler/1';
 
 /** The KV methods the dispatcher uses (structural, so the site's tsconfig needs no Worker types). */
@@ -18,11 +20,16 @@ export interface DispatchKv {
   put(key: string, value: string): Promise<void>;
 }
 
+// The alert fields are the freshness watchdog's (same mail provider, contact and switch), so a failed dispatch is mailed
+// through the same path (C-N73). Mail is sent only when ALERTS_ENABLED is 'true' and both secrets exist.
 export interface DispatchEnv {
   BOI_SNAPSHOTS: DispatchKv;
   BOI_SCHEDULER_DISPATCH_TOKEN?: string;
   TARGET: string;
   GITHUB_REPO: string;
+  RESEND_API_KEY?: string;
+  BRIEF_EMAIL?: string;
+  ALERTS_ENABLED?: string;
 }
 
 /**
@@ -100,8 +107,47 @@ export async function dispatchWorkflow(
   }
   const note = { slot, store: inputs.store ?? null, workflow: file, dispatched_at: new Date().toISOString(), http_status: status };
   await env.BOI_SNAPSHOTS.put(`meta:dispatch:${noteName}`, JSON.stringify(note));
-  if (status < 200 || status >= 300) await env.BOI_SNAPSHOTS.put('meta:dispatch_fail', JSON.stringify(note));
+  if (status < 200 || status >= 300) {
+    await env.BOI_SNAPSHOTS.put('meta:dispatch_fail', JSON.stringify(note));
+    await alertDispatchFailure(env, file, slot, status, waits.length, new Date(), sendAlertMail);
+  }
   return status;
+}
+
+/**
+ * Mails one alert when a dispatch has failed every attempt: at most one per workflow per UTC day (C-N73).
+ * The day's key is written BEFORE the send, so a failed send is not retried that day (G14: the failure is logged in
+ * meta:dispatch_fail either way). Returns 'sent', 'deduped', or 'off' (alerts disabled or no secret).
+ */
+export async function alertDispatchFailure(
+  env: DispatchEnv,
+  file: string,
+  slot: string,
+  status: number,
+  attempts: number,
+  now: Date,
+  send: (env: FreshnessEnv, subject: string, text: string) => Promise<void>,
+): Promise<'sent' | 'failed' | 'deduped' | 'off'> {
+  if (env.ALERTS_ENABLED !== 'true' || !env.RESEND_API_KEY || !env.BRIEF_EMAIL) return 'off';
+  const day = now.toISOString().slice(0, 10);
+  const key = `meta:dispatch_alert:${file}:${day}`;
+  if (await env.BOI_SNAPSHOTS.get(key, 'json')) return 'deduped';
+  await env.BOI_SNAPSHOTS.put(key, JSON.stringify({ at: now.toISOString(), slot, http_status: status }));
+  const subject = `BOI Scheduler: dispatch of ${file} failed (HTTP ${status})`;
+  const text = [
+    `The scheduler Worker could not start ${file} for the slot ${slot}.`,
+    `HTTP status from GitHub after ${attempts} attempts: ${status}.`,
+    '',
+    'The Worker posts nothing itself. The workflow did not run for this slot; start it from GitHub Actions if it is still needed.',
+    `Failure record: meta:dispatch_fail in the BOI_SNAPSHOTS namespace (${env.TARGET}).`,
+  ].join('\n');
+  try {
+    await send(env as unknown as FreshnessEnv, subject, text);
+    return 'sent';
+  } catch (e) {
+    console.log(`dispatch alert send failed for ${file}: ${(e as Error).message}`);
+    return 'failed';
+  }
 }
 
 /** The scrape crons (UTC) and the retailer each one scrapes (FP5.9). */
