@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { createServerClient } from '@/lib/supabase';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
+import { readStripVideos } from '@/lib/youtube-strip-videos';
 
 const YOUTUBE_CHANNEL = 'https://www.youtube.com/@BricksofIndia';
 
@@ -16,24 +17,23 @@ export async function YoutubeStrip() {
   // Only show BOI's own channel videos — source_name must be 'Bricks of India'.
   // If the channel is not yet in config/sources.json (< 500 subs threshold),
   // this returns 0 rows and the strip is hidden entirely.
-  const { data: rows } = await supabase
-    .from('raw_signals')
-    .select('id, external_id, url, title, source_name, published_at')
-    .eq('source_type', 'youtube')
-    .eq('source_name', 'Bricks of India')
-    .not('external_id', 'is', null)
-    .order('published_at', { ascending: false })
-    .limit(50);
-
-  // Deduplicate by external_id, keep the most recent occurrence
-  const seen = new Set<string>();
-  const videos: NonNullable<typeof rows> = [];
-  for (const row of rows ?? []) {
-    if (row.external_id && !seen.has(row.external_id)) {
-      seen.add(row.external_id);
-      videos.push(row);
-      if (videos.length === 5) break;
-    }
+  // CF-28: read only as many rows as the strip shows (STRIP_VIDEO_COUNT), page by page, up to the old 50-row cap.
+  // Deduplicated by external_id, keeping the most recent occurrence (inside readStripVideos).
+  let videos: { id: string; external_id: string | null; url: string; title: string; source_name: string; published_at: string | null }[] = [];
+  try {
+    ({ videos } = await readStripVideos(async (from, to) =>
+      supabase
+        .from('raw_signals')
+        .select('id, external_id, url, title, source_name, published_at')
+        .eq('source_type', 'youtube')
+        .eq('source_name', 'Bricks of India')
+        .not('external_id', 'is', null)
+        .order('published_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to)));
+  } catch (e) {
+    console.error('[youtube-strip] read failed:', (e as Error).message);
+    return null;
   }
 
   if (videos.length === 0) return null;

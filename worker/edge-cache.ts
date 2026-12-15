@@ -4,7 +4,7 @@
 // Tested with real header strings in tests/edge-cache.test.ts.
 //
 // Cost note: the Cache API has no per-operation charge. Each cache miss is one extra render (Workers CPU, database reads).
-// Off unless the Worker variable BOI_EDGE_CACHE is "1". Production sets "0" until cutover (order 0560 Phase 3).
+// Off unless the Worker variable BOI_EDGE_CACHE is "1". Production sets "1" (wrangler.jsonc vars, since the cutover).
 
 export const EDGE_CACHE_VAR = 'BOI_EDGE_CACHE';
 /** Local proof only (wrangler dev): a short TTL in seconds, so expiry can be seen. Never set in production. */

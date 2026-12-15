@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { storedCache } from '@/lib/no-storage-render';
 import { ArticleCard } from '@/components/content/ArticleCard';
 import { NEWS_CARD_COLS, toNewsCard } from '@/lib/article-cards';
+import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { Badge } from '@/components/ui/Badge';
 import { MASCOTS } from '@/lib/brand';
 
@@ -30,13 +31,22 @@ const NEWS_CATEGORIES = ['New Sets', 'Deals', 'India Launches', 'Rumours', 'Comm
 // next.config.mjs's own already-declared Cache-Control intent for this
 // exact route (`Content listing pages — 5min fresh`), not copied from an
 // unrelated page.
+// CF-28: the list is one shared KV copy, refreshed every 60 min (LIST_CLOCKS.news). Read in full, a page at a time.
+// A database error is shown as an empty list, as before, and nothing is stored.
 const getAllNewsArticles = storedCache(
   async () => {
-    const { data } = await supabase
-      .from('news_articles')
-      .select(NEWS_CARD_COLS)
-      .order('published_at', { ascending: false });
-    return (data ?? []).map(toNewsCard);
+    try {
+      return await cachedList('news-list', LIST_CLOCKS.news, async () =>
+        (await readAllRows<Parameters<typeof toNewsCard>[0]>((from, to) => supabase
+          .from('news_articles')
+          .select(NEWS_CARD_COLS)
+          .order('published_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to))).map(toNewsCard));
+    } catch (e) {
+      console.error('[news] list read failed:', (e as Error).message);
+      return [];
+    }
   },
   ['news-page-all-articles'],
   { revalidate: 86400 },
