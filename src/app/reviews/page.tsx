@@ -25,13 +25,15 @@ export const metadata: Metadata = buildMetadata({
 export default async function ReviewsPage() {
   let reviews: ReviewRow[] | null = null;
   try {
-    reviews = await cachedList('reviews-list', LIST_CLOCKS.reviews, () => readAllRows<ReviewRow>((from, to) => supabase
-      .from('reviews')
-      .select(REVIEW_CARD_COLS)
-      .not('published_at', 'is', null)
-      .order('published_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(from, to)));
+    const readReviewsPage = (from: number, to: number) =>
+      supabase
+        .from('reviews')
+        .select(REVIEW_CARD_COLS)
+        .not('published_at', 'is', null)
+        .order('published_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to);
+    reviews = await cachedList('reviews-list', LIST_CLOCKS.reviews, () => readAllRows<ReviewRow>(readReviewsPage));
   } catch (e) {
     console.error('[reviews] list read failed:', (e as Error).message);
   }

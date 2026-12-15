@@ -36,13 +36,15 @@ const NEWS_CATEGORIES = ['New Sets', 'Deals', 'India Launches', 'Rumours', 'Comm
 const getAllNewsArticles = storedCache(
   async () => {
     try {
-      return await cachedList('news-list', LIST_CLOCKS.news, async () =>
-        (await readAllRows<Parameters<typeof toNewsCard>[0]>((from, to) => supabase
+      const readNewsPage = (from: number, to: number) =>
+        supabase
           .from('news_articles')
           .select(NEWS_CARD_COLS)
           .order('published_at', { ascending: false })
           .order('id', { ascending: false })
-          .range(from, to))).map(toNewsCard));
+          .range(from, to);
+      return await cachedList('news-list', LIST_CLOCKS.news, async () =>
+        (await readAllRows<Parameters<typeof toNewsCard>[0]>(readNewsPage)).map(toNewsCard));
     } catch (e) {
       console.error('[news] list read failed:', (e as Error).message);
       return [];
