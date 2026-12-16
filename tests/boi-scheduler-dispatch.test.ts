@@ -142,22 +142,18 @@ describe('slot arithmetic matches the video slots (order 0970)', () => {
     expect(hhmm(istMinute('5 15 * * SUN,WED,FRI'))).toBe('20:35');
   });
 
-  it('VID-QP dispatches 5 minutes after the 19:30 IST slot, and again 60 minutes later', () => {
-    expect(hhmm(istMinute('5 14 * * TUE,THU,SAT'))).toBe('19:35');
-    expect(hhmm(istMinute('5 15 * * TUE,THU,SAT'))).toBe('20:35');
-  });
-
   it('the VID-P4 UTC days are the IST slot days (Sun, Wed, Fri), the same calendar day', () => {
     expect(utcDays('5 14 * * SUN,WED,FRI')).toEqual([0, 3, 5]); // JS: 0 Sun, 3 Wed, 5 Fri
   });
 
-  it('the VID-QP UTC days are the IST slot days (Tue, Thu, Sat), the same calendar day at 14:05 UTC', () => {
-    expect(utcDays('5 14 * * TUE,THU,SAT')).toEqual([2, 4, 6]); // JS: 2 Tue, 4 Thu, 6 Sat
+  it('VID-QP has no dispatch entries: no fixed slot (D-2026-12-01-07)', () => {
+    expect(Object.values(VIDEO_DISPATCH).some((v) => v.file.includes('quiet-panic'))).toBe(false);
+    expect(Object.values(VIDEO_DISPATCH).some((v) => v.name.startsWith('vidqp'))).toBe(false);
   });
 
   it('each dispatch entry names a retry or a slot, and each slot has its retry', () => {
     const names = Object.values(VIDEO_DISPATCH).map((v) => v.name).sort();
-    expect(names).toEqual(['vidp4-retry', 'vidp4-slot', 'vidqp-retry', 'vidqp-slot']);
+    expect(names).toEqual(['vidp4-retry', 'vidp4-slot']);
   });
 });
 
@@ -196,7 +192,7 @@ describe('dispatch gate and retry (order 0970)', () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(okResponse(500)).mockResolvedValueOnce(okResponse(204));
     vi.stubGlobal('fetch', fetchMock);
     const { kv, env } = envFor();
-    const status = await dispatchWorkflow(env, 'video-publish-poller-quiet-panic.yml', {}, 'vidqp-slot', 'slot', [0, 0, 0]);
+    const status = await dispatchWorkflow(env, 'video-publish-poller.yml', {}, 'vidp4-slot', 'slot', [0, 0, 0]);
     expect(status).toBe(204);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(kv.store.has('meta:dispatch_fail')).toBe(false);
@@ -245,12 +241,10 @@ describe('cron strings use Cloudflare day syntax (order 0990)', () => {
     expect(Object.keys(VIDEO_DISPATCH).sort()).toEqual([...videoCrons].sort());
   });
 
-  it('the four video crons are written with the day names the order lists', () => {
+  it('the two video crons (VID-P4 slot and retry) are written with the day names the order lists', () => {
     expect([...videoCrons].sort()).toEqual([
       '5 14 * * SUN,WED,FRI',
-      '5 14 * * TUE,THU,SAT',
       '5 15 * * SUN,WED,FRI',
-      '5 15 * * TUE,THU,SAT',
     ]);
   });
 });
@@ -268,9 +262,9 @@ describe('cron resolution: exact text first, then the scheduled time (order 1000
     expect(resolveCron('0 3 * * *', TUE_0300)).toEqual({ match: 'exact', key: '0 3 * * *' });
   });
 
-  it('a cron text that is not a key falls back to the scheduled time, for a video slot', () => {
+  it('a cron text that is not a key falls back to the scheduled time, for a video slot; a Tuesday has no video slot (D-2026-12-01-07)', () => {
     expect(resolveCron('some other text', SUN_1405)).toEqual({ match: 'fallback', key: '5 14 * * SUN,WED,FRI' });
-    expect(resolveCron('some other text', TUE_1405)).toEqual({ match: 'fallback', key: '5 14 * * TUE,THU,SAT' });
+    expect(resolveCron('some other text', TUE_1405)).toEqual({ match: 'none', key: null });
   });
 
   it('a cron text that is not a key falls back to the scheduled time, for a scrape', () => {
@@ -287,9 +281,9 @@ describe('cron resolution: exact text first, then the scheduled time (order 1000
   });
 
   it('the time index has one entry per weekday for each configured time', () => {
-    // scrape 2 x 7 days; VID-P4 2 x 3; VID-QP 2 x 3; generators 2 x 7 (daily); other scheduled workflows 5 x 7;
+    // scrape 2 x 7 days; VID-P4 2 x 3; VID-QP none (D-2026-12-01-07); generator 1 x 7 (VID-P4 only); other scheduled workflows 5 x 7;
     // C-N73 adds generate-drafts (1 x 7) and social-automation (1 x 1, Monday only)
-    expect(Object.keys(TIME_INDEX).length).toBe(2 * 7 + 2 * 3 + 2 * 3 + 2 * 7 + 5 * 7 + 7 + 1);
+    expect(Object.keys(TIME_INDEX).length).toBe(2 * 7 + 2 * 3 + 1 * 7 + 5 * 7 + 7 + 1);
     expect(Object.keys(SCRAPE_STORE_BY_CRON).length).toBe(2);
   });
 });
@@ -356,9 +350,9 @@ describe('scheduled workflows through the grid cron (order 1060)', () => {
     expect(planScheduled(GRID, at(9, 0, 30)).video?.file).toBe('video-generate-daily.yml'); // Monday too
   });
 
-  it('the Quiet Panic generator runs at 03:30 UTC every day', () => {
-    expect(planScheduled(GRID, at(10, 3, 30)).video?.file).toBe('video-generate-quiet-panic.yml');
-    expect(planScheduled(GRID, at(9, 3, 30)).video?.file).toBe('video-generate-quiet-panic.yml'); // Monday too
+  it('the Quiet Panic generator is not scheduled: no 03:30 UTC run (D-2026-12-01-07)', () => {
+    expect(planScheduled(GRID, at(10, 3, 30)).video?.file).not.toBe('video-generate-quiet-panic.yml');
+    expect(planScheduled(GRID, at(9, 3, 30)).video?.file).not.toBe('video-generate-quiet-panic.yml'); // Monday too
   });
 
   it('the daily workflows run at their own times every day, with no inputs for radar, health check and migration parity', () => {
