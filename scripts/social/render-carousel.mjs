@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WIDTH, HEIGHT, validateSpec, slideHtml } from './carousel-template.mjs';
 
+/** @param {Record<string, string | undefined>} [env] */
 export function templateEnabled(env = process.env) {
   return env.SOCIAL_TEMPLATE_ENABLED === '1';
 }
@@ -21,6 +22,9 @@ export function templateEnabled(env = process.env) {
 /**
  * Renders every slide. Returns { skipped: true } when the flag is off (no browser is started, no file written).
  * Returns { skipped: false, files: [...] } with the PNG paths otherwise.
+ */
+/**
+ * @param {{ spec: any, imagesDir: string, outDir: string, env?: Record<string, string | undefined> }} args
  */
 export async function renderCarousel({ spec, imagesDir, outDir, env = process.env }) {
   if (!templateEnabled(env)) return { skipped: true, reason: 'SOCIAL_TEMPLATE_ENABLED is not 1' };
