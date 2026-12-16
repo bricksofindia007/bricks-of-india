@@ -35,3 +35,28 @@ export function pendingFromRows(rows: PingRow[]): PingRow[] {
   }
   return out;
 }
+
+export type PriceChangeRow = { set_id: string; recorded_at: string };
+
+/**
+ * The latest store price or stock change per set number. price_history gets a row only when a store's price or
+ * stock changes (trigger trg_price_history_on_change), so each row is a real change. set_id is the plain set number.
+ */
+export function latestPriceChanges(rows: PriceChangeRow[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of rows) {
+    const prev = out.get(r.set_id);
+    if (prev == null || Date.parse(r.recorded_at) > Date.parse(prev)) out.set(r.set_id, r.recorded_at);
+  }
+  return out;
+}
+
+/** A store price change counts as a change to its set: the set's changed time moves to the change when that is later. */
+export function applyPriceChanges(rows: PingRow[], changes: Map<string, string>): PingRow[] {
+  return rows.map((r) => {
+    const change = changes.get(r.set_number);
+    if (change == null) return r;
+    const later = r.updated_at == null || Date.parse(change) > Date.parse(r.updated_at);
+    return later ? { ...r, updated_at: change } : r;
+  });
+}
