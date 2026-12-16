@@ -42,5 +42,7 @@
     }
   ],
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  // CF-28: staging's own shared-copy namespace (boi-snapshots-staging), so staging tests the copies, not only the database.
+  "kv_namespaces": [{ "binding": "BOI_SNAPSHOTS", "id": "0efa505226894c95b5e24d7ccd8612d1" }],
   "vars": { "DEPLOY_TARGET": "staging", "BOI_EDGE_CACHE": "1", "BOI_EDGE_IGNORE_ORIGIN_NO_STORE": "1" }
 }

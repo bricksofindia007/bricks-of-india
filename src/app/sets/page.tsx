@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { storedCache } from '@/lib/no-storage-render';
 import { createServerClient } from '@/lib/supabase';
 import { loadAllSetsOrder } from '@/lib/sets-order';
+import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { SetCard } from '@/components/sets/SetCard';
 import { MASCOTS, THEMES } from '@/lib/brand'; // THEMES used as fallback only
@@ -37,8 +38,10 @@ const SORT_ALIASES: Record<string, SortKey> = { 'price-asc': 'price_asc', 'price
 
 // The default order's skeleton: every set's number, year and theme, newest first. Read in pages of 1,000 and cached
 // hourly (the same clock as the price read), so a page view does not scan the table.
+// CF-28: the skeleton is also one shared KV copy, refreshed every 6 h (kv-list-cache.ts). The in-memory copy above it
+// stays as the second layer.
 const getSetsDefaultOrder = storedCache(
-  async () => loadAllSetsOrder(createServerClient()),
+  async () => cachedList('sets-order', LIST_CLOCKS.setsOrder, () => loadAllSetsOrder(createServerClient())),
   ['sets-default-order'],
   { revalidate: READ_REVALIDATE_SECONDS },
 );

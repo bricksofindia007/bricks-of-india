@@ -4,6 +4,9 @@ import { buildMetadata } from '@/lib/metadata';
 import { supabase } from '@/lib/supabase';
 import { ReviewCard } from '@/components/content/ArticleCard';
 import { REVIEW_CARD_COLS } from '@/lib/article-cards';
+import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
+
+type ReviewRow = Parameters<typeof ReviewCard>[0]['review'];
 import { MASCOTS } from '@/lib/brand';
 
 // P10 revalidate audit (29 Sep): this route had no revalidate of its own and was either built
@@ -17,12 +20,23 @@ export const metadata: Metadata = buildMetadata({
   path: '/reviews',
 });
 
+// CF-28: the list is one shared KV copy, refreshed every 60 min (LIST_CLOCKS.reviews). Read in full, a page at a time.
+// A database error shows the "loading" state, as before (reviews stays null), and nothing is stored.
 export default async function ReviewsPage() {
-  const { data: reviews } = await supabase
-    .from('reviews')
-    .select(REVIEW_CARD_COLS)
-    .not('published_at', 'is', null)
-    .order('published_at', { ascending: false });
+  let reviews: ReviewRow[] | null = null;
+  try {
+    const readReviewsPage = (from: number, to: number) =>
+      supabase
+        .from('reviews')
+        .select(REVIEW_CARD_COLS)
+        .not('published_at', 'is', null)
+        .order('published_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to);
+    reviews = await cachedList('reviews-list', LIST_CLOCKS.reviews, () => readAllRows<ReviewRow>(readReviewsPage));
+  } catch (e) {
+    console.error('[reviews] list read failed:', (e as Error).message);
+  }
 
   return (
     <div className="bg-white min-h-screen">
@@ -48,7 +62,7 @@ export default async function ReviewsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {reviews.map((review: any) => <ReviewCard key={review.id} review={review} />)}
+            {reviews.map((review) => <ReviewCard key={review.id} review={review} />)}
           </div>
         )}
       </div>
