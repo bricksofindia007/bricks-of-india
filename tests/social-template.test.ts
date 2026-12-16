@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { WIDTH, HEIGHT, validateSpec, slideHtml, captionLine } from '../scripts/social/carousel-template.mjs';
+import { WIDTH, HEIGHT, MAX_LINE, validateSpec, slideHtml } from '../scripts/social/carousel-template.mjs';
 import { renderCarousel, templateEnabled } from '../scripts/social/render-carousel.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('../scripts/social/fixtures/marvel-skyline-67006.json', import.meta.url), 'utf8'));
@@ -26,17 +26,23 @@ describe('spec checks', () => {
     expect(validateSpec(fixture)).toEqual([]);
   });
 
-  it('names what is missing', () => {
-    const bad = { ...fixture, set_number: '', slides: [{ layout: 'cover', image: 'a.png' }] };
-    const problems = validateSpec(bad);
-    expect(problems).toContain('missing set_number');
-    expect(problems).toContain('the last slide must be the alert layout');
+  it('a slide with no image file is refused', () => {
+    expect(validateSpec({ slides: [{ top: 'x' }] })).toContain('slide 1: no image file');
   });
 
-  it('rejects an unknown layout and a slide with no image', () => {
-    const problems = validateSpec({ ...fixture, slides: [{ layout: 'collage' }, { layout: 'alert' }] });
-    expect(problems).toContain('slide 1: unknown layout collage');
-    expect(problems).toContain('slide 1: no image path');
+  it('more than ten slides is refused', () => {
+    const slides = Array.from({ length: 11 }, () => ({ image: 'a.png' }));
+    expect(validateSpec({ slides })).toContain('too many slides: 11 (Instagram allows 10)');
+  });
+
+  it('a top or bottom line longer than the limit is refused', () => {
+    const long = 'x'.repeat(MAX_LINE + 1);
+    expect(validateSpec({ slides: [{ image: 'a.png', top: long }] })).toContain(`slide 1: top line longer than ${MAX_LINE} characters`);
+    expect(validateSpec({ slides: [{ image: 'a.png', bottom: long }] })).toContain(`slide 1: bottom line longer than ${MAX_LINE} characters`);
+  });
+
+  it('no slides is refused', () => {
+    expect(validateSpec({ slides: [] })).toEqual(['no slides']);
   });
 });
 
@@ -47,28 +53,26 @@ describe('slide output', () => {
     expect(slideHtml(fixture, fixture.slides[1], 'file:///x.png')).toContain('width:1080px');
   });
 
-  it('every slide carries the header, the caption line and the BOI watermark', () => {
+  it('every slide has the full-screen image and the small BOI watermark', () => {
     for (const slide of fixture.slides) {
       const html = slideHtml(fixture, slide, 'file:///x.png');
-      expect(html).toContain('New LEGO set · January 2027');
-      expect(html).toContain(captionLine(fixture));
-      expect(html).toContain('bricksofindia.com');
+      expect(html).toContain('class="photo"');
+      expect(html).toContain('object-fit:cover');
+      expect(html).toContain('class="watermark">bricksofindia.com');
+      expect(html).toContain('opacity:.35');
     }
   });
 
-  it('the caption line names the set, number, pieces, US price and date', () => {
-    expect(captionLine(fixture)).toBe('The Marvel Skyline · 67006 · 1,261 pieces · US $99.99 · 1 Jan 2027');
+  it('shows only the optional top and bottom lines, and no panel or box', () => {
+    const html = slideHtml(fixture, { image: 'a.png', top: 'Top line' }, 'file:///x.png');
+    expect(html).toContain('class="top">Top line');
+    expect(html).not.toContain('class="bottom"');
+    expect(html).not.toMatch(/background:\s*rgba?\(/);
   });
 
   it('escapes text from the spec', () => {
-    const html = slideHtml({ ...fixture, set_name: '<b>x</b>' }, fixture.slides[0], 'file:///x.png');
+    const html = slideHtml(fixture, { image: 'a.png', top: '<b>x</b>' }, 'file:///x.png');
     expect(html).not.toContain('<b>x</b>');
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
-  });
-
-  it('the alert slide says the India price is not listed yet unless a price is given', () => {
-    const html = slideHtml(fixture, fixture.slides[2], 'file:///x.png');
-    expect(html).toContain('India price: not listed yet');
-    expect(html).toContain('Images: LEGO. Fan account, not affiliated with the LEGO Group.');
   });
 });

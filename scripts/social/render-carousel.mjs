@@ -40,12 +40,9 @@ export async function renderCarousel({ spec, imagesDir, outDir, env = process.en
     const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
     for (let i = 0; i < spec.slides.length; i++) {
       const slide = spec.slides[i];
-      let imageSrc = '';
-      if (slide.layout !== 'alert') {
-        const imagePath = resolve(join(imagesDir, slide.image));
-        if (!existsSync(imagePath)) throw new Error(`image not found: ${imagePath}`);
-        imageSrc = pathToFileURL(imagePath).href;
-      }
+      const imagePath = resolve(join(imagesDir, slide.image));
+      if (!existsSync(imagePath)) throw new Error(`image not found: ${imagePath}`);
+      const imageSrc = pathToFileURL(imagePath).href;
       const htmlPath = join(outDir, `.slide-${i + 1}.html`);
       writeFileSync(htmlPath, slideHtml(spec, slide, imageSrc));
       await page.goto(pathToFileURL(htmlPath).href, { waitUntil: 'load' });

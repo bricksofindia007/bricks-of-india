@@ -1,24 +1,11 @@
 {
-  "header": "New LEGO set · January 2027",
-  "set_name": "The Marvel Skyline",
-  "set_number": "67006",
-  "pieces": "1,261",
-  "price_us": "$99.99",
-  "date": "1 Jan 2027",
   "slides": [
     {
-      "layout": "cover",
-      "image": "src-boxprod.png"
+      "image": "src-boxprod.png",
+      "top": "New LEGO set"
     },
     {
-      "layout": "hero",
       "image": "src-prod-us.png"
-    },
-    {
-      "layout": "alert",
-      "headline": "Get an alert when it comes to India",
-      "line": "Price alert and a save-and-share prompt on bricksofindia.com",
-      "india_price": "not listed yet"
     }
   ]
 }
