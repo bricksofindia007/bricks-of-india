@@ -64,10 +64,12 @@ def big_enough_image(item: dict, urls: list, out_dir: Path, opener=urllib.reques
     return None
 
 
-def build_batch(rows: list, store_ids: set, used: set, out_dir: Path, reread=sd.fresh_reread,
+def build_batch(rows: list, store_ids: set, used: set, out_dir: Path, reread=None,
                 image_opener=urllib.request.build_opener):
     """Returns (manifest, held) for one check. Raises on any failure that holds the whole batch."""
     out_dir.mkdir(parents=True, exist_ok=True)
+    if reread is None:  # the checker's read: each store's products.json, once per batch
+        reread = sd.make_catalogue_reread(image_opener)
     cands = sd.candidates([r for r in rows if r['store_id'] in store_ids])
     cands = sd.pending(cands, used)
     items, left_out, dropped = [], [], []
@@ -98,6 +100,9 @@ def build_batch(rows: list, store_ids: set, used: set, out_dir: Path, reread=sd.
         'video': {'reel': 'not rendered (dry run)', 'short': 'not rendered (dry run)'},
         'caption': sd.caption(items) if items else '',
     }
+    if items:
+        from post_prepared import check_copy  # the banned-word check; a refusal holds the batch
+        check_copy(manifest['caption'])
     return manifest, left_out + dropped
 
 

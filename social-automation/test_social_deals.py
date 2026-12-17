@@ -64,7 +64,7 @@ class Caption(unittest.TestCase):
         item = sd.candidates([row()])[0]
         text = sd.caption([item])
         self.assertIn('31151 T. rex: LEGO.in Rs 3,519 (was Rs 6,399), save Rs 2,880.', text)
-        self.assertIn('Toycra Rs 6,999.', text)
+        self.assertNotIn('Toycra Rs', text)  # the other store's price is not re-read today, so not quoted
         self.assertIn("Check the final price on the store's site before you buy.", text)
         self.assertIn('Images: LEGO', text)
         self.assertIn('Fan account, not affiliated with the LEGO Group.', text)
@@ -72,7 +72,7 @@ class Caption(unittest.TestCase):
 
     def test_caption_not_listed_when_the_other_store_has_no_price(self):
         item = sd.candidates([row(other_price_inr=None)])[0]
-        self.assertIn('Toycra: not listed.', sd.caption([item]))
+        self.assertNotIn('not listed', sd.caption([item]))
 
     def test_caption_has_no_banned_words_outside_the_approved_credit_line(self):
         try:
@@ -87,6 +87,42 @@ class Caption(unittest.TestCase):
             self.assertNotIn(word, text)
         self.assertNotIn(' ist', text)
         self.assertNotIn('scraped', text)
+
+
+class CatalogueReread(unittest.TestCase):
+    """The checker's read: products.json pages (250 each), then the same stock rule per product."""
+
+    def _opener(self, pages):
+        calls = []
+        class Opener:
+            def __init__(self, handler):
+                pass
+            def open(self, req, timeout=None):
+                calls.append(req.full_url)
+                page = int(req.full_url.split('page=')[1])
+                body = {'products': pages[page - 1] if page <= len(pages) else []}
+                return io.BytesIO(json.dumps(body).encode('utf-8'))
+        return (lambda handler: Opener(handler)), calls
+
+    def test_reads_pages_like_the_checker_and_judges_the_set_product(self):
+        item = sd.candidates([row()])[0]
+        first = [{'handle': f'other-{i}', 'variants': []} for i in range(250)]
+        second = [{'handle': 'creator-3in1-t-rex-31151', 'variants': [{'price': '3519.00', 'available': True}], 'images': []}]
+        opener, calls = self._opener([first, second])
+        with mock.patch.object(sd.time, 'sleep'):
+            reread = sd.make_catalogue_reread(opener)
+            out = reread(item)
+        self.assertEqual(calls, ['https://lego.in/products.json?limit=250&page=1', 'https://lego.in/products.json?limit=250&page=2'])
+        self.assertTrue(out['ok'])
+        self.assertEqual(out['price_inr'], 3519)
+
+    def test_a_handle_missing_from_the_catalogue_is_not_posted(self):
+        item = sd.candidates([row()])[0]
+        opener, _ = self._opener([[{'handle': 'other', 'variants': []}]])
+        with mock.patch.object(sd.time, 'sleep'):
+            out = sd.make_catalogue_reread(opener)(item)
+        self.assertFalse(out['ok'])
+        self.assertEqual(out['reason'], 'product not in catalogue')
 
 
 class FreshReread(unittest.TestCase):

@@ -70,7 +70,9 @@ class Batch(unittest.TestCase):
         out = self.tmp / 'cli'
         rows_file = self.tmp / 'rows.json'
         rows_file.write_text(json.dumps(rows))
-        with mock.patch.object(b.sd, 'fresh_reread', side_effect=OSError('network')):
+        def failing_reread(item):
+            raise OSError('network')
+        with mock.patch.object(b.sd, 'make_catalogue_reread', return_value=failing_reread):
             rc = b.main(['--rows', str(rows_file), '--stores', 'mybrickhouse', '--out', str(out), '--dry-run'])
         m = json.loads((out / 'manifest.json').read_text())
         self.assertEqual(rc, 0)
@@ -100,6 +102,15 @@ class Batch(unittest.TestCase):
         used = {sd.post_key(sd.candidates(rows)[0])}
         m2, _ = b.build_batch(rows, {'mybrickhouse'}, used, self.tmp / 'd', reread=reread, image_opener=opener)
         self.assertNotIn(sd.candidates(rows)[0]['set_number'], [i['set'] for i in m2['items']])
+
+    def test_a_caption_that_fails_the_copy_check_holds_the_batch(self):
+        rows = [row('31151')]
+        urls = ['https://cdn/big.jpg']
+        reread = lambda item: {'ok': True, 'price_inr': 3519, 'images': urls, 'reason': None}
+        opener = Opener({urls[0]: 1500})
+        with mock.patch.object(b.sd, 'caption', return_value='Great deal, everything under 30%.'):
+            with self.assertRaises(SystemExit):
+                b.build_batch(rows, {'mybrickhouse'}, set(), self.tmp / 'e', reread=reread, image_opener=opener)
 
     def test_dry_run_posts_nothing(self):
         rows_file = self.tmp / 'rows.json'

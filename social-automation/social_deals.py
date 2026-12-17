@@ -82,10 +82,9 @@ def caption(items: list) -> str:
     n = len(items)
     lines = [f"Deal check: {n} LEGO set{'s' if n != 1 else ''} at least 30% under MRP at LEGO.in or Toycra."]
     for i in items:
-        other = (f" {i['other_store']} Rs {i['other_price_inr']:,}." if i['other_price_inr'] is not None
-                 else f" {STORE_NAMES['toycra' if i['store_id'] == 'mybrickhouse' else 'mybrickhouse']}: not listed.")
+        # Only the price read today is stated. The other store's price is from the last scrape, so it is not quoted.
         lines.append(f"{i['set_number']} {i['name']}: {i['store']} Rs {i['price_inr']:,} (was Rs {i['was_inr']:,}), "
-                     f"save Rs {i['saving_inr']:,}.{other}")
+                     f"save Rs {i['saving_inr']:,}.")
     lines.append("Check the final price on the store's site before you buy.")
     lines.append("Price alert and save-and-share on bricksofindia.com")
     lines.append("Images: LEGO")
@@ -122,7 +121,11 @@ def fresh_reread(item: dict, opener=urllib.request.build_opener) -> dict:
         return {'ok': False, 'reason': type(e).__name__}
     finally:
         time.sleep(REREAD_GAP_S)
-    p = data.get('product') or {}
+    return judge_product(item, data.get('product') or {})
+
+
+def judge_product(item: dict, p: dict) -> dict:
+    """The price checker's stock rule on one product (scripts/lib/retailer-fetch.mjs parseProduct)."""
     variants = p.get('variants') or []
     if not variants:
         return {'ok': False, 'reason': 'no variants'}
@@ -141,3 +144,42 @@ def fresh_reread(item: dict, opener=urllib.request.build_opener) -> dict:
     elif price != item['price_inr']:
         reason = f"price changed: {item['price_inr']} -> {price}"
     return {'ok': reason is None, 'price_inr': price, 'in_stock': in_stock, 'images': images, 'reason': reason}
+
+
+def _catalogue_get(domain: str, page: int, opener) -> list:
+    """One page of the store's products.json, as the price checker reads it (250 per page, no redirects)."""
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+    req = urllib.request.Request(f"https://{domain}/products.json?limit=250&page={page}", headers={
+        'User-Agent': USER_AGENT, 'Accept': 'application/json', 'Accept-Language': 'en-IN'})
+    try:
+        with opener(_NoRedirect()).open(req, timeout=30) as res:
+            return json.loads(res.read().decode('utf-8')).get('products') or []
+    finally:
+        time.sleep(REREAD_GAP_S)
+
+
+def make_catalogue_reread(opener=urllib.request.build_opener, max_pages: int = 20):
+    """Returns reread(item): the store's catalogue is read once per store, then each set is judged on its product.
+
+    A failed page raises (the caller holds the batch). A set whose handle is not in the catalogue is not posted.
+    """
+    cache = {}
+    def reread(item: dict) -> dict:
+        domain = STORE_DOMAINS[item['store_id']]
+        if domain not in cache:
+            products, page = [], 1
+            while page <= max_pages:
+                batch = _catalogue_get(domain, page, opener)
+                products += batch
+                if len(batch) < 250:
+                    break
+                page += 1
+            cache[domain] = {p.get('handle'): p for p in products}
+        handle = reread_url(item).rsplit('/products/', 1)[1][:-len('.json')]
+        p = cache[domain].get(handle)
+        if p is None:
+            return {'ok': False, 'reason': 'product not in catalogue'}
+        return judge_product(item, p)
+    return reread
