@@ -53,11 +53,12 @@ describe('slide output', () => {
     expect(slideHtml(fixture, fixture.slides[1], 'file:///x.png')).toContain('width:1080px');
   });
 
-  it('every slide has the full-screen image and the small BOI watermark', () => {
+  it('every slide has the whole image fitted inside (never cropped) and the small BOI watermark', () => {
     for (const slide of fixture.slides) {
       const html = slideHtml(fixture, slide, 'file:///x.png');
       expect(html).toContain('class="photo"');
-      expect(html).toContain('object-fit:cover');
+      expect(html).toContain('object-fit:contain');
+      expect(html).not.toContain('object-fit:cover');
       expect(html).toContain('class="watermark">bricksofindia.com');
       expect(html).toContain('opacity:.35');
     }
