@@ -3,7 +3,7 @@ elevenlabs
 cerebras_cloud_sdk
 moviepy==1.0.3
 numpy==1.26.4
-Pillow==10.3.0
+pillow==13.0.0
 requests
 python-dotenv
 supabase
@@ -14,3 +14,5 @@ google-auth-httplib2==0.2.0
 google-auth-oauthlib==1.2.0
 resend==0.7.0
 pytesseract
+setuptools>=77.0.3,<81
+imageio-ffmpeg==0.8.2
