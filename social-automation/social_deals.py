@@ -80,13 +80,18 @@ def pending(items: list, used: set) -> list:
 def caption(items: list) -> str:
     """Caption for one deal post. Facts only; the store's final price is the one on its site."""
     n = len(items)
-    lines = [f"Deal check: {n} LEGO set{'s' if n != 1 else ''} at least 30% under MRP at LEGO.in or Toycra."]
+    stores = []
+    for i in items:  # only the stores that are in this batch, in the order they first appear
+        if i['store'] not in stores:
+            stores.append(i['store'])
+    where = ' and '.join(stores)
+    lines = [f"Deal check: {n} LEGO set{'s' if n != 1 else ''} more than 30% off at {where}." if stores else "Deal check."]
     for i in items:
         # Only the price read today is stated. The other store's price is from the last scrape, so it is not quoted.
         lines.append(f"{i['set_number']} {i['name']}: {i['store']} Rs {i['price_inr']:,} (was Rs {i['was_inr']:,}), "
                      f"save Rs {i['saving_inr']:,}.")
     lines.append("Check the final price on the store's site before you buy.")
-    lines.append("Price alert and save-and-share on bricksofindia.com")
+    lines.append("Compare prices on bricksofindia.com")  # no price-alert feature is live (checked 17 Dec)
     lines.append("Images: LEGO")
     lines.append("Fan account, not affiliated with the LEGO Group.")
     tags = ' '.join(f"#LEGO{i['set_number']}" for i in items)

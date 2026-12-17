@@ -65,7 +65,7 @@ def big_enough_image(item: dict, urls: list, out_dir: Path, opener=urllib.reques
 
 
 def build_batch(rows: list, store_ids: set, used: set, out_dir: Path, reread=None,
-                image_opener=urllib.request.build_opener):
+                image_opener=urllib.request.build_opener, local_images: dict | None = None):
     """Returns (manifest, held) for one check. Raises on any failure that holds the whole batch."""
     out_dir.mkdir(parents=True, exist_ok=True)
     if reread is None:  # the checker's read: each store's products.json, once per batch
@@ -83,7 +83,13 @@ def build_batch(rows: list, store_ids: set, used: set, out_dir: Path, reread=Non
                 left_out.append({'set': c['set_number'], 'store': c['store'], 'reason': reason})
                 continue
             raise RuntimeError(f"re-read failed for set {c['set_number']}: {reason}")
-        img = big_enough_image(c, res['images'], out_dir, image_opener)
+        if local_images is not None:  # dry run from cached originals: no image request is made
+            src = local_images.get(c['set_number'])
+            img = None
+            if src is not None and short_side(Path(src)) >= MIN_SHORT_SIDE:
+                img = {'path': str(src), 'url': None, 'short_side': short_side(Path(src))}
+        else:
+            img = big_enough_image(c, res['images'], out_dir, image_opener)
         if img is None:
             dropped.append({'set': c['set_number'], 'reason': 'no image reaches 1080 px'})
             continue

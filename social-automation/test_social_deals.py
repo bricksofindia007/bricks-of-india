@@ -195,6 +195,29 @@ class FreshReread(unittest.TestCase):
         self.assertEqual(out['reason'], 'HTTP 429')
 
 
+class CaptionFacts(unittest.TestCase):
+    def test_first_line_names_only_the_stores_in_the_batch(self):
+        item = sd.candidates([row()])[0]  # LEGO.in only
+        first = sd.caption([item]).split('\n')[0]
+        self.assertEqual(first, 'Deal check: 1 LEGO set more than 30% off at LEGO.in.')
+        self.assertNotIn('Toycra', first)
+
+    def test_a_mixed_batch_names_both_stores(self):
+        a = sd.candidates([row()])[0]
+        b = dict(sd.candidates([row(set_number='10358', store_id='toycra', name='Soundwave', price_inr=13999, lego_mrp_inr=19999, product_url='https://toycra.com/products/x')])[0])
+        first = sd.caption([a, b]).split('\n')[0]
+        self.assertEqual(first, 'Deal check: 2 LEGO sets more than 30% off at LEGO.in and Toycra.')
+
+    def test_no_price_alert_line_and_a_compare_line_instead(self):
+        text = sd.caption([sd.candidates([row()])[0]])
+        self.assertNotIn('Price alert', text)
+        self.assertIn('Compare prices on bricksofindia.com', text)
+
+    def test_en_dash_names_survive_the_caption(self):
+        item = sd.candidates([row(name='Mario Kart \u2013 Toad\'s Garage')])[0]
+        self.assertIn('Mario Kart \u2013 Toad', sd.caption([item]))
+
+
 class CreditSentenceCheck(unittest.TestCase):
     """check_copy removes only the exact approved credit sentence before the banned-word check."""
 

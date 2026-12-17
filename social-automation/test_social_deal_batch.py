@@ -112,6 +112,20 @@ class Batch(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 b.build_batch(rows, {'mybrickhouse'}, set(), self.tmp / 'e', reread=reread, image_opener=opener)
 
+    def test_cached_original_is_used_and_no_image_is_fetched(self):
+        rows = [row('31151')]
+        cached = png(self.tmp / 'cached.jpg', 1500)
+        def no_fetch(url, *a, **k):
+            raise AssertionError('no image request may be made')
+        reread = lambda item: {'ok': True, 'price_inr': 3519, 'images': ['https://cdn/x.jpg'], 'reason': None}
+        m, _ = b.build_batch(rows, {'mybrickhouse'}, set(), self.tmp / 'f', reread=reread,
+                             image_opener=no_fetch, local_images={'31151': str(cached)})
+        self.assertEqual(m['items'][0]['image_short_side'], 1500)
+        m2, _ = b.build_batch(rows, {'mybrickhouse'}, set(), self.tmp / 'g', reread=reread,
+                              image_opener=no_fetch, local_images={})
+        self.assertEqual(m2['items'], [])
+        self.assertEqual(m2['dropped'][0]['reason'], 'no image reaches 1080 px')
+
     def test_dry_run_posts_nothing(self):
         rows_file = self.tmp / 'rows.json'
         rows_file.write_text(json.dumps([]))
