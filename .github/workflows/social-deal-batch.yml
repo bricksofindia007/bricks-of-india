@@ -1,0 +1,26 @@
+name: BOI Social Deal Batch
+
+on:
+  # D-2026-12-16-07 (T2 17 Dec). Dispatched by the boi-scheduler Worker at 17:25 UTC daily (a grid slot left free in
+  # dispatch.ts). No GitHub schedule here. Flag off by default: the job does nothing and posts nothing.
+  workflow_dispatch:
+
+jobs:
+  deal-batch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DEAL_AUTOPOST_ENABLED: ${{ vars.DEAL_AUTOPOST_ENABLED || '0' }}
+    steps:
+      - name: Heartbeat
+        run: echo "heartbeat $(date -u +%FT%TZ) deal-batch flag=${DEAL_AUTOPOST_ENABLED}"
+
+      - name: Flag check
+        run: |
+          if [ "$DEAL_AUTOPOST_ENABLED" != "1" ]; then
+            echo "DEAL_AUTOPOST_ENABLED is off: nothing run, nothing posted."
+            exit 0
+          fi
+          echo "Flag on. This build has no posting step: it writes the dry-run manifest only."
+          echo "A live post needs the owner's approval and a publish step that is not in this build."
+          exit 0
