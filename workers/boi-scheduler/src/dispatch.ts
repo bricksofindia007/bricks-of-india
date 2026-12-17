@@ -69,8 +69,8 @@ export const SCHEDULED_WORKFLOWS: ScheduledWorkflow[] = [
   { days: 'ALL', time: '17:40', file: 'generate-drafts.yml', name: 'generate-drafts', inputs: { limit: '30' } },
   // C-N73: Mondays 03:40 UTC (09:10 IST), the nearest free grid time to the old 06:30 UTC Monday run.
   { days: 'MON', time: '03:40', file: 'social-automation.yml', name: 'social-automation', inputs: {} },
-  // T2 17 Dec (D-2026-12-16-07): automatic deal batch, 17:25 UTC daily, flag off (the job exits at once).
-  { days: 'ALL', time: '17:25', file: 'social-deal-batch.yml', name: 'social-deal-batch', inputs: {} },
+  // T2 17 Dec (D-2026-12-16-07): automatic deal batch, 03:30 UTC daily, after the 03:00 and 03:05 price checks; flag off.
+  { days: 'ALL', time: '03:30', file: 'social-deal-batch.yml', name: 'social-deal-batch', inputs: {} },
   // T2 17 Dec (F-N31): January reveal, Mondays 01:40 UTC, flag off.
   { days: 'MON', time: '01:40', file: 'social-reveal.yml', name: 'social-reveal', inputs: {} },
 ];

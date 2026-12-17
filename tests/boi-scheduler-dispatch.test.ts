@@ -283,7 +283,7 @@ describe('cron resolution: exact text first, then the scheduled time (order 1000
   it('the time index has one entry per weekday for each configured time', () => {
     // scrape 2 x 7 days; VID-P4 2 x 3; VID-QP none (D-2026-12-01-07); generator 1 x 7 (VID-P4 only); other scheduled workflows 5 x 7;
     // C-N73 adds generate-drafts (1 x 7) and social-automation (1 x 1, Monday only)
-    // + 7 for the daily deal batch (17:25 UTC) and + 1 for the Monday reveal (01:40 UTC), T2 17 Dec
+    // + 7 for the daily deal batch (03:30 UTC) and + 1 for the Monday reveal (01:40 UTC), T2 17 Dec
     expect(Object.keys(TIME_INDEX).length).toBe(2 * 7 + 2 * 3 + 1 * 7 + 5 * 7 + 7 + 1 + 7 + 1);
     expect(Object.keys(SCRAPE_STORE_BY_CRON).length).toBe(2);
   });

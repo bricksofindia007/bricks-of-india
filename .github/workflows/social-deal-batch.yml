@@ -1,8 +1,7 @@
 name: BOI Social Deal Batch
 
 on:
-  # D-2026-12-16-07 (T2 17 Dec). Dispatched by the boi-scheduler Worker at 17:25 UTC daily (a grid slot left free in
-  # dispatch.ts). No GitHub schedule here. Flag off by default: the job does nothing and posts nothing.
+  # D-2026-12-16-07 (T2 17 Dec). Dispatched by the boi-scheduler Worker at 03:30 UTC daily, after the 03:00 and 03:05 price checks. No GitHub schedule here. Flag off by default: the job does nothing and posts nothing.
   workflow_dispatch:
 
 jobs:
