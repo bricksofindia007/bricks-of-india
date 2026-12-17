@@ -127,7 +127,10 @@ def fresh_reread(item: dict, opener=urllib.request.build_opener) -> dict:
     if not variants:
         return {'ok': False, 'reason': 'no variants'}
     # The price checker's rule (parseProduct): the cheapest in-stock variant; in stock only if one exists.
-    in_stock_variants = sorted((v for v in variants if v.get('available')), key=lambda v: float(v['price']))
+    # G14: a variant with no usable stock field (not a JSON boolean) is unknown, never counted in stock.
+    if not any(isinstance(v.get('available'), bool) for v in variants):
+        return {'ok': False, 'reason': 'stock unknown'}
+    in_stock_variants = sorted((v for v in variants if v.get('available') is True), key=lambda v: float(v['price']))
     in_stock = bool(in_stock_variants)
     chosen = in_stock_variants[0] if in_stock else sorted(variants, key=lambda v: float(v['price']))[0]
     price = int(round(float(chosen['price'])))

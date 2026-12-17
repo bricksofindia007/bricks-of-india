@@ -80,9 +80,9 @@ class Caption(unittest.TestCase):
         except Exception:  # noqa: BLE001  (publisher imports may need the runner's packages)
             self.skipTest('post_prepared not importable here')
         item = sd.candidates([row()])[0]
-        # The approved credit line says "not affiliated"; post_prepared's list includes "affiliate".
-        # That conflict is for Chat to decide, so this test checks the rest of the caption only.
-        text = sd.caption([item]).lower().replace('fan account, not affiliated with the lego group.', '')
+        # The caption must pass the real check (the approved credit sentence is the only exemption).
+        post_prepared.check_copy(sd.caption([item]))
+        text = sd.caption([item]).lower().replace(post_prepared.CREDIT_SENTENCE.lower(), '')
         for word in post_prepared.BANNED:
             self.assertNotIn(word, text)
         self.assertNotIn(' ist', text)
@@ -143,12 +143,51 @@ class FreshReread(unittest.TestCase):
         self.assertFalse(out['ok'])
         self.assertEqual(out['reason'], 'out of stock')
 
+    def test_no_usable_stock_field_is_unknown_not_in_stock(self):
+        item = sd.candidates([row()])[0]
+        body = {'product': {'variants': [{'price': '3519.00'}, {'price': '3600.00', 'available': 'yes'}], 'images': []}}
+        with mock.patch.object(sd.time, 'sleep'):
+            out = sd.fresh_reread(item, opener=self._opener(body))
+        self.assertFalse(out['ok'])
+        self.assertEqual(out['reason'], 'stock unknown')
+
     def test_a_refusal_is_held_not_retried(self):
         item = sd.candidates([row()])[0]
         with mock.patch.object(sd.time, 'sleep'):
             out = sd.fresh_reread(item, opener=self._opener(code=429))
         self.assertFalse(out['ok'])
         self.assertEqual(out['reason'], 'HTTP 429')
+
+
+class CreditSentenceCheck(unittest.TestCase):
+    """check_copy removes only the exact approved credit sentence before the banned-word check."""
+
+    def setUp(self):
+        try:
+            import post_prepared
+        except Exception:  # noqa: BLE001
+            self.skipTest('post_prepared not importable here')
+        self.pp = post_prepared
+
+    def test_exact_sentence_passes(self):
+        self.pp.check_copy('Deal check. ' + self.pp.CREDIT_SENTENCE)
+
+    def test_one_word_changed_is_refused(self):
+        bad = self.pp.CREDIT_SENTENCE.replace('not affiliated', 'not associated')
+        with self.assertRaises(SystemExit):
+            self.pp.check_copy(bad)
+        bad2 = self.pp.CREDIT_SENTENCE.replace('Fan account', 'Fan accounts')
+        with self.assertRaises(SystemExit):
+            self.pp.check_copy(bad2)
+        bad3 = self.pp.CREDIT_SENTENCE.rstrip('.')  # same words, punctuation changed
+        with self.assertRaises(SystemExit):
+            self.pp.check_copy(bad3)
+
+    def test_affiliate_elsewhere_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.pp.check_copy('We are affiliated with a store. ' + self.pp.CREDIT_SENTENCE)
+        with self.assertRaises(SystemExit):
+            self.pp.check_copy('Affiliate link in bio.')
 
 
 if __name__ == '__main__':
