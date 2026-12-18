@@ -386,15 +386,19 @@ def gate_factuality(script: str, pieces: int | None, sets_lookup) -> GateResult:
         row = sets_lookup(num)
         identified[num] = row.get("pieces")
 
-    if counts and not identified:
+    # The video's own set (the task's `pieces`) is identified even when the script names no set number.
+    known = {c for c in identified.values() if c is not None}
+    if pieces is not None:
+        known.add(pieces)
+    if counts and not identified and pieces is None:
         return GateResult("G5_factuality", False,
                           f"script states {counts[0]} pieces but names no catalogue set (cannot verify)")
-    known = {c for c in identified.values() if c is not None}
     for stated in counts:
-        if identified and known and stated not in known:
+        if (identified or pieces is not None) and known and stated not in known:
             return GateResult(
                 "G5_factuality", False,
-                f"script states {stated} pieces; catalogue says {sorted(known)} for sets {sorted(identified)}",
+                f"script states {stated} pieces; catalogue says {sorted(known)} for sets {sorted(identified)}"
+                + (f" and this video's set {pieces}" if pieces is not None else ""),
             )
     for num in numbers:
         catalog_pieces = (sets_lookup(num) or {}).get("pieces")

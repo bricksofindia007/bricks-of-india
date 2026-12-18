@@ -14,6 +14,18 @@ def check(text):
     return gates.gate_factuality(text, None, lookup)
 
 
+class VideosOwnSet(unittest.TestCase):
+    """When the task's set is given (pieces), its own count is accepted even with no set number in the script."""
+
+    def test_the_videos_own_count_passes_without_a_set_number(self):
+        self.assertTrue(gates.gate_factuality("This 3,745 piece Tower Bridge is a great build.", 3745, lookup).passed)
+
+    def test_a_different_count_fails_against_the_videos_set(self):
+        r = gates.gate_factuality("This 4,287 piece Tower Bridge is a great build.", 3745, lookup)
+        self.assertFalse(r.passed)
+        self.assertIn('4287', r.reason)
+
+
 class StoryNinetyNine(unittest.TestCase):
     def test_wrong_piece_count_fails(self):
         r = check("Tower Bridge, 21067, is a 4,287 piece build.")
