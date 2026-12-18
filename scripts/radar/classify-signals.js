@@ -44,7 +44,7 @@
 require('dotenv').config({ path: '.env.local' });
 const { createClient } = require('@supabase/supabase-js');
 const { isFillerPattern } = require('./filler-patterns');
-const { buyerRelevance, newRelevanceContext } = require('./buyer-relevance');
+const { buyerRelevance, newRelevanceContext, ADVENT_RE, WEEK_MS } = require('./buyer-relevance');
 const { isAutoApproveTier } = require('./auto-approve-policy');
 
 // ── CLI flags ─────────────────────────────────────────────────────────────────
@@ -133,6 +133,20 @@ async function fetchExistingUrls() {
   return seen;
 }
 
+// Advent titles from the last 7 days in news_articles and pending_drafts (draft or approved). Matched as the word
+// "advent" in code, so "Adventure" does not count. Throws if either read fails.
+async function fetchRecentAdventCount() {
+  const since = new Date(Date.now() - WEEK_MS).toISOString();
+  const news = await sb.from('news_articles').select('title').gte('published_at', since).limit(1000);
+  if (news.error) throw news.error;
+  const drafts = await sb.from('pending_drafts').select('source_title')
+    .in('status', ['draft', 'approved']).gte('created_at', since).limit(1000);
+  if (drafts.error) throw drafts.error;
+  const hits = (news.data ?? []).filter((r) => ADVENT_RE.test(r.title || ''))
+    .concat((drafts.data ?? []).filter((r) => ADVENT_RE.test(r.source_title || '')));
+  return hits.length;
+}
+
 async function writeDrafts(drafts) {
   // Plain insert — pre-filtering via fetchExistingUrls handles idempotency.
   // 23505 unique_violation is caught as a soft warning (race condition guard only).
@@ -179,7 +193,16 @@ async function writeDrafts(drafts) {
   const byFormat           = { news: 0, review: 0 };
   const drafts             = [];
   const fillerDrafts       = [];
-  const relevanceCtx       = newRelevanceContext();
+  // Advent limit across runs (see buyer-relevance.js). A failed read rejects every Advent title.
+  let recentAdvent = 0;
+  let adventCheckFailed = false;
+  try {
+    recentAdvent = await fetchRecentAdventCount();
+  } catch (err) {
+    adventCheckFailed = true;
+    console.warn(`[relevance] Advent check read failed; Advent titles will be rejected: ${err.message || err}`);
+  }
+  const relevanceCtx       = newRelevanceContext({ recentAdventFound: recentAdvent > 0, adventCheckFailed });
   let countSkippedRelevance = 0;
 
   for (const sig of limited) {

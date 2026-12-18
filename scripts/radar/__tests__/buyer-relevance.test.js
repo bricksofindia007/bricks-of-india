@@ -90,3 +90,35 @@ describe('SET_NUMBER_RE', () => {
     expect(SET_NUMBER_RE.test('A 2027 Release')).toBe(false);
   });
 });
+
+describe('buyerRelevance: Advent limit across runs (recent rows in the database)', () => {
+  it('rejects an Advent title when an Advent article from the last 7 days already exists', () => {
+    const ctx = newRelevanceContext({ recentAdventFound: true });
+    const r = buyerRelevance({ title: 'LEGO Advent Calendar 2026 Day 4', published_at: '2026-12-04T09:00:00Z' }, ctx);
+    expect(r.keep).toBe(false);
+    expect(r.reason).toMatch(/advent_repeat/);
+  });
+  it('keeps a non-Advent title when a recent Advent article exists', () => {
+    const ctx = newRelevanceContext({ recentAdventFound: true });
+    expect(buyerRelevance({ title: 'LEGO Star Wars 75467 Release Detailed', published_at: '2026-12-04T09:00:00Z' }, ctx).keep).toBe(true);
+  });
+  it('fails closed: rejects every Advent title when the recent-rows read failed (G14)', () => {
+    const ctx = newRelevanceContext({ adventCheckFailed: true });
+    const r = buyerRelevance({ title: 'LEGO Advent Calendar 2026 Day 1', published_at: '2026-12-01T09:00:00Z' }, ctx);
+    expect(r.keep).toBe(false);
+    expect(r.reason).toMatch(/advent_check_failed/);
+    expect(buyerRelevance({ title: 'LEGO Star Wars 75467 Release Detailed' }, ctx).keep).toBe(true);
+  });
+});
+
+describe('buyerRelevance: LEGO Ideas is not a fan build or contest', () => {
+  it('keeps a LEGO Ideas winners title', () => {
+    expect(keep('LEGO Ideas 21349 Winners Announced')).toBe(true);
+  });
+  it('keeps a LEGO Ideas fan-submitted set title', () => {
+    expect(keep('Fan Idea Becomes LEGO Ideas Set Revealed')).toBe(true);
+  });
+  it('still rejects a fan contest that does not name LEGO Ideas', () => {
+    expect(keep('Fan Build Contest Winners Announced')).toBe(false);
+  });
+});
