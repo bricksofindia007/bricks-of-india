@@ -3,8 +3,10 @@ db.py — Supabase interface for the social automation pipeline.
 Handles posted_sets table reads/writes and social-assets storage uploads.
 """
 
+import json
 import os
 import sys
+import time
 from pathlib import Path
 from dotenv import load_dotenv
 from supabase import create_client, Client
@@ -279,18 +281,65 @@ def record_heartbeat(platform: str, success: bool | None, error: str | None = No
             print(f'[db] Skip-streak alert failed (non-fatal): {exc}')
 
 
-def upload_to_storage(local_path: str, filename: str) -> str:
-    """Upload file to social-assets bucket. Returns public URL."""
-    client = _client()
-    from quota import guard_upload  # FP6.4: refuse BEFORE touching Storage
-    guard_upload(client, filename)
-    content_type = 'video/mp4' if filename.endswith('.mp4') else 'image/jpeg'
+UPLOAD_RETRY_WAIT_S = 5  # one retry, after this pause, on a server error (see _is_server_error)
+
+
+def _is_server_error(exc: BaseException) -> bool:
+    """True when the storage reply was a server error: an HTTP 5xx, or a body that is not JSON.
+
+    storage3 raises StorageApiError with the HTTP error as __cause__ (its status may be a string or an int, or
+    400 for an unparseable body), and a non-JSON error body surfaces as json.JSONDecodeError.
+    """
+    if isinstance(exc, json.JSONDecodeError):
+        return True
+    seen: BaseException | None = exc
+    while seen is not None:
+        for value in (getattr(getattr(seen, 'response', None), 'status_code', None), getattr(seen, 'status', None)):
+            try:
+                code = int(value)
+            except (TypeError, ValueError):
+                continue
+            if 500 <= code <= 599:
+                return True
+        seen = seen.__cause__ or seen.__context__
+    return False
+
+
+def _upload_bytes_once(client, local_path: str, filename: str, content_type: str) -> None:
     with open(local_path, 'rb') as f:
         client.storage.from_(BUCKET_NAME).upload(
             filename,
             f,
             file_options={'content-type': content_type, 'upsert': 'true'},
         )
+
+
+def _upload_with_retry(client, local_path: str, filename: str, content_type: str) -> None:
+    """One upload, plus one retry after UPLOAD_RETRY_WAIT_S if the reply was a server error. Other errors propagate."""
+    try:
+        _upload_bytes_once(client, local_path, filename, content_type)
+        return
+    except Exception as exc:
+        if not _is_server_error(exc):
+            raise
+        first = exc
+    print(f'[db] Storage server error uploading {filename}; retrying once in {UPLOAD_RETRY_WAIT_S}s: {first}')
+    time.sleep(UPLOAD_RETRY_WAIT_S)
+    try:
+        _upload_bytes_once(client, local_path, filename, content_type)
+    except Exception as exc:
+        if not _is_server_error(exc):
+            raise
+        raise RuntimeError(f'Storage upload failed for {filename}: server error on both attempts (last: {exc})') from exc
+
+
+def upload_to_storage(local_path: str, filename: str) -> str:
+    """Upload file to social-assets bucket. Returns public URL."""
+    client = _client()
+    from quota import guard_upload  # FP6.4: refuse BEFORE touching Storage
+    guard_upload(client, filename)
+    content_type = 'video/mp4' if filename.endswith('.mp4') else 'image/jpeg'
+    _upload_with_retry(client, local_path, filename, content_type)
     public_url = client.storage.from_(BUCKET_NAME).get_public_url(filename)
     print(f'[db] Uploaded {filename} -> {public_url}')
     return public_url

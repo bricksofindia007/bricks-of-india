@@ -7,8 +7,9 @@
  * has changed since its last IndexNow submission gets (re-)submitted,
  * scoped to actual changed URLs, not the whole sitemap.
  *
- * Reads only the columns the ping needs, and only never-sent sets plus
- * sets changed in the last day (see scripts/lib/indexnow-pending.ts).
+ * Reads only the columns the ping needs, and only never-sent sets, sets changed
+ * in the last day, and sets with a store price or stock change in the last day
+ * (price_history; see scripts/lib/indexnow-pending.ts).
  * Exits non-zero if it crashes, so a broken run is visible.
  *
  * Run: npx tsx scripts/indexnow-sync-sets.ts
@@ -21,10 +22,12 @@ import { createClient } from '@supabase/supabase-js';
 import { getSecret } from '../src/lib/get-secret';
 import { submitToIndexNow } from '../src/lib/indexnow';
 import { slugify } from '../src/lib/utils';
-import { PING_COLUMNS, PING_TIERS, changedSince, pendingFromRows, type PingRow } from './lib/indexnow-pending';
+import { PING_COLUMNS, PING_TIERS, applyPriceChanges, changedSince, latestPriceChanges, pendingFromRows, type PingRow, type PriceChangeRow } from './lib/indexnow-pending';
+import { chunkList } from './lib/chunk-list';
 
 dotenv.config({ path: '.env.local' });
 
+const MARK_CHUNK = 500; // set numbers per marking request
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = getSecret('SUPABASE_SERVICE_ROLE_KEY');
 
@@ -64,9 +67,31 @@ async function main() {
     .not('indexnow_submitted_at', 'is', null)
     .gte('updated_at', since)
     .order('set_number'));
-  console.log(`[IndexNow] read ${neverSent.length} never-sent and ${changed.length} recently changed tier1/tier2 set row(s).`);
+  // 3. Store price or stock changes in the last day. price_history gets a row only on a real change, so a set whose
+  // store price changed counts as changed, even when the set row itself did not change.
+  const priceChanges: PriceChangeRow[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await sb.from('price_history').select('set_id,recorded_at')
+      .gte('recorded_at', since).order('recorded_at').range(offset, offset + 999);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    priceChanges.push(...(data as PriceChangeRow[]));
+    if (data.length < 1000) break;
+  }
+  const changes = latestPriceChanges(priceChanges);
+  // Sent before, with a price change in the window: read them (never-sent ones are already in neverSent).
+  const priced: PingRow[] = [];
+  for (const part of chunkList([...changes.keys()], 200)) {
+    const { data, error } = await sb.from('sets').select(PING_COLUMNS)
+      .in('index_tier', [...PING_TIERS])
+      .not('indexnow_submitted_at', 'is', null)
+      .in('set_number', part);
+    if (error) throw error;
+    priced.push(...((data ?? []) as PingRow[]));
+  }
+  console.log(`[IndexNow] read ${neverSent.length} never-sent, ${changed.length} recently changed, and ${priced.length} sent set(s) with a store price change in the last day (${changes.size} set(s) in price_history).`);
 
-  const pending = pendingFromRows([...neverSent, ...changed]);
+  const pending = pendingFromRows(applyPriceChanges([...neverSent, ...changed, ...priced], changes));
   if (pending.length === 0) {
     console.log('[IndexNow] no new/changed tier1/tier2 sets since last sync.');
     return;
@@ -80,8 +105,11 @@ async function main() {
   if (allOk) {
     const now = new Date().toISOString();
     const setNumbers = pending.map((s) => s.set_number);
-    const { error: updateErr } = await sb.from('sets').update({ indexnow_submitted_at: now }).in('set_number', setNumbers);
-    if (updateErr) throw updateErr;
+    // Marked in chunks: one request with about 20,000 set numbers was refused with HTTP 414 (30 Nov 2026).
+    for (const part of chunkList(setNumbers, MARK_CHUNK)) {
+      const { error: updateErr } = await sb.from('sets').update({ indexnow_submitted_at: now }).in('set_number', part);
+      if (updateErr) throw updateErr;
+    }
     console.log(`[IndexNow] marked ${setNumbers.length} set(s) as submitted at ${now}.`);
   } else {
     console.log('[IndexNow] submission had at least one non-ok chunk -- not marking sets as submitted, will retry next run.');

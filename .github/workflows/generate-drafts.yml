@@ -1,10 +1,8 @@
 name: generate-drafts
 
 on:
-  schedule:
-    # Daily at 08:30 UTC (02:00 PT) — 90min after Gemini quota reset (07:00 UTC summer / PT 00:00).
-    # Does not collide with publish-drafts cron times.
-    - cron: '30 8 * * *'
+  # C-N73: no GitHub schedule. The boi-scheduler Worker dispatches this daily at 17:40 UTC (dispatch.ts), after the 07:00 UTC
+  # Gemini quota reset. A schedule here would make a second run on the same day.
   workflow_dispatch:
     inputs:
       limit:

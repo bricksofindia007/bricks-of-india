@@ -1,9 +1,9 @@
 name: BOI Social Automation
 
 on:
-  schedule:
-    - cron: '30 6 * * 1'   # 12:00 IST Monday
-  workflow_dispatch:         # Manual trigger for testing
+  # C-N73: no GitHub schedule. The boi-scheduler Worker dispatches this on Mondays at 03:40 UTC (dispatch.ts). A schedule
+  # here would post twice on the same Monday.
+  workflow_dispatch:         # Manual trigger for testing, and the Worker's dispatch
 
 jobs:
   # FP6.4 quota gate, narrowed P12 (29 Sep 2026, Abhinav): publishing is

@@ -8,9 +8,10 @@
 // Wording (rule 1 and the alert standard): when a run happened, say "timed out" or "failed", never "not attempting".
 // The weekly job is named as the weekly social post; the daily video pipeline posts to both channels too, so it is not named here.
 
-// The job runs weekly: cron "30 6 * * 1" (Mondays 06:30 UTC = 12:00 IST). One week plus one day of margin.
+// The job runs weekly: dispatched by the scheduler Worker, cron grid "40 3 * * 1" (Mondays 03:40 UTC = 09:10 IST; C-N73,
+// dispatch.ts). One week plus one day of margin.
 export const SOCIAL_WORKFLOW = 'social-automation.yml';
-export const SOCIAL_WEEKLY_CRON = '30 6 * * 1';
+export const SOCIAL_WEEKLY_CRON = '40 3 * * 1';
 export const SOCIAL_WEEKLY_MAX_HOURS = 7 * 24 + 24; // 192
 export const SOCIAL_SUCCESS_MAX_HOURS = SOCIAL_WEEKLY_MAX_HOURS; // 192: a channel with no successful post for a week plus a day
 
@@ -47,7 +48,7 @@ export function socialCauses(facts) {
     const when = facts.workflow?.createdAt ? ` (last run ${facts.workflow.createdAt} UTC)` : '';
     const lines = [
       `The weekly social post ${words}${when}.`,
-      `Threshold: ${SOCIAL_WEEKLY_MAX_HOURS} hours (weekly, Mondays 12:00 IST, with one day of margin).`,
+      `Threshold: ${SOCIAL_WEEKLY_MAX_HOURS} hours (weekly, Mondays 09:10 IST, with one day of margin).`,
       ...channels.map(([name, c]) => (c.neverRan
         ? `${name}: no heartbeat has ever been written.`
         : `${name}: last attempt ${c.attemptAgeH.toFixed(1)} hours ago.`)),
