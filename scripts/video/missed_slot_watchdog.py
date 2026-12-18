@@ -71,11 +71,13 @@ def main() -> int:
         notifier.send_stuck_rendered_alert(p.label, stuck)
 
     for p in (cadence.VIDP4, cadence.VIDQP):
-        try:
-            summary = cadence.check_missed_slot(sb, p, now_utc, send)
-        except _DryRunStop:
-            summary = {'pipeline': p.key, 'action': 'would_alert (dry-run, nothing recorded)'}
-        print(json.dumps(summary, default=str))
+        # VID-QP has no fixed slot (D-2026-12-01-07): no missed-slot alert. Its stuck-rendered check still runs.
+        if p is cadence.VIDP4:
+            try:
+                summary = cadence.check_missed_slot(sb, p, now_utc, send)
+            except _DryRunStop:
+                summary = {'pipeline': p.key, 'action': 'would_alert (dry-run, nothing recorded)'}
+            print(json.dumps(summary, default=str))
         try:
             stuck = cadence.check_stuck_rendered(sb, p, now_utc, send_stuck)
         except _DryRunStop:
@@ -92,7 +94,8 @@ def main() -> int:
         import notifier
         notifier.send_slot_no_post(alert)
 
-    for key in ('VID-P4', 'VID-QP', 'SOCIAL'):
+    # VID-QP has no planned slot (D-2026-12-01-07), so no planned-slot alert is checked for it.
+    for key in ('VID-P4', 'SOCIAL'):
         print(json.dumps(slot_coverage_db.check_and_send(sb, key, now_utc, send_slot, dry_run=args.dry_run),
                          default=str))
     return 0

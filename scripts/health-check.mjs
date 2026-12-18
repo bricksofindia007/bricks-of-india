@@ -1,4 +1,4 @@
-/**
+﻿/**
  * BOI Health Check — runs nightly at 02:30 UTC (08:00 IST)
  * Sends one email per failed check via Resend. Silence = green.
  */
@@ -244,7 +244,7 @@ try {
   );
 }
 
-// Weekly social run (Mondays 12:00 IST) plus one day of margin, in hours. Used by Checks 6 and 6c.
+// Weekly social run (Mondays 09:10 IST) plus one day of margin, in hours. Used by Checks 6 and 6c.
 const SOCIAL_ATTEMPT_MAX_HOURS = 7 * 24 + 24;
 // Order 1580: facts for the social alerts, filled in by Checks 6, 6c and 9, sent once per cause before Check 10.
 const social = { ig: null, yt: null, workflow: null };
@@ -255,7 +255,7 @@ const social = { ig: null, yt: null, workflow: null };
 // "expiring soon" alert every single day forever, regardless of actual token
 // state). Reads the same social_automation_heartbeat table Check 6c already
 // uses for YouTube -- real success/failure signal instead of a guessed date.
-// Primary alert  (192h): last_attempt_at stale -> workflow itself hasn't run. The workflow runs weekly, Mondays 12:00 IST
+// Primary alert  (192h): last_attempt_at stale -> workflow itself hasn't run. The workflow runs weekly, Mondays 09:10 IST
 // (social-automation.yml), so the limit is one week plus one day.
 // Secondary alert (SOCIAL_SUCCESS_MAX_HOURS, 192h): last_success_at stale -> workflow runs but IG never succeeds.
 // Widened from 72h to 120h 2026-07-26: live posted_sets history showed real,
@@ -361,7 +361,7 @@ try {
 }
 
 // ── Check 6c: YouTube heartbeat ──────────────────────────────────────────────
-// Primary alert  (192h): last_attempt_at stale → workflow itself hasn't run. Weekly run (Mondays 12:00 IST), one week plus one day.
+// Primary alert  (192h): last_attempt_at stale → workflow itself hasn't run. Weekly run (Mondays 09:10 IST), one week plus one day.
 // Secondary alert (SOCIAL_SUCCESS_MAX_HOURS, 192h): last_success_at stale → workflow runs but YouTube never succeeds.
 // Widened from 72h to 120h 2026-07-26 -- same false-positive shape as Check 4
 // (shared eligibility-gated posting cadence with Instagram), see Check 6 note.
@@ -510,7 +510,7 @@ try {
 
   const workflows = [
     { file: 'radar.yml',             label: 'RADAR pipeline',        maxAgeHours: 26 },
-    { file: 'social-automation.yml', label: 'Social automation',     maxAgeHours: 192 }, // weekly, Mondays 12:00 IST: one week plus one day (same limit as Checks 6 and 6c)
+    { file: 'social-automation.yml', label: 'Social automation',     maxAgeHours: 192 }, // weekly, Mondays 09:10 IST: one week plus one day (same limit as Checks 6 and 6c)
     { file: 'scrape-prices.yml',     label: 'Price scraper',         maxAgeHours: 26 },
     { file: 'generate-drafts.yml',   label: 'Batch generator',       maxAgeHours: 26 },
     // Added 2026-07-26 -- previously absent despite being two of the more

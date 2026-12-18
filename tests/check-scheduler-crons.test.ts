@@ -6,10 +6,11 @@ import { topLevelCrons, cronsMatch, normalizeCron } from '../scripts/ci/check-sc
 const wranglerText = fs.readFileSync(new URL('../workers/boi-scheduler/wrangler.jsonc', import.meta.url), 'utf8');
 
 describe('top-level crons from the wrangler file', () => {
-  it('reads the production crons, including the moved Quiet Panic slot', () => {
+  it('reads the production crons, and has no Quiet Panic slot (D-2026-12-01-07)', () => {
     const crons = topLevelCrons(wranglerText);
-    expect(crons).toContain('5 14 * * TUE,THU,SAT');
-    expect(crons).toContain('5 15 * * TUE,THU,SAT');
+    expect(crons).toContain('5 14 * * SUN,WED,FRI');
+    expect(crons).not.toContain('5 14 * * TUE,THU,SAT');
+    expect(crons).not.toContain('5 15 * * TUE,THU,SAT');
     expect(crons).not.toContain('35 18 * * MON,WED,FRI');
     expect(crons).not.toContain('35 19 * * MON,WED,FRI');
   });

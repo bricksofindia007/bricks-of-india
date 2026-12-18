@@ -14,8 +14,9 @@ const watchlistBlock = watchdog.slice(watchdog.indexOf('const WATCHLIST = {'), w
 const pausedBlock = watchdog.slice(watchdog.indexOf('const PAUSED = {'), watchdog.indexOf('};', watchdog.indexOf('const PAUSED = {')));
 
 describe('social job threshold matches its weekly schedule', () => {
-  it('the social workflow is a weekly cron, Mondays 06:30 UTC (12:00 IST)', () => {
-    expect(social).toMatch(/cron: '30 6 \* \* 1'/);
+  it('the social workflow is weekly, dispatched by the Worker on Mondays 03:40 UTC (C-N73; no GitHub schedule)', () => {
+    expect(social).not.toMatch(/^\s*schedule:/m);
+    expect(read('workers/boi-scheduler/src/dispatch.ts')).toContain("{ days: 'MON', time: '03:40', file: 'social-automation.yml'");
   });
   it('the watchdog entry is 192 hours: one week plus one day, at a multiple of 1', () => {
     const m = watchlistBlock.match(/"social-automation\.yml":\s*\[([^\]]+)\]/);
