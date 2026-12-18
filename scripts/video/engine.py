@@ -67,6 +67,7 @@ from moviepy.editor import (  # noqa: E402
 from supabase import create_client  # noqa: E402
 
 import gates  # noqa: E402
+import script_captions  # noqa: E402  (subtitles from the script text; F-N36)
 import prompts  # noqa: E402
 from price_baseline import pick_baselines  # noqa: E402  (#383)
 
@@ -1930,6 +1931,18 @@ def transcribe_for_captions(audio_path: Path, initial_prompt: str | None = None)
     return _cap_caption_segment_duration(segments)
 
 
+def transcribe_words(audio_path: Path, initial_prompt: str | None = None) -> list[dict]:
+    """Word timestamps of the rendered audio. Used for TIMING only: the on-screen words come from the script
+    (script_captions.caption_segments), so a mis-heard word can no longer reach the screen (F-N36)."""
+    import whisper
+    model = whisper.load_model("base")
+    result = model.transcribe(str(audio_path), initial_prompt=initial_prompt, word_timestamps=True)
+    words = []
+    for s in result["segments"]:
+        words.extend(s.get("words") or [])
+    return script_captions.timing_words(words)
+
+
 def _wrap_caption_text(draw, text: str, font, max_width: int) -> list[str]:
     words = text.split()
     lines, line = [], ""
@@ -2060,16 +2073,26 @@ def render_with_caption_gate(
         if total_duration > 90:
             print("WARNING: video exceeds 90s — IG Reels/YT Shorts may reject or truncate.")
 
-        print("Transcribing rendered audio for captions (Whisper, catches real TTS pronunciation)...")
-        segments = transcribe_for_captions(output_path, initial_prompt=caption_initial_prompt)
+        print("Transcribing rendered audio for timing only (Whisper word times; the on-screen words are the script's)...")
+        timing = transcribe_words(output_path, initial_prompt=caption_initial_prompt)
         if phase_mark:
             phase_mark(f"whisper_attempt{attempt}")
+        try:
+            segments = script_captions.caption_segments(script, timing)
+            timing_problem = None
+        except ValueError as e:
+            # No speech timing (e.g. a silent dry run): nothing can be timed, so the gate fails below.
+            segments, timing_problem = [], str(e)
         captioned_path = output_path.with_name(output_path.stem + "_captioned.mp4")
         burn_captions(output_path, segments, captioned_path)
         if phase_mark:
             phase_mark(f"burn_captions_attempt{attempt}")
 
-        g11_result = gates.gate_caption_fidelity(caption_glossary, segments, numerals=caption_numerals)
+        # F-N36: the on-screen text must equal the approved script word for word. An exact check; a mismatch
+        # fails the video and it is never approved, not even as an exception.
+        gate = script_captions.gate_script_caption(script, segments)
+        reason = gate.reason if timing_problem is None else f"{gate.reason}; {timing_problem}"
+        g11_result = gates.GateResult(gate.gate, gate.passed, reason)
         print(f"  [{'PASS' if g11_result.passed else 'FAIL'}] {g11_result.gate}: {g11_result.reason}")
 
         # Bug found 2026-07-06, confirmed via SHA256 (not just file size):
