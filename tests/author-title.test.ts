@@ -5,15 +5,17 @@ const state = vi.hoisted(() => ({
   row: { slug: 'ci-fixture', name: 'CI fixture author', role: 'Fixture', bio: 'CI fixture bio.', published: true } as Record<string, unknown> | null,
 }));
 
-vi.mock('@/lib/supabase', () => ({
-  createServerClient: () => ({
+vi.mock('@/lib/supabase', () => {
+  // The author page reads through the read-only client (supabaseRead), as the news page does.
+  const client = {
     from: () => ({
       select() { return this; },
       eq() { return this; },
       maybeSingle: async () => ({ data: state.row, error: null }),
     }),
-  }),
-}));
+  };
+  return { supabaseRead: client, createServerClient: () => client };
+});
 
 import { generateMetadata } from '../src/app/author/[slug]/page';
 

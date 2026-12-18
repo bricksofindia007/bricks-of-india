@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { staticParamsForBuild } from '@/lib/no-storage-render';
-import { createServerClient } from '@/lib/supabase';
+import { supabaseRead as supabase } from '@/lib/supabase';
 import { authorIsShown, bioToShow, type AuthorRow } from '@/lib/author';
 import { buildMetadata } from '@/lib/metadata';
 
@@ -11,14 +11,14 @@ export const revalidate = 86400;
 
 // Published authors are prerendered at build (the same pattern as the other content pages).
 export async function generateStaticParams() {
-  const { data } = await createServerClient().from('authors').select('slug').eq('published', true);
+  const { data } = await supabase.from('authors').select('slug').eq('published', true);
   return staticParamsForBuild<{ slug: string }>((data ?? []).map((a: { slug: string }) => ({ slug: a.slug })), { slug: 'no-storage-build-probe' });
 }
 
 type Props = { params: Promise<{ slug: string }> };
 
 async function loadAuthor(slug: string): Promise<AuthorRow | null> {
-  const { data } = await createServerClient().from('authors')
+  const { data } = await supabase.from('authors')
     .select('slug, name, role, bio, published')
     .eq('slug', slug)
     .maybeSingle();
@@ -42,7 +42,7 @@ export default async function AuthorPage(props: Props) {
   const author = await loadAuthor(slug);
   if (!authorIsShown(author)) notFound();
   const bio = bioToShow(author);
-  const { data: news } = await createServerClient().from('news_articles')
+  const { data: news } = await supabase.from('news_articles')
     .select('slug, title, published_at')
     .not('published_at', 'is', null)
     .order('published_at', { ascending: false })
