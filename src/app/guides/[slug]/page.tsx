@@ -51,7 +51,7 @@ export default async function GuideArticlePage(props: Props) {
     .not('published_at', 'is', null)
     .neq('slug', params.slug)
     .order('published_at', { ascending: false })
-    .limit(30);
+    .limit(8);
   const guideCandidates: Array<RelatedCandidate & { row: any }> = (relatedRows ?? []).map((r: any) => ({
     kind: 'guide',
     slug: r.slug,

@@ -91,7 +91,7 @@ export default async function NewsArticlePage(props: Props) {
     .or(orFilter)
     .neq('slug', params.slug)
     .order('published_at', { ascending: false })
-    .limit(30);
+    .limit(8);
   const relatedCandidates: Array<RelatedCandidate & { row: any }> = (relatedRows ?? []).map((r: any) => ({
     kind: 'news',
     slug: r.slug,

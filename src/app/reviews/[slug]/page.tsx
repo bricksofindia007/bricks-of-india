@@ -113,7 +113,7 @@ export default async function ReviewPage(props: Props) {
       .not('published_at', 'is', null)
       .neq('slug', params.slug)
       .order('published_at', { ascending: false })
-      .limit(30);
+      .limit(8);
     const reviewCandidates: Array<RelatedCandidate & { row: any }> = (themeRows ?? []).map((r: any) => ({
       kind: 'review',
       slug: r.slug,
