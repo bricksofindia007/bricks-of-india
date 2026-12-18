@@ -44,6 +44,7 @@
 require('dotenv').config({ path: '.env.local' });
 const { createClient } = require('@supabase/supabase-js');
 const { isFillerPattern } = require('./filler-patterns');
+const { buyerRelevance, newRelevanceContext } = require('./buyer-relevance');
 const { isAutoApproveTier } = require('./auto-approve-policy');
 
 // ── CLI flags ─────────────────────────────────────────────────────────────────
@@ -178,6 +179,8 @@ async function writeDrafts(drafts) {
   const byFormat           = { news: 0, review: 0 };
   const drafts             = [];
   const fillerDrafts       = [];
+  const relevanceCtx       = newRelevanceContext();
+  let countSkippedRelevance = 0;
 
   for (const sig of limited) {
     if (existingUrls.has(sig.url)) {
@@ -218,6 +221,24 @@ async function writeDrafts(drafts) {
       });
       if (VERBOSE || DRY_RUN) {
         console.log(`  [SKIP:filler] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
+      }
+      continue;
+    }
+
+    const relevance = buyerRelevance(sig, relevanceCtx);
+    if (!relevance.keep) {
+      countSkippedRelevance++;
+      fillerDrafts.push({
+        source_url          : sig.url,
+        source_title        : sig.title,
+        source_excerpt      : sig.body ? sig.body.slice(0, 500).trim() : null,
+        source_published_at : sig.published_at || null,
+        draft_format        : format,
+        status              : 'rejected',
+        discard_reason      : `buyer_relevance_skipped: ${relevance.reason}`,
+      });
+      if (VERBOSE || DRY_RUN) {
+        console.log(`  [SKIP:relevance] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}" -- ${relevance.reason}`);
       }
       continue;
     }
@@ -273,9 +294,9 @@ async function writeDrafts(drafts) {
 
   if (!DRY_RUN && fillerDrafts.length > 0) {
     await writeDrafts(fillerDrafts);
-    console.log(`Wrote ${fillerDrafts.length} filler-rejected rows to pending_drafts (status=rejected, discard_reason=filler_pattern_skipped).`);
+    console.log(`Wrote ${fillerDrafts.length} rejected rows to pending_drafts (status=rejected; discard_reason=filler_pattern_skipped or buyer_relevance_skipped).`);
   } else if (DRY_RUN && fillerDrafts.length > 0) {
-    console.log(`[DRY-RUN] Would write ${fillerDrafts.length} filler-rejected rows to pending_drafts.`);
+    console.log(`[DRY-RUN] Would write ${fillerDrafts.length} rejected rows to pending_drafts.`);
   }
 
   const dur = ((Date.now() - t0) / 1000).toFixed(1);
@@ -286,6 +307,7 @@ async function writeDrafts(drafts) {
     ` skipped_community=${countCommunity}` +
     ` below_threshold=${countBelowThreshold}` +
     ` skipped_filler=${countSkippedFiller}` +
+    ` skipped_relevance=${countSkippedRelevance}` +
     ` queued=${countQueued}` +
     ` (auto_approved=${countAutoApproved} needs_approval=${countQueued - countAutoApproved})` +
     ` (news=${byFormat.news} review=${byFormat.review})` +
