@@ -89,6 +89,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/brick-rush': DYNAMIC, // sale-hub short URL: a route handler that redirects to the article
   '/compare': DYNAMIC,
   '/guides': DYNAMIC,
+  '/ig': READ_REVALIDATE_SECONDS,
   '/lab/budget-calculator': DYNAMIC,
   '/lab/price-drops': DYNAMIC,
   '/news': DYNAMIC,
