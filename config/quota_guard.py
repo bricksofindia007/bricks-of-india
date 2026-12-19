@@ -30,9 +30,11 @@ DB_ALERT_MB, DB_BLOCK_MB = 350.0, 400.0
 EGRESS_ALERT_GB, EGRESS_BLOCK_GB = 3.5, 4.0
 
 # Same calibration as scripts/lib/capacity-estimate.mjs (keep in sync; the
-# shared test vector in config/test_quota_guard.py pins both).
+# shared test vector in config/test_quota_guard.py pins both). 2026-12-19 (CF-28):
+# egress is API calls x per-call size, plus storage downloads at a flat daily rate.
 CALLS_PER_REQUEST = 2.25
-EGRESS_BYTES_PER_REQUEST = 2770
+EGRESS_BYTES_PER_CALL = 4566
+STORAGE_GB_PER_DAY = 0.064
 CYCLE_ANCHOR_DAY = 11
 
 CLEANUP_WORKFLOW = 'cleanup-published-assets.yml'
@@ -99,9 +101,10 @@ def projected_egress_gb(snapshots: list[dict], now: datetime) -> float | None:
     elapsed_ms = (now - start).total_seconds() * 1000
     cycle_ms = (end - start).total_seconds() * 1000
     rate = calls / span_ms if span_ms > 0 else 0.0
-    requests = rate * elapsed_ms / CALLS_PER_REQUEST
-    egress_gb = requests * EGRESS_BYTES_PER_REQUEST / 1e9
-    return egress_gb * (cycle_ms / elapsed_ms)
+    mtd_calls = rate * elapsed_ms
+    calls_gb = mtd_calls * EGRESS_BYTES_PER_CALL / 1e9
+    cycle_days = cycle_ms / 86_400_000
+    return calls_gb * (cycle_ms / elapsed_ms) + STORAGE_GB_PER_DAY * cycle_days
 
 
 def read_usage(sb, now: datetime | None = None, simulate: dict | None = None) -> dict:

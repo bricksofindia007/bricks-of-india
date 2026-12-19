@@ -81,7 +81,7 @@ describe('egress projection shared vector', () => {
   it('matches the value pinned in config/test_quota_guard.py', () => {
     const est = estimateCycleUsage(VECTOR.snapshots, new Date(VECTOR.now));
     expect(est.ok).toBe(true);
-    expect(est.projectedEgressGB).toBeCloseTo(3.8513, 3);
+    expect(est.projectedEgressGB).toBeCloseTo(16.2039, 3); // per-call 4566 B + storage 0.064 GB/day (CF-28, 19 Dec)
     expect(LIMITS.egress.blockGb).toBe(4.0);
   });
 });
