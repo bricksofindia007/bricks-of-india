@@ -21,9 +21,9 @@ export const CODE_COOLDOWN_MS = 60 * 1000;
 export const DAILY_SEND_STOP = 90;
 export const DAILY_SEND_WARN = 54;
 
-export const MSG_CHECK_EMAIL = 'Check your inbox for a code.';
-export const MSG_INVALID = 'Enter a valid email address.';
-export const MSG_GENERIC = 'Something went wrong. Try again.';
+export const MSG_CHECK_EMAIL = 'Code sent. Check your inbox (and the spam folder, it gets nosy).';
+export const MSG_INVALID = 'That email looks off. Try again?';
+export const MSG_GENERIC = 'Something went wrong on our side. Try again in a moment.';
 export const MSG_BAD_CODE = 'That code isn’t right. Check it, or ask for a new code.';
 
 /** Thrown by the mailer only when the provider clearly refuses the message. Any other error is an unclear outcome. */
