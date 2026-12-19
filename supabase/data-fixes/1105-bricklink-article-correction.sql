@@ -1,4 +1,4 @@
--- boi:issue 1090
+-- boi:issue 1105
 -- boi:backup-tables public.news_articles
 -- boi:expect-before select count(*) from public.news_articles where slug = 'bricklink-to-relocate-to-copenhagen-in-2027-set-2027' and title = 'Bricklink to Relocate to Copenhagen in 2027 (Set 2027)' and seo_title = 'Bricklink to Relocate to Copenhagen in 2027 (Set 2027)' and content like '%Official Indian pricing hasn''t been announced yet.%' and content like '%The 2027 Alpha Pen Pack, a 172-piece item,%' and content like '%**Verdict: WAIT**%' = 1
 -- boi:expect-after select count(*) from public.news_articles where slug = 'bricklink-to-relocate-to-copenhagen-in-2027-set-2027' and title = 'Bricklink to Relocate to Copenhagen in 2027' and seo_title = 'Bricklink to Relocate to Copenhagen in 2027' and content like '%Corrected 19 December 2026: this is news about BrickLink, not a set.%' and content not like '%Official Indian pricing%' and content not like '%Verdict: WAIT%' and content not like '%ABHINAV12%' = 1
