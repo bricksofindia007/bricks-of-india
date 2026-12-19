@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // @ts-ignore -- plain .mjs module
-import { cycleStart, cycleEnd, estimateCycleUsage, level, CALLS_PER_REQUEST, EGRESS_BYTES_PER_REQUEST } from '../scripts/lib/capacity-estimate.mjs';
+import { cycleStart, cycleEnd, estimateCycleUsage, level, CALLS_PER_REQUEST, EGRESS_BYTES_PER_CALL, STORAGE_GB_PER_DAY } from '../scripts/lib/capacity-estimate.mjs';
 
 const d = (s: string) => new Date(s);
 
@@ -27,8 +27,11 @@ describe('estimateCycleUsage', () => {
     expect(e.ok).toBe(true);
     expect(e.extrapolated).toBe(false);
     expect(e.requests).toBe(1_000_000);
-    expect(e.egressGB).toBeCloseTo((1_000_000 * EGRESS_BYTES_PER_REQUEST) / 1e9, 6);
-    expect(e.projectedEgressGB).toBeCloseTo(e.egressGB * 3, 6); // 30-day cycle, day 10
+    // 2.25e6 API calls x per-call size, plus storage for 10 elapsed days.
+    const callsGB = (calls * EGRESS_BYTES_PER_CALL) / 1e9;
+    expect(e.egressGB).toBeCloseTo(callsGB + STORAGE_GB_PER_DAY * 10, 6);
+    // Projection: calls scale to the 30-day cycle; storage is a flat daily rate over the whole cycle.
+    expect(e.projectedEgressGB).toBeCloseTo(callsGB * 3 + STORAGE_GB_PER_DAY * 30, 6);
   });
   it('counter reset counts the new value from zero', () => {
     const e: any = estimateCycleUsage([
