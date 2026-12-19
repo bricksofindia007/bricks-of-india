@@ -157,6 +157,13 @@ describe('slot arithmetic matches the video slots (order 0970)', () => {
   });
 });
 
+describe('the daily VID-QP generate is not on the table (D-2026-12-01-07)', () => {
+  it('no scheduled workflow or video dispatch names the Quiet Panic generate workflow', () => {
+    expect(SCHEDULED_WORKFLOWS.some((w) => w.file === 'video-generate-quiet-panic.yml' || w.name === 'vid-qp-generate')).toBe(false);
+    expect(Object.values(VIDEO_DISPATCH).some((v) => v.file === 'video-generate-quiet-panic.yml')).toBe(false);
+  });
+});
+
 describe('dispatch gate and retry (order 0970)', () => {
   const okResponse = (status: number) => ({ status, ok: status >= 200 && status < 300 });
 
@@ -183,6 +190,7 @@ describe('dispatch gate and retry (order 0970)', () => {
     expect(url).toBe('https://api.github.com/repos/bricksofindia007/bricks-of-india/actions/workflows/video-publish-poller.yml/dispatches');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ ref: 'main', inputs: {} });
+    expect(init.headers['content-type']).toBe('application/json');
     const note = JSON.parse(kv.store.get('meta:dispatch:vidp4-slot') as string);
     expect(note).toMatchObject({ slot: '2026-11-08T14:05:00.000Z', store: null, workflow: 'video-publish-poller.yml', http_status: 204 });
     expect(kv.store.has('meta:dispatch_fail')).toBe(false);
@@ -199,14 +207,86 @@ describe('dispatch gate and retry (order 0970)', () => {
   });
 
   it('a dispatch that fails every attempt is recorded as a failure, and nothing is posted by the Worker itself', async () => {
+    // Every call answers 422. The state lookup (a GET on the workflow, made after a 4xx) also answers 422, so it is not
+    // "disabled" and the three dispatch attempts still run; only dispatch calls are counted here.
     const fetchMock = vi.fn().mockResolvedValue(okResponse(422));
     vi.stubGlobal('fetch', fetchMock);
     const { kv, env } = envFor();
     const status = await dispatchWorkflow(env, 'video-publish-poller.yml', {}, 'vidp4-retry', 'slot', [0, 0, 0]);
     expect(status).toBe(422);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const dispatchCalls = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/dispatches'));
+    expect(dispatchCalls).toHaveLength(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(kv.store.has('meta:dispatch_fail')).toBe(true);
     expect(JSON.parse(kv.store.get('meta:dispatch:vidp4-retry') as string).http_status).toBe(422);
+  });
+
+  it('the state read sends no content-type (it is a GET); the dispatch POST does', async () => {
+    const fetchMock = vi.fn(async (url: string, _init?: { headers: Record<string, string> }) => {
+      if (String(url).endsWith('/dispatches')) return okResponse(422);
+      return { ok: true, status: 200, json: async () => ({ state: 'active' }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { env } = envFor();
+    await dispatchWorkflow(env, 'video-publish-poller.yml', {}, 'vidp4-slot', 'slot', [0]);
+    const calls = fetchMock.mock.calls as unknown as Array<[string, { headers: Record<string, string> }]>;
+    const post = calls.find(([u]) => String(u).endsWith('/dispatches'))![1];
+    const get = calls.find(([u]) => !String(u).endsWith('/dispatches'))![1];
+    expect(post.headers['content-type']).toBe('application/json');
+    expect(get.headers['content-type']).toBeUndefined();
+  });
+
+  it('skips a workflow GitHub reports as disabled: no retry, no failure record, no alert, noted as skipped', async () => {
+    const workflowState = { state: 'disabled_manually' };
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).endsWith('/dispatches')) return okResponse(422);
+      return { ok: true, status: 200, json: async () => workflowState };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { kv, env } = envFor();
+    const status = await dispatchWorkflow(env, 'social-automation.yml', {}, 'social-slot', 'slot', [0, 30, 90]);
+    expect(status).toBe(0);
+    // One dispatch attempt, one state read: the 30 and 90 second retries never happen.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toBe('https://api.github.com/repos/bricksofindia007/bricks-of-india/actions/workflows/social-automation.yml');
+    expect(kv.store.has('meta:dispatch_fail')).toBe(false);
+    expect(JSON.parse(kv.store.get('meta:dispatch:social-slot') as string)).toMatchObject({ workflow: 'social-automation.yml', result: 'skipped: disabled' });
+    expect(logSpy.mock.calls.flat().join(' ')).toContain('skipped: disabled social-automation.yml');
+    logSpy.mockRestore();
+  });
+
+  it('a workflow in any other state is not skipped: it is retried and recorded as a failure', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).endsWith('/dispatches')) return okResponse(422);
+      return { ok: true, status: 200, json: async () => ({ state: 'active' }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { kv, env } = envFor();
+    await dispatchWorkflow(env, 'video-publish-poller.yml', {}, 'vidp4-retry', 'slot', [0, 0, 0]);
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/dispatches'))).toHaveLength(3);
+    expect(kv.store.has('meta:dispatch_fail')).toBe(true);
+  });
+
+  it('when the state read fails, the dispatch is not skipped (unknown is not disabled)', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).endsWith('/dispatches')) return okResponse(422);
+      throw new Error('network down');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { kv, env } = envFor();
+    await dispatchWorkflow(env, 'video-publish-poller.yml', {}, 'vidp4-retry', 'slot', [0, 0]);
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/dispatches'))).toHaveLength(2);
+    expect(kv.store.has('meta:dispatch_fail')).toBe(true);
+  });
+
+  it('a server error (5xx) is retried as before and does not look up the state', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(okResponse(500)).mockResolvedValueOnce(okResponse(204));
+    vi.stubGlobal('fetch', fetchMock);
+    const { env } = envFor();
+    await dispatchWorkflow(env, 'video-publish-poller.yml', {}, 'vidp4-slot', 'slot', [0, 0]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.every(([u]) => String(u).endsWith('/dispatches'))).toBe(true);
   });
 
   it('the scrape dispatch keeps its own note name and store field', async () => {

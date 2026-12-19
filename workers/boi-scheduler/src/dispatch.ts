@@ -95,15 +95,29 @@ export async function dispatchWorkflow(
   if (!env.BOI_SCHEDULER_DISPATCH_TOKEN || flags.dispatch_enabled !== true || env.TARGET !== 'production') return 0; // inert
   const url = `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${file}/dispatches`;
   let status = 0;
+  let disabled = false;
+  let stateChecked = false;
   for (const waitS of waits) {
     if (waitS) await new Promise((r) => setTimeout(r, waitS * 1000));
     const r = await fetch(url, {
       method: 'POST',
-      headers: { authorization: `Bearer ${env.BOI_SCHEDULER_DISPATCH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': VERSION_UA, 'content-type': 'application/json' },
+      headers: { ...githubHeaders(env), 'content-type': 'application/json' },
       body: JSON.stringify({ ref: 'main', inputs }),
     });
     status = r.status;
     if (r.ok) break;
+    // A 4xx may mean the owner has disabled the workflow (D-2026-12-18-08). Ask GitHub for its state once; a
+    // disabled workflow is skipped, not retried and not mailed. Server errors (5xx) keep the normal retry.
+    if (!stateChecked && status >= 400 && status < 500) {
+      stateChecked = true;
+      if (await workflowDisabled(env, file)) { disabled = true; break; }
+    }
+  }
+  if (disabled) {
+    console.log(`skipped: disabled ${file} (slot ${slot}; GitHub reports the workflow disabled)`);
+    const note = { slot, store: inputs.store ?? null, workflow: file, dispatched_at: null, http_status: status, result: 'skipped: disabled' };
+    await env.BOI_SNAPSHOTS.put(`meta:dispatch:${noteName}`, JSON.stringify(note));
+    return 0;
   }
   const note = { slot, store: inputs.store ?? null, workflow: file, dispatched_at: new Date().toISOString(), http_status: status };
   await env.BOI_SNAPSHOTS.put(`meta:dispatch:${noteName}`, JSON.stringify(note));
@@ -112,6 +126,25 @@ export async function dispatchWorkflow(
     await alertDispatchFailure(env, file, slot, status, waits.length, new Date(), sendAlertMail);
   }
   return status;
+}
+
+function githubHeaders(env: DispatchEnv): Record<string, string> {
+  return { authorization: `Bearer ${env.BOI_SCHEDULER_DISPATCH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': VERSION_UA };
+}
+
+/**
+ * True only when GitHub reports the workflow's state as disabled (for example disabled_manually). Any read that
+ * fails or does not say so returns false, so an unknown state keeps the normal dispatch and alert path.
+ */
+export async function workflowDisabled(env: DispatchEnv, file: string): Promise<boolean> {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${file}`, { headers: githubHeaders(env) });
+    if (!r.ok) return false;
+    const body = (await r.json()) as { state?: unknown } | null;
+    return typeof body?.state === 'string' && body.state.startsWith('disabled');
+  } catch {
+    return false;
+  }
 }
 
 /**
