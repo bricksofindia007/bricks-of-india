@@ -16,6 +16,7 @@ import { LIMITS } from './lib/quota-guard.mjs';
 import { causeAlert } from './lib/cause-alert.mjs';
 import { sendAlertChecked } from './lib/alert.mjs';
 import { alertTestRequested, alertTestMessage } from './lib/alert-test.mjs';
+import { freshnessCheck, REVIEW_MAX_DAYS, PRICE_MAX_HOURS } from './lib/freshness.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -146,6 +147,56 @@ try {
     `Check 2 itself failed to run (this is not a normal staleness alert): ${e.message}\n\nThe health check's own query broke — Supabase error, schema drift, or similar. The real /guides freshness state is unknown until this is fixed. Investigate scripts/health-check.mjs Check 2 directly.`
   );
 }
+
+// ── Checks 2a and 2b: reviews (newest published review > 10 days) and store prices (newest scrape > 30 hours) ──
+// One single-row read each per nightly run. A failed read is reported as unknown (infra email, alert state
+// left as it was); it is never reported as fine (G14). Stale or empty fires the cause alert once, then clears once.
+async function freshnessAlarm(name, r, { label, threshold, subject, body }) {
+  if (r.state === 'unknown') {
+    console.error(`[${name}] freshness check failed: ${r.error ?? 'value is not a date'}`);
+    failures.push(`${name}-check-error`);
+    await sendAlert(
+      `🔥 [BOI INFRA FAILURE] — ${label} freshness check crashed`,
+      `The ${label} freshness read failed (this is not a normal staleness alert): ${r.error ?? 'the newest value is not a date'}\n\nThe ${label} freshness state is unknown until this is fixed. Investigate scripts/health-check.mjs.`
+    );
+    return;
+  }
+  const firing = r.state === 'stale' || r.state === 'empty';
+  console.log(`[${name}] ${label} freshness: ${r.state}${r.age == null ? '' : `, newest ${r.age.toFixed(1)} ${threshold.unit} old`}`);
+  await causeAlert(sb, `${name}-stale`, firing, {
+    onFiring: () => sendAlertChecked(`⚠️ BOI Health Alert — ${label} ${subject}`, body(r)),
+    onCleared: () => sendAlertChecked(`✅ BOI Health — ${label} is current again`, `The ${label} freshness limit (${threshold.text}) is met again.`),
+  });
+  if (firing) failures.push(`${name}-stale`);
+}
+
+const reviewsFresh = await freshnessCheck({
+  read: async () => {
+    const { data, error } = await sb.from('reviews').select('published_at').not('published_at', 'is', null)
+      .order('published_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.published_at ?? null;
+  },
+  maxAge: REVIEW_MAX_DAYS, unitMs: 86_400_000,
+});
+await freshnessAlarm('reviews', reviewsFresh, {
+  label: 'reviews', threshold: { text: '10 days', unit: 'days' }, subject: 'reviews stale',
+  body: (r) => `Newest published review is ${r.state === 'empty' ? 'missing (no published reviews)' : `${r.age.toFixed(1)} days old`}.\n\nThreshold: ${REVIEW_MAX_DAYS} days.\n\nCheck the review pipeline and /admin/pending.`,
+});
+
+const pricesFresh = await freshnessCheck({
+  read: async () => {
+    const { data, error } = await sb.from('store_prices').select('scraped_at')
+      .order('scraped_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.scraped_at ?? null;
+  },
+  maxAge: PRICE_MAX_HOURS, unitMs: 3_600_000,
+});
+await freshnessAlarm('prices', pricesFresh, {
+  label: 'store prices', threshold: { text: '30 hours', unit: 'hours' }, subject: 'prices stale',
+  body: (r) => `Newest store price check is ${r.state === 'empty' ? 'missing (no store prices)' : `${r.age.toFixed(1)} hours old`}.\n\nThreshold: ${PRICE_MAX_HOURS} hours (the price job runs daily).\n\nCheck the price job runs.`,
+});
 
 // ── Check 3: RADAR pipeline (> 25 hours = alert) ────────────────────────────
 try {
