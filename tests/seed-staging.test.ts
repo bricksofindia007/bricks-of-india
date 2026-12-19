@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TABLES, PROD_REF, fingerprintSql, columnsUpdateSql, replaceSql, buildLoadSql, HISTORY_TRIGGER, PUBLISH_GATE_TRIGGER } from '../scripts/ci/seed-staging.mjs';
+import { TABLES, PROD_REF, fingerprintSql, columnsUpdateSql, replaceSql, buildLoadSql, HISTORY_TRIGGER, PUBLISH_GATE_TRIGGER, columnsSql, parseColumns, copyableColumns } from '../scripts/ci/seed-staging.mjs';
 
 // Order 0920: the review publish rule is off only while the reviews copy runs, inside the same transaction.
 const fullPlan = () => TABLES.map((t) => ({ table: t.table, mode: t.mode, cols: t.columns ?? ['id'], fpCols: t.columns ?? ['id'], file: 'x.csv', prodFp: '1 abc' }));
@@ -124,6 +124,40 @@ describe('seed-staging (P12, #443)', () => {
     const f = fingerprintSql('news_articles', ['id', 'content']);
     expect(f).toContain(`coalesce("id"::text, '<null>') || '|' || coalesce("content"::text, '<null>')`);
     expect(f).toContain("order by id::text");
+  });
+});
+
+// A generated column (reading_minutes on news_articles, order 19 Dec) is computed by the database and
+// cannot be inserted. The copy must leave it out on both sides, whatever its name.
+describe('seed-staging: generated columns are skipped on both sides', () => {
+  const planted = [
+    { name: 'id', generated: false },
+    { name: 'title', generated: false },
+    { name: 'reading_minutes', generated: true },
+    { name: 'body_words', generated: false },
+    { name: 'search_text', generated: true },
+  ];
+  it('reads is_generated and generation_expression in the same query that lists the columns', () => {
+    const sql = columnsSql('news_articles');
+    expect(sql).toContain('is_generated');
+    expect(sql).toContain('generation_expression');
+    expect(sql).toContain("table_name = 'news_articles'");
+  });
+  it('parses name|t and name|f from psql -At output', () => {
+    expect(parseColumns('id|f\nreading_minutes|t\n')).toEqual([{ name: 'id', generated: false }, { name: 'reading_minutes', generated: true }]);
+  });
+  it('a planted generated column is left out; a normal column stays in, in table order', () => {
+    expect(copyableColumns(planted)).toEqual(['id', 'title', 'body_words']);
+    expect(copyableColumns(planted)).not.toContain('reading_minutes');
+    expect(copyableColumns(planted)).not.toContain('search_text');
+  });
+  it('the load SQL and the fingerprint never name a skipped column', () => {
+    const cols = copyableColumns(planted);
+    const sql = buildLoadSql([{ table: 'news_articles', mode: 'replace', cols, fpCols: cols, file: 'x.csv', prodFp: '1 abc' }]);
+    expect(sql).not.toContain('reading_minutes');
+    expect(sql).not.toContain('search_text');
+    expect(sql).toContain('"title", "body_words"');
+    expect(fingerprintSql('news_articles', cols)).not.toContain('reading_minutes');
   });
 });
 
