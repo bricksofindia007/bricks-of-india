@@ -170,9 +170,9 @@ export function explainHold(storeName, reasons, approveKey = 'the store') {
     cause = 'Too many prices or stock levels changed at once for the safety limits. Nothing was written.';
     action = `Check the store's site. If the change is real, ${approve}`;
   }
-  return {
-    subject: `[BOI] Prices paused for ${storeName}: nothing was written`,
-    cause,
-    action,
-  };
+  // A robots.txt hold names the change in the subject, so it is understood without opening the mail (E-N8).
+  const subject = /policy:/.test(text)
+    ? `[BOI] Prices paused for ${storeName}: robots.txt changed, nothing was written`
+    : `[BOI] Prices paused for ${storeName}: nothing was written`;
+  return { subject, cause, action };
 }
