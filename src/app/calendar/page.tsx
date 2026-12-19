@@ -33,6 +33,9 @@ export default function CalendarPage() {
       </div>
 
       <div className="max-w-site mx-auto px-4 py-10">
+        <p className="bg-yellow-50 border border-yellow-300 rounded-xl p-4 mb-8 text-gray-700 font-body">
+          Updated 19 December 2026: we are rebuilding this calendar. The dates below were not re-checked and may be out of date.
+        </p>
         <div className="bg-primary/10 border-2 border-primary rounded-2xl p-6 mb-8">
           <h2 className="font-heading text-dark text-2xl mb-2">🔔 GET NOTIFIED ABOUT NEW RELEASES</h2>
           <p className="text-gray-600 font-body mb-4">
