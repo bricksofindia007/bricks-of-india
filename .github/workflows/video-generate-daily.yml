@@ -129,6 +129,14 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python day_ai_total.py
 
+      - name: Keep video intro and outro files between runs
+        # The two master clips come from a private Storage bucket on every run otherwise.
+        # Cache key is fixed: change the -v1 suffix if the clips in the bucket are replaced.
+        uses: actions/cache@v4
+        with:
+          path: scripts/video/master_assets
+          key: video-master-assets-v1
+
       - name: Generate candidate video
         working-directory: scripts/video
         env:
