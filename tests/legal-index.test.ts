@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { LEGAL_LINKS } from '@/lib/legal-links';
 
@@ -27,5 +27,10 @@ describe('/legal index', () => {
     for (const link of LEGAL_LINKS) {
       expect(existsSync(pageFileFor(link.href)), link.href).toBe(true);
     }
+  });
+
+  it('the page source contains the approved intro sentence exactly (D-2026-12-19-16)', () => {
+    const source = readFileSync(path.join(ROOT, 'src', 'app', 'legal', 'page.tsx'), 'utf8');
+    expect(source).toContain("Yes, even a LEGO site has fine print. Here's all of it, in one place.");
   });
 });
