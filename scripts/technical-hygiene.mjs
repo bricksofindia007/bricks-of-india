@@ -1304,7 +1304,7 @@ try {
       if (block.join('|') !== `User-agent: ${agent}|Disallow: /`) missing.push(`${agent}: expected only "Disallow: /"`);
     }
     const uaCount = (txt.match(/^User-agent:/gm) || []).length;
-    // + 3: the link-preview agents Facebot, Twitterbot and facebookexternalhit (added with the 9 Nov release 2 robots file).
+    // + 3: the link-preview agents Facebot, Twitterbot and facebookexternalhit.
     const EXPECTED_BLOCKS = 1 + ALLOWED_AGENTS.length + TRAINING_AGENTS.length + 3;
     if (missing.length > 0) {
       alertFail('ExtDependencies', `robots.txt integrity failures (${missing.length}): ${missing.slice(0, 3).join('; ')}${missing.length > 3 ? '…' : ''}`);
