@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { LEGAL_LINKS } from '@/app/legal/page';
+import { LEGAL_LINKS } from '@/lib/legal-links';
 
 const ROOT = process.cwd();
 

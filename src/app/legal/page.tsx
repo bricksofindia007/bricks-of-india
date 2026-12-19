@@ -1,23 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { buildMetadata } from '@/lib/metadata';
+import { LEGAL_LINKS } from '@/lib/legal-links';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Legal',
   description: 'The legal pages for Bricks of India: affiliate disclosure, age rule, data deletion, disclaimer, privacy, terms and review policy.',
   path: '/legal',
 });
-
-// Link list only. The intro line is held in the PR description until Chat approves it.
-export const LEGAL_LINKS: { href: string; label: string }[] = [
-  { href: '/legal/affiliate-disclosure', label: 'Affiliate Disclosure' },
-  { href: '/legal/age-rule', label: 'Age rule' },
-  { href: '/legal/data-deletion', label: 'Delete your BOI account' },
-  { href: '/legal/disclaimer', label: 'Disclaimer' },
-  { href: '/legal/privacy', label: 'Privacy Policy' },
-  { href: '/legal/terms', label: 'Terms of Use' },
-  { href: '/review-policy', label: 'Review policy' },
-];
 
 export default function LegalIndexPage() {
   return (
