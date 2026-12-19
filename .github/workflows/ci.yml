@@ -153,6 +153,22 @@ jobs:
         env:
           REVALIDATE_AUDIT: '1'
 
+      # DIAGNOSTIC ONLY (J-N1, branch diag-*): keep the built HTML of eight routes for one day. Never merge.
+      - name: Keep built HTML of the J-N1 routes (diagnostic)
+        run: |
+          mkdir -p diag-html
+          for r in about legal themes contact news calendar lab sets; do
+            f=".next/server/app/$r.html"
+            if [ -f "$f" ]; then cp "$f" "diag-html/$r.html"; echo "copied $r: $(wc -c < "$f") bytes"; else echo "missing $f"; fi
+          done
+          ls .next/server/app > diag-html/app-listing.txt
+      - name: Upload J-N1 built HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: j-n1-built-html
+          path: diag-html/
+          retention-days: 1
+
       - name: Scan client bundle and static public files for email leak
         run: |
           # MEDIUM-53: widened from the literal "abhinav@bricksofindia.com" to any
