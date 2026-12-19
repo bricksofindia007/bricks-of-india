@@ -81,9 +81,24 @@ function psql(url, args, input) {
 const TIMEOUT = ['-c', "set statement_timeout = '120s'"];
 function one(url, sql) { const r = psql(url, ['-At', ...TIMEOUT, '-c', sql]); if (!r.ok) throw new Error(r.err); return r.out; }
 
-function columns(url, table) {
-  return one(url, `select column_name from information_schema.columns where table_schema = 'public' and table_name = '${table}' order by ordinal_position`)
-    .split('\n').filter(Boolean);
+// One query per table: each column with whether it is generated (always generated, or has an expression).
+// A generated column is computed by the database from other columns, so it cannot be inserted; it is left out.
+export function columnsSql(table) {
+  return `select column_name, (is_generated <> 'NEVER' or generation_expression is not null) from information_schema.columns where table_schema = 'public' and table_name = '${table}' order by ordinal_position`;
+}
+// psql -At prints "name|t" or "name|f" per line.
+export function parseColumns(text) {
+  return text.split('\n').filter(Boolean).map((line) => {
+    const cut = line.lastIndexOf('|');
+    return { name: line.slice(0, cut), generated: line.slice(cut + 1) === 't' };
+  });
+}
+// The columns the copy may carry: every column that is not generated, in table order.
+export function copyableColumns(cols) {
+  return cols.filter((c) => !c.generated).map((c) => c.name);
+}
+function columnInfo(url, table) {
+  return parseColumns(one(url, columnsSql(table)));
 }
 
 async function main() {
@@ -103,9 +118,14 @@ async function main() {
 
   const plan = [];
   for (const t of TABLES) {
-    const sc = columns(STG, t.table);
-    const pc = t.mode === 'columns' ? ['id', ...t.columns] : columns(PROD, t.table);
-    const missing = pc.filter((c) => !sc.includes(c));
+    // Generated columns are skipped on both sides: the copy never carries them, and the staging check below
+    // only accepts a column that staging can take as a plain value.
+    const scInfo = columnInfo(STG, t.table);
+    const scCopy = copyableColumns(scInfo);
+    const pc = t.mode === 'columns' ? ['id', ...t.columns] : copyableColumns(columnInfo(PROD, t.table));
+    const generatedOnStaging = pc.filter((c) => scInfo.find((x) => x.name === c)?.generated);
+    if (generatedOnStaging.length) throw new Error(`${t.table}: column(s) ${generatedOnStaging.join(', ')} are generated on staging and cannot be loaded -- remove them from the list`);
+    const missing = pc.filter((c) => !scCopy.includes(c));
     if (missing.length) throw new Error(`${t.table}: staging lacks column(s) ${missing.join(', ')} -- run staging migrations first`);
     const file = path.resolve(OUT, `${t.table}.csv`);
     const x = psql(PROD, [...TIMEOUT, '-c', `\\copy (select ${pc.map(q).join(', ')} from public.${t.table} order by id) to '${file.replace(/\\/g, '/')}' with (format csv)`]);
