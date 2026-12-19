@@ -164,7 +164,7 @@ jobs:
           FAIL=0
           UNVERIFIED=0
           for host in bricksofindia.com www.bricksofindia.com; do
-            HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://$host/")
+            HTTP_STATUS=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o /dev/null -w "%{http_code}" "http://$host/")
             if [ "$HTTP_STATUS" = "301" ] || [ "$HTTP_STATUS" = "308" ]; then
               echo "OK: http://$host -> HTTP $HTTP_STATUS (redirect)"
             elif [ "$HTTP_STATUS" = "403" ]; then
