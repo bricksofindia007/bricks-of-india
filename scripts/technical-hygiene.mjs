@@ -74,13 +74,25 @@ const RESEND_API_KEY = (process.env.RESEND_API_KEY ?? '').replace(/^﻿/, '').tr
 const BRIEF_EMAIL    = (process.env.BRIEF_EMAIL ?? '').replace(/^﻿/, '').trim();
 const SITE_URL       = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bricksofindia.com').replace(/\/$/, '');
 
-// BOI_MONITOR_KEY is sent only on https requests to the site. Headers on plain http:// travel unencrypted.
+// BOI_MONITOR_KEY is sent only to the site's own address (http or https, as the deploy smoke test does).
+// It never goes to third-party hosts (Rebrickable, Brickset, GitHub, Resend, external hero images).
 const MONITOR_KEY = process.env.BOI_MONITOR_KEY ?? '';
+function isSiteUrl(url) {
+  return url === SITE_URL || url.startsWith(`${SITE_URL}/`) || url.startsWith(`${SITE_URL}?`);
+}
 function siteHeaders(url) {
+  if (!isSiteUrl(url)) return {};
   const h = { 'User-Agent': 'BOI-TechHygiene/1.0' };
-  if (MONITOR_KEY && url.startsWith('https://')) h['X-BOI-Monitor'] = MONITOR_KEY;
+  if (MONITOR_KEY) h['X-BOI-Monitor'] = MONITOR_KEY;
   return h;
 }
+// Every request in this script goes through fetch: add the site headers in one place.
+// Headers a call sets itself win over these.
+const rawFetch = globalThis.fetch;
+globalThis.fetch = (input, init = {}) => {
+  const url = String(input?.url ?? input);
+  return rawFetch(input, { ...init, headers: { ...siteHeaders(url), ...(init.headers ?? {}) } });
+};
 const GITHUB_TOKEN   = process.env.GITHUB_TOKEN ?? '';
 const GITHUB_REPO    = process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india';
 
