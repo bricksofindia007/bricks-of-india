@@ -43,8 +43,8 @@ import { EXCLUDED_TABLES } from '../scripts/ci/backup-grant-check.mjs';
 import { changedMigrationFiles } from '../scripts/ci/backup-grant-run.mjs';
 
 describe('the excluded list and the file list', () => {
-  it('is the four security and usage tables, as in the backup script', () => {
-    expect([...EXCLUDED_TABLES].sort()).toEqual(['admin_sessions', 'ai_model_usage', 'login_attempts', 'usd_inr_rate']);
+  it('is the seven tables the backup script leaves out (PR 208 list, less the four account tables now granted)', () => {
+    expect([...EXCLUDED_TABLES].sort()).toEqual(['account_sessions', 'admin_sessions', 'ai_model_usage', 'login_attempts', 'sign_in_codes', 'sign_in_sends', 'usd_inr_rate']);
   });
   it('lists only the .sql migration files from the diff against the base', () => {
     const fakeGit: any = () => 'supabase/migrations/20261129160000_a.sql\n\nsupabase/migrations/readme.txt\n';
