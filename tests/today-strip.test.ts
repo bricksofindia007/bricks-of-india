@@ -16,6 +16,14 @@ describe('today strip: pick', () => {
     expect(p?.price_inr).toBe(4000);
     expect(p?.discount_pct).toBe(20);
   });
+  it('picks the highest discount, not the first deal in the list', () => {
+    const p = pickTodayDeal([deal({ set_id: 'low', discount_pct: 12, best_price_inr: 4400 }), deal({ set_id: 'high', discount_pct: 35, best_price_inr: 3250 }), deal({ set_id: 'mid', discount_pct: 20 })]);
+    expect(p?.set_id).toBe('high');
+    expect(p?.discount_pct).toBe(35);
+  });
+  it('a tie keeps the earlier deal', () => {
+    expect(pickTodayDeal([deal({ set_id: 'first', discount_pct: 20 }), deal({ set_id: 'second', discount_pct: 20 })])?.set_id).toBe('first');
+  });
   it('skips a set with no MRP, or a price not below MRP', () => {
     expect(pickTodayDeal([deal({ anchor_mrp_inr: null }), deal({ set_id: 'x', best_price_inr: 5000 })])).toBeNull();
   });
