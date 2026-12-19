@@ -124,13 +124,13 @@ describe('migration parity expected list', () => {
   const expected = JSON.parse(read('config/parity-expected-held.json')).versions as string[];
   it('holds only the versions, each a 14-digit version', () => {
     expect(Object.keys(JSON.parse(read('config/parity-expected-held.json')))).toEqual(['versions']);
-    expect(expected).toHaveLength(7);
+    expect(expected).toHaveLength(5);
     for (const v of expected) expect(v).toMatch(/^\d{14}$/);
   });
   it('passes while only the listed versions are repo-only', () => {
     const r = applyExpectedHeld({ unapplied: expected, prodOnly: [], expected });
     expect(r.ok).toBe(true);
-    expect(r.expectedSeen).toHaveLength(7);
+    expect(r.expectedSeen).toHaveLength(5);
   });
   it('fails on a repo-only version that is not listed', () => {
     const r = applyExpectedHeld({ unapplied: [...expected, '20261101000000'], prodOnly: [], expected });
