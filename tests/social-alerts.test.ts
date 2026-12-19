@@ -121,11 +121,13 @@ describe('known-issues register: state-change rule (order 1600 item 2)', () => {
 });
 
 describe('migration parity expected list', () => {
-  const expected = JSON.parse(read('config/parity-expected-held.json')).versions as string[];
-  it('holds only the versions, each a 14-digit version', () => {
-    expect(Object.keys(JSON.parse(read('config/parity-expected-held.json')))).toEqual(['versions']);
-    expect(expected).toHaveLength(5);
-    for (const v of expected) expect(v).toMatch(/^\d{14}$/);
+  // The logic tests use a planted list, so they do not depend on what the real list holds today.
+  const expected = ['20261026130000', '20261026140000', '20261027120000', '20261027130000', '20261029100000'];
+  it('holds only the versions key, each entry a 14-digit version', () => {
+    const real = JSON.parse(read('config/parity-expected-held.json'));
+    expect(Object.keys(real)).toEqual(['versions']);
+    expect(Array.isArray(real.versions)).toBe(true);
+    for (const v of real.versions as string[]) expect(v).toMatch(/^\d{14}$/);
   });
   it('passes while only the listed versions are repo-only', () => {
     const r = applyExpectedHeld({ unapplied: expected, prodOnly: [], expected });
