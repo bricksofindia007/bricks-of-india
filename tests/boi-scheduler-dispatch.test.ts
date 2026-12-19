@@ -157,6 +157,13 @@ describe('slot arithmetic matches the video slots (order 0970)', () => {
   });
 });
 
+describe('the daily VID-QP generate is not on the table (D-2026-12-01-07)', () => {
+  it('no scheduled workflow or video dispatch names the Quiet Panic generate workflow', () => {
+    expect(SCHEDULED_WORKFLOWS.some((w) => w.file === 'video-generate-quiet-panic.yml' || w.name === 'vid-qp-generate')).toBe(false);
+    expect(Object.values(VIDEO_DISPATCH).some((v) => v.file === 'video-generate-quiet-panic.yml')).toBe(false);
+  });
+});
+
 describe('dispatch gate and retry (order 0970)', () => {
   const okResponse = (status: number) => ({ status, ok: status >= 200 && status < 300 });
 
@@ -183,6 +190,7 @@ describe('dispatch gate and retry (order 0970)', () => {
     expect(url).toBe('https://api.github.com/repos/bricksofindia007/bricks-of-india/actions/workflows/video-publish-poller.yml/dispatches');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ ref: 'main', inputs: {} });
+    expect(init.headers['content-type']).toBe('application/json');
     const note = JSON.parse(kv.store.get('meta:dispatch:vidp4-slot') as string);
     expect(note).toMatchObject({ slot: '2026-11-08T14:05:00.000Z', store: null, workflow: 'video-publish-poller.yml', http_status: 204 });
     expect(kv.store.has('meta:dispatch_fail')).toBe(false);
@@ -211,6 +219,21 @@ describe('dispatch gate and retry (order 0970)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(kv.store.has('meta:dispatch_fail')).toBe(true);
     expect(JSON.parse(kv.store.get('meta:dispatch:vidp4-retry') as string).http_status).toBe(422);
+  });
+
+  it('the state read sends no content-type (it is a GET); the dispatch POST does', async () => {
+    const fetchMock = vi.fn(async (url: string, _init?: { headers: Record<string, string> }) => {
+      if (String(url).endsWith('/dispatches')) return okResponse(422);
+      return { ok: true, status: 200, json: async () => ({ state: 'active' }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { env } = envFor();
+    await dispatchWorkflow(env, 'video-publish-poller.yml', {}, 'vidp4-slot', 'slot', [0]);
+    const calls = fetchMock.mock.calls as unknown as Array<[string, { headers: Record<string, string> }]>;
+    const post = calls.find(([u]) => String(u).endsWith('/dispatches'))![1];
+    const get = calls.find(([u]) => !String(u).endsWith('/dispatches'))![1];
+    expect(post.headers['content-type']).toBe('application/json');
+    expect(get.headers['content-type']).toBeUndefined();
   });
 
   it('skips a workflow GitHub reports as disabled: no retry, no failure record, no alert, noted as skipped', async () => {

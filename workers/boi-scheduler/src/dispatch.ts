@@ -101,7 +101,7 @@ export async function dispatchWorkflow(
     if (waitS) await new Promise((r) => setTimeout(r, waitS * 1000));
     const r = await fetch(url, {
       method: 'POST',
-      headers: githubHeaders(env),
+      headers: { ...githubHeaders(env), 'content-type': 'application/json' },
       body: JSON.stringify({ ref: 'main', inputs }),
     });
     status = r.status;
