@@ -27,6 +27,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/contact': STATIC,
   '/lab': STATIC,
   '/lab/biryani-index': STATIC,
+  '/legal': STATIC,
   '/legal/affiliate-disclosure': STATIC,
   '/legal/disclaimer': STATIC,
   '/legal/privacy': STATIC,
