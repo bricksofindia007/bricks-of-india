@@ -161,4 +161,7 @@ FEATURE_FLAGS = {
     # Mirrored in src/lib/feature-flags.ts (shareCardImage); keep in sync.
     "share_card_image": False,
     # The two duplicate-review redirects are switched in config/review-redirect-switch.json (next.config.mjs reads it).
+    # Brick-Mas Bash page (/brickmas-bash), lego.in's 23 to 27 December sale (D-2026-12-20-05). Off = 404, not in the sitemap.
+    # Mirrored in src/lib/feature-flags.ts (brickmasBashEnabled); keep in sync.
+    "brickmas_bash_enabled": False,
 }

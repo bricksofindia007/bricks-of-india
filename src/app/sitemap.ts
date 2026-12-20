@@ -192,5 +192,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  return [...staticPages, ...setPages, ...newsPages, ...reviewPages, ...guidePages, ...communityPages];
+  // The Brick-Mas Bash page is listed only while its switch is on (D-2026-12-20-05).
+  const brickmasPages = FEATURE_FLAGS.brickmasBashEnabled ? [{ url: `${base}/brickmas-bash`, priority: 0.8 }] : [];
+
+  return [...staticPages, ...brickmasPages, ...setPages, ...newsPages, ...reviewPages, ...guidePages, ...communityPages];
 }
