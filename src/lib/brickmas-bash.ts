@@ -13,6 +13,10 @@ export const SALE_END_MS = Date.parse('2026-12-28T00:00:00+05:30');
 
 export type SalePhase = 'before' | 'during' | 'after';
 
+/** A LEGO.in price is shown only if it was scraped within this many hours (D-2026-12-20-08: a 48 h price-age limit). */
+export const PRICE_AGE_LIMIT_HOURS = 48;
+export const PRICE_AGE_LIMIT_MS = PRICE_AGE_LIMIT_HOURS * 3_600_000;
+
 export function salePhase(nowMs: number): SalePhase {
   if (nowMs < SALE_START_MS) return 'before';
   if (nowMs < SALE_END_MS) return 'during';
@@ -28,16 +32,25 @@ export type SaleRow = {
   discountPct: number;
 };
 
-export type SalePriceInput = { set_id: string; price_inr: number | string | null; compare_at_price_inr: number | null; in_stock: boolean | null };
+export type SalePriceInput = {
+  set_id: string;
+  price_inr: number | string | null;
+  compare_at_price_inr: number | null;
+  in_stock: boolean | null;
+  scraped_at: string | null;
+};
 
 /**
- * Pure. Sets that are in stock at LEGO.in and listed below their compare-at price, sorted by discount (largest first, then name).
- * A row with no name in the sets table is skipped: a price is never shown without the set it belongs to.
+ * Pure. Sets that are in stock at LEGO.in, listed below their compare-at price, and scraped within the 48 h price-age limit,
+ * sorted by discount (largest first, then name). A row with no name in the sets table is skipped: a price is never shown
+ * without the set it belongs to. A row with no scrape time is skipped.
  */
-export function saleRows(prices: SalePriceInput[], names: Map<string, string>): SaleRow[] {
+export function saleRows(prices: SalePriceInput[], names: Map<string, string>, nowMs: number): SaleRow[] {
   const out: SaleRow[] = [];
   for (const r of prices) {
     if (r.in_stock !== true) continue;
+    const scraped = r.scraped_at ? Date.parse(r.scraped_at) : NaN;
+    if (!Number.isFinite(scraped) || nowMs - scraped > PRICE_AGE_LIMIT_MS) continue;
     const price = Number(r.price_inr);
     const list = Number(r.compare_at_price_inr);
     if (!(price > 0) || !(list > price)) continue;
@@ -69,10 +82,11 @@ export async function getSaleRows(sb: SupabaseClient, nowMs: number): Promise<Sa
     for (let offset = 0; ; offset += PAGE) {
       const { data, error } = await sb
         .from('store_prices')
-        .select('set_id, price_inr, compare_at_price_inr, in_stock')
+        .select('set_id, price_inr, compare_at_price_inr, in_stock, scraped_at')
         .eq('store_id', BRICKMAS_STORE_ID)
         .eq('in_stock', true)
         .not('compare_at_price_inr', 'is', null)
+        .gte('scraped_at', new Date(nowMs - PRICE_AGE_LIMIT_MS).toISOString())
         .order('set_id')
         .range(offset, offset + PAGE - 1);
       if (error) throw new Error(error.message);
@@ -87,7 +101,7 @@ export async function getSaleRows(sb: SupabaseClient, nowMs: number): Promise<Sa
       if (error) throw new Error(error.message);
       for (const s of data ?? []) names.set(s.set_number, s.name);
     }
-    return saleRows(prices, names);
+    return saleRows(prices, names, nowMs);
   } catch (e) {
     console.warn(`[brickmas-bash] sale read failed: ${e instanceof Error ? e.message : String(e)}`);
     return [];

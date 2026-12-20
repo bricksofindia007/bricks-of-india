@@ -3,11 +3,14 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { salePhase, saleRows, getSaleRows, SALE_START_MS, SALE_END_MS } from '../src/lib/brickmas-bash';
+import { readFileSync as readPy } from 'node:fs';
 import { routeClass } from '../worker/edge-cache';
 
 const root = join(__dirname, '..');
 const src = (f: string) => readFileSync(join(root, f), 'utf8');
 const IST = (s: string) => Date.parse(s + '+05:30');
+const NOW = IST('2026-12-24T12:00:00');
+const FRESH = new Date(NOW - 60 * 60_000).toISOString();
 
 describe('sale phases (IST)', () => {
   it('before 23 Dec 00:00, during 23 to 27 Dec, after 27 Dec', () => {
@@ -24,29 +27,40 @@ describe('saleRows', () => {
   const names = new Map([['10001', 'Alpha Set'], ['10002', 'Beta Set'], ['10003', 'Gamma Set'], ['10004', 'Delta Set']]);
   it('keeps in-stock sets below the list price, sorted by discount, with the percent', () => {
     const rows = saleRows([
-      { set_id: '10001', price_inr: 900, compare_at_price_inr: 1000, in_stock: true },   // 10%
-      { set_id: '10002', price_inr: 500, compare_at_price_inr: 1000, in_stock: true },   // 50%
-      { set_id: '10003', price_inr: 1000, compare_at_price_inr: 1000, in_stock: true },  // not below list
-      { set_id: '10004', price_inr: 400, compare_at_price_inr: 1000, in_stock: false },  // out of stock
-    ], names);
+      { set_id: '10001', price_inr: 900, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },   // 10%
+      { set_id: '10002', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },   // 50%
+      { set_id: '10003', price_inr: 1000, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },  // not below list
+      { set_id: '10004', price_inr: 400, compare_at_price_inr: 1000, in_stock: false, scraped_at: FRESH },  // out of stock
+    ], names, NOW);
     expect(rows.map((r) => r.setNumber)).toEqual(['10002', '10001']);
     expect(rows[0].discountPct).toBe(50);
     expect(rows[1].discountPct).toBe(10);
     expect(rows[0].slug).toBe('10002-beta-set');
   });
+  it('a LEGO.in price scraped 47 hours ago is shown, and one scraped 49 hours ago is not', () => {
+    const at = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
+    const rows = saleRows([
+      { set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: at(47) },
+      { set_id: '10002', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: at(49) },
+    ], names, NOW);
+    expect(rows.map((r) => r.setNumber)).toEqual(['10001']);
+  });
+  it('a row with no scrape time is not shown', () => {
+    expect(saleRows([{ set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: null }], names, NOW)).toEqual([]);
+  });
   it('never shows a price without a set name, or with a zero or missing price', () => {
     const rows = saleRows([
-      { set_id: '99999', price_inr: 500, compare_at_price_inr: 1000, in_stock: true },  // no name in sets
-      { set_id: '10001', price_inr: 0, compare_at_price_inr: 1000, in_stock: true },    // zero price
-      { set_id: '10002', price_inr: null, compare_at_price_inr: 1000, in_stock: true }, // no price
-    ], names);
+      { set_id: '99999', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },  // no name in sets
+      { set_id: '10001', price_inr: 0, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },    // zero price
+      { set_id: '10002', price_inr: null, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH }, // no price
+    ], names, NOW);
     expect(rows).toEqual([]);
   });
   it('ties on discount sort by name', () => {
     const rows = saleRows([
-      { set_id: '10002', price_inr: 500, compare_at_price_inr: 1000, in_stock: true },
-      { set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true },
-    ], names);
+      { set_id: '10002', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },
+      { set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },
+    ], names, NOW);
     expect(rows.map((r) => r.name)).toEqual(['Alpha Set', 'Beta Set']);
   });
 });
@@ -75,6 +89,11 @@ describe('page copy, switch and cache class', () => {
     const page = src('src/app/brickmas-bash/page.tsx');
     expect(page).toContain('Brick-Mas Bash, minus the guesswork');
     expect(page).toContain("lego.in&apos;s 23 to 27 December sale, with the real price on every set. If we can&apos;t see a price, we don&apos;t print one.");
+  });
+  it('the Python mirror of the switch is off and matches the TypeScript value', () => {
+    const py = readPy(join(root, 'config/feature_flags.py'), 'utf8');
+    expect(py).toMatch(/"brickmas_bash_page": False,/);
+    expect(src('src/lib/feature-flags.ts')).toMatch(/brickmasBashPage: false,/);
   });
   it('the switch is off by default and the page is not found while it is off', () => {
     expect(src('src/lib/feature-flags.ts')).toMatch(/brickmasBashPage: false,/);
