@@ -2,7 +2,7 @@
 // The header strings below are the REAL values from `wrangler dev` on the no-storage build (6 Nov 2026, local proof).
 // They are copied as they came back, not written from memory. The tests prove: what is stored and what never is; the
 // edge time and browser time; the Vary handling; a stored price is never older than the TTL plus the scrape interval.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -159,6 +159,38 @@ describe('edge time and browser time', () => {
     expect(PRICE_WORST_CASE_HOURS).toBe(EDGE_COPY_MAX_HOURS + PRICE_MEMORY_HOURS + SCRAPE_INTERVAL_HOURS);
     expect(PRICE_WORST_CASE_HOURS).toBe(43);
     expect(PRICE_WORST_CASE_HOURS).toBeLessThan(PRICE_BOUND_HOURS);
+  });
+  it('a failed copy read is logged once with its kind, and the page still renders from the origin', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const readFails: EdgeStore = {
+      async match() { throw new Error('read down'); },
+      async put() {},
+    };
+    const o = origin(() => page(REAL.originSet));
+    const res = await handleWithEdgeCache(req('https://x.test/sets/11'), o.fn, readFails, waitUntil, ON);
+    await flush();
+    expect(res.status).toBe(200);
+    expect(o.count()).toBe(1);
+    const lines = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('copy read failed'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('read down');
+    warn.mockRestore();
+  });
+  it('a failed copy write is logged once with its kind, and the visitor still gets the page', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const writeFails: EdgeStore = {
+      async match() { return undefined; },
+      async put() { throw new Error('write down'); },
+    };
+    const o = origin(() => page(REAL.originSet));
+    const res = await handleWithEdgeCache(req('https://x.test/sets/12'), o.fn, writeFails, waitUntil, ON);
+    await flush();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-boi-edge-cache')).toBe('miss');
+    const lines = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('copy write failed'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('write down');
+    warn.mockRestore();
   });
   it('if the copy store fails to read or write, the page still renders from the origin (G14)', async () => {
     const broken: EdgeStore = {

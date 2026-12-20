@@ -230,7 +230,7 @@ export async function handleWithEdgeCache(
   const staleWindow = isSetsList && options.ttlOverride === undefined ? SETS_LIST_STALE_WINDOW_SECONDS : 0;
   const key = new Request(versionedCacheUrl(canonicalCacheUrl(request.url), options.cacheVersion), { method: 'GET' });
   // G14: if the copy cannot be read, the page renders from the database as before (a miss), never an error.
-  const hit = await store.match(key).catch(() => undefined);
+  const hit = await store.match(key).catch((e) => copyFailure('read', e));
   if (hit) {
     if (!isSetsList) return visitorCopy(hit, pathname, 'hit');
     const age = storedAgeSeconds(hit);
@@ -245,7 +245,7 @@ export async function handleWithEdgeCache(
     return withHeader(response, 'x-boi-edge-cache', 'bypass');
   }
   // G14: a copy that cannot be stored is dropped; the visitor still gets the page rendered from the database.
-  waitUntil(store.put(key, storedCopy(response.clone(), ttl + staleWindow)).catch(() => undefined));
+  waitUntil(store.put(key, storedCopy(response.clone(), ttl + staleWindow)).catch((e) => copyFailure('write', e)));
   return visitorCopy(response, pathname, 'miss');
 }
 
@@ -268,5 +268,15 @@ async function refreshCopy(
 ): Promise<void> {
   const response = await origin(request);
   if (storeRefusal(pathname, response.status, response.headers, ignoreNoStore)) return;
-  await store.put(key, storedCopy(response.clone(), ttl)).catch(() => undefined);
+  await store.put(key, storedCopy(response.clone(), ttl)).catch((e) => copyFailure('write', e));
+}
+
+/** Copy failures seen by this Worker instance. Each failure logs one line with the running count. */
+let copyFailures = 0;
+/** G14: a failed copy read or write is not an error for the visitor. It is logged once and the page renders from the origin. */
+export function copyFailure(op: 'read' | 'write', err: unknown): undefined {
+  copyFailures += 1;
+  const message = err instanceof Error ? err.message : String(err);
+  console.warn(`[edge-cache] copy ${op} failed (${copyFailures} in this instance): ${message}`);
+  return undefined;
 }
