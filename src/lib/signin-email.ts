@@ -25,6 +25,8 @@ export const MSG_CHECK_EMAIL = 'Code sent. Check your inbox (and the spam folder
 export const MSG_INVALID = 'That email looks off. Try again?';
 export const MSG_GENERIC = 'Something went wrong on our side. Try again in a moment.';
 export const MSG_BAD_CODE = 'That code isn’t right. Check it, or ask for a new code.';
+/** Approved 19 Dec 2026 (owner, "yes to all"). Not shown anywhere until FEATURE_FLAGS.signInBusyLine is on and its trigger is decided. */
+export const MSG_BUSY = 'Sign-in is taking a breather today. Please try again tomorrow.';
 
 /** Thrown by the mailer only when the provider clearly refuses the message. Any other error is an unclear outcome. */
 export class MailRefused extends Error {

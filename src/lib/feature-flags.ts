@@ -121,6 +121,10 @@ export const FEATURE_FLAGS = {
   // Mirrored in config/feature_flags.py; keep in sync.
   signInByEmail: false,
 
+  // Sign-in "busy" line (approved wording, 19 Dec 2026; MSG_BUSY in src/lib/signin-email.ts). Off: the line is not shown, and
+  // nothing changes. Showing it needs a decision on when it appears; the reply is decided before the daily count is read. Mirrored in config/feature_flags.py (sign_in_busy_line).
+  signInBusyLine: false,
+
   // Review policy page structure (queue item 14, 22 Oct 2026). Off: the route is a 404. The copy is not written yet;
   // the page shows placeholders until the owner approves the wording. Mirrored in config/feature_flags.py; keep in sync.
   reviewPolicyPage: false,
