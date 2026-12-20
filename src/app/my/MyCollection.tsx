@@ -5,6 +5,9 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { SetImage } from '@/components/sets/SetImage';
 import { slugify } from '@/lib/utils';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
+import type { LastSeen } from '@/lib/collection-worth';
+import { lastSeenMap, retiredIdsForLastSeen } from '@/lib/last-seen-page';
 import {
   CHANGED_EVENT, COLLECTION_KEY, WISHLIST_KEY, VOICE, cleanCollection, cleanWishlist, loadCollection, loadWishlist, pageOf,
   priceIds, removeWish, setOwnedQty, trackCollectionEvent, updateList, type OwnedItem, type WishItem,
@@ -27,6 +30,8 @@ type Price = {
   best_store_ids: string[] | null;
   us_price_usd: number | null;
   stored_estimate_inr: number | null;
+  list_price_inr: number | null;
+  year: number | null;
   retired: boolean | null;
 };
 type Tab = 'wish' | 'owned';
@@ -107,12 +112,29 @@ export function MyCollection() {
   // Retired status is known only after the price read succeeds. Unknown counts as not retired, so no retired line is guessed.
   const isRetired = (set: string): boolean | null => (priceState === 'ok' ? prices.get(set)?.retired ?? null : null);
 
+  // Retired owned sets show their last seen price on the row. One batched read, only for those sets. A failure keeps the
+  // approved retired line. The total does not change (the last seen price is not added to it).
+  const [lastSeen, setLastSeen] = useState<Map<string, NonNullable<LastSeen>>>(new Map());
+  const retiredIds = useMemo(() => retiredIdsForLastSeen(owned, isRetired), [owned, priceState, prices]);
+  const retiredKey = retiredIds.join(',');
+  useEffect(() => {
+    if (!ready || retiredKey === '') { setLastSeen(new Map()); return; }
+    let live = true;
+    fetch(`/api/last-seen-prices?ids=${encodeURIComponent(retiredKey)}`)
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((j: { prices?: { set_number: string; price_inr: number; observed_at: string }[] }) => {
+        if (live) setLastSeen(lastSeenMap(j.prices ?? []));
+      })
+      .catch(() => { if (live) setLastSeen(new Map()); });
+    return () => { live = false; };
+  }, [ready, retiredKey]);
+
   const rate = usableRate(rateSourceOf(storedRate).getRate(), new Date());
   const worthItems: WorthItem[] = owned.map((o) => worthInputFor(o, prices.get(o.set), priceState === 'ok'));
   // The price read covers the newest sets only; a collection set it leaves out is capped out of the total.
   const pricedIds = new Set(priceIds(wish, owned));
   const capped = owned.some((o) => !pricedIds.has(o.set));
-  const total = worthTotal(worthItems, rate, isRetired, capped);
+  const total = worthTotal(worthItems, rate, isRetired, capped, (s) => lastSeen.get(s) ?? null);
   const pieces = owned.reduce((n, o) => n + (o.pieces ?? 0) * o.qty, 0);
   const piecesMissing = owned.some((o) => o.pieces == null);
 
@@ -133,11 +155,14 @@ export function MyCollection() {
   const filterBar = (
     <div role="group" aria-label="Show" className="flex gap-2 mb-6">
       <button type="button" aria-pressed={kind === 'sets'} onClick={() => setKind('sets')} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${kind === 'sets' ? 'bg-primary text-white' : 'border border-border'}`}>Sets</button>
-      <button type="button" aria-pressed={kind === 'figures'} onClick={() => setKind('figures')} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${kind === 'figures' ? 'bg-primary text-white' : 'border border-border'}`}>Minifigures</button>
+      {FEATURE_FLAGS.myCollectionFigures && (
+        <button type="button" aria-pressed={kind === 'figures'} onClick={() => setKind('figures')} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${kind === 'figures' ? 'bg-primary text-white' : 'border border-border'}`}>Minifigures</button>
+      )}
     </div>
   );
 
-  if (kind === 'figures') {
+  // The Minifigures view is reachable only while its flag is on; with the flag off the sets view is always shown.
+  if (kind === 'figures' && FEATURE_FLAGS.myCollectionFigures) {
     return (
       <div>
         {filterBar}
@@ -159,10 +184,10 @@ export function MyCollection() {
         </div>
         <div className="border border-border rounded-lg p-3">
           <dt className="text-gray-500">Total worth</dt>
-          <dd className="font-bold text-dark text-lg"><TotalWorthValue loading={priceState === 'loading'} inr={total.inr} estimates={total.estimate} /></dd>
+          <dd className="font-bold text-dark text-lg"><TotalWorthValue loading={priceState === 'loading'} inr={total.inr} /></dd>
         </div>
         <div className="border border-border rounded-lg p-3">
-          <dt className="text-gray-500">Retired, not valued</dt>
+          <dt className="text-gray-500">Priceless</dt>
           <dd className="font-bold text-dark text-lg">{total.retired}</dd>
         </div>
       </dl>
@@ -231,7 +256,7 @@ export function MyCollection() {
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {ownedPaged.rows.map((o) => {
                 const p = prices.get(o.set);
-                const w = worthOf(worthInputFor(o, p, priceState === 'ok'), rate, isRetired(o.set));
+                const w = worthOf(worthInputFor(o, p, priceState === 'ok'), rate, isRetired(o.set), lastSeen.get(o.set) ?? null);
                 return (
                   <li key={o.set} className="border border-border rounded-xl p-3 flex gap-3">
                     <Link href={`/sets/${o.set}-${slugify(o.name)}`} className="w-20 h-20 shrink-0 relative bg-surface rounded">
