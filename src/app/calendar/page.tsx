@@ -5,7 +5,7 @@ import { buildMetadata } from '@/lib/metadata';
 import { MASCOTS } from '@/lib/brand';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'LEGO India Release Calendar 2026 — New Sets & Launch Dates',
+  title: 'LEGO India Release Calendar — Confirmed Dates Only',
   description: 'Confirmed LEGO dates for India, including lego.in\'s Brick-Mas Bash sale, 23 to 27 December 2026.',
   path: '/calendar',
 });
@@ -28,7 +28,7 @@ export default function CalendarPage() {
           <div className="flex-1">
             <h1 className="font-heading text-primary text-6xl mb-2">INDIA RELEASE CALENDAR</h1>
             <p className="text-gray-300 font-body text-lg">
-              When are new LEGO sets arriving in India? Expected launch dates, prices, and pre-order info.
+              When are new LEGO sets arriving in India? We only list dates we've confirmed, so this calendar is short but honest.
               Plan your spending. Or don&apos;t. Your wallet, your problem.
             </p>
           </div>
