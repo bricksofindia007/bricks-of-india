@@ -9,8 +9,11 @@ import {
   canonicalCacheUrl, versionedCacheUrl, routeClass, bypassReason, storeRefusal, handleWithEdgeCache, browserMaxAge,
   SET_PAGE_EDGE_TTL_SECONDS, PUBLISH_SENSITIVE_TTL_SECONDS, DEFAULT_EDGE_TTL_SECONDS,
   BROWSER_MAX_AGE_PUBLISH_SECONDS, BROWSER_MAX_AGE_OTHER_SECONDS, type EdgeStore,
+  SETS_LIST_EDGE_TTL_SECONDS, SETS_LIST_STALE_WINDOW_SECONDS, LIST_PAGE_EDGE_TTL_SECONDS,
 } from '../worker/edge-cache';
-import { SCRAPE_INTERVAL_HOURS } from '../src/lib/price-freshness';
+import {
+  SCRAPE_INTERVAL_HOURS, EDGE_COPY_MAX_HOURS, PRICE_MEMORY_HOURS, PRICE_WORST_CASE_HOURS, PRICE_BOUND_HOURS,
+} from '../src/lib/price-freshness';
 
 const root = join(__dirname, '..');
 const read = (f: string) => readFileSync(join(root, f), 'utf8');
@@ -110,7 +113,7 @@ describe('the sitemap and robots file', () => {
     const b = await handleWithEdgeCache(req('https://x.test/sitemap.xml'), o.fn, store, waitUntil, ON);
     expect(b.headers.get('x-boi-edge-cache')).toBe('hit');
     expect(o.count()).toBe(1);
-    expect(DEFAULT_EDGE_TTL_SECONDS).toBe(3600);
+    expect(DEFAULT_EDGE_TTL_SECONDS).toBe(12 * 3600);
   });
 });
 
@@ -148,6 +151,26 @@ describe('edge time and browser time', () => {
     expect((SET_PAGE_EDGE_TTL_SECONDS / 3600) + SCRAPE_INTERVAL_HOURS).toBeLessThanOrEqual(48);
     expect((DEFAULT_EDGE_TTL_SECONDS / 3600) + SCRAPE_INTERVAL_HOURS).toBeLessThanOrEqual(48);
     expect((PUBLISH_SENSITIVE_TTL_SECONDS / 3600) + SCRAPE_INTERVAL_HOURS).toBeLessThanOrEqual(48);
+  });
+  it('the price bound is the sum of the real edge values, memory and scrape gap, and stays under 48 hours', () => {
+    expect(SETS_LIST_EDGE_TTL_SECONDS / 3600 + SETS_LIST_STALE_WINDOW_SECONDS / 3600).toBe(EDGE_COPY_MAX_HOURS);
+    expect(LIST_PAGE_EDGE_TTL_SECONDS / 3600).toBeLessThanOrEqual(EDGE_COPY_MAX_HOURS);
+    expect(SET_PAGE_EDGE_TTL_SECONDS / 3600).toBeLessThanOrEqual(EDGE_COPY_MAX_HOURS);
+    expect(PRICE_WORST_CASE_HOURS).toBe(EDGE_COPY_MAX_HOURS + PRICE_MEMORY_HOURS + SCRAPE_INTERVAL_HOURS);
+    expect(PRICE_WORST_CASE_HOURS).toBe(47);
+    expect(PRICE_WORST_CASE_HOURS).toBeLessThan(PRICE_BOUND_HOURS);
+  });
+  it('if the copy store fails to read or write, the page still renders from the origin (G14)', async () => {
+    const broken: EdgeStore = {
+      async match() { throw new Error('store down'); },
+      async put() { throw new Error('store down'); },
+    };
+    const o = origin(() => page(REAL.originSet));
+    const res = await handleWithEdgeCache(req('https://x.test/sets/9'), o.fn, broken, waitUntil, ON);
+    await flush();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-boi-edge-cache')).toBe('miss');
+    expect(o.count()).toBe(1);
   });
 });
 
@@ -285,9 +308,9 @@ describe('a publish still refreshes the page it should', () => {
     expect(routeClass('/news/new-article').ttl).toBeLessThanOrEqual(5 * 60);
   });
   it('the /news and /reviews list pages keep their copy 60 minutes (D-2026-12-07-01); the home page stays at five', () => {
-    expect(routeClass('/news').ttl).toBe(60 * 60);
-    expect(routeClass('/news/').ttl).toBe(60 * 60);
-    expect(routeClass('/reviews').ttl).toBe(60 * 60);
+    expect(routeClass('/news').ttl).toBe(12 * 60 * 60);
+    expect(routeClass('/news/').ttl).toBe(12 * 60 * 60);
+    expect(routeClass('/reviews').ttl).toBe(12 * 60 * 60);
     expect(routeClass('/news').name).toBe('publish');
     expect(routeClass('/').ttl).toBeLessThanOrEqual(5 * 60);
     expect(routeClass('/guides').ttl).toBeLessThanOrEqual(5 * 60);

@@ -51,11 +51,11 @@ describe('the current production build (no flag set) keeps its windows', () => {
 });
 
 describe('worst case for a shown price on the no-storage build', () => {
-  it('1 h edge copy + 1 h in memory + 24 h scrape is at most 26 h, under 48 h', async () => {
+  it('12 h edge copy + 1 h in memory + 24 h scrape is at most 37 h, under 48 h', async () => {
     const m = await load({ NEXT_PUBLIC_BOI_NO_STORAGE: '1' });
-    const edgeHours = 1; // SET_PAGE_EDGE_TTL_SECONDS (worker/edge-cache.ts)
+    const edgeHours = 12; // SET_PAGE_EDGE_TTL_SECONDS (worker/edge-cache.ts)
     const worstHours = edgeHours + m.READ_REVALIDATE_SECONDS / 3600 + m.SCRAPE_INTERVAL_HOURS;
-    expect(worstHours).toBe(26);
+    expect(worstHours).toBe(37);
     expect(worstHours).toBeLessThanOrEqual(48);
   });
 });
