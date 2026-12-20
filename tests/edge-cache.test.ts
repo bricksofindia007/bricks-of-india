@@ -2,7 +2,7 @@
 // The header strings below are the REAL values from `wrangler dev` on the no-storage build (6 Nov 2026, local proof).
 // They are copied as they came back, not written from memory. The tests prove: what is stored and what never is; the
 // edge time and browser time; the Vary handling; a stored price is never older than the TTL plus the scrape interval.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -166,11 +166,21 @@ describe('edge time and browser time', () => {
       async put() { throw new Error('store down'); },
     };
     const o = origin(() => page(REAL.originSet));
-    const res = await handleWithEdgeCache(req('https://x.test/sets/9'), o.fn, broken, waitUntil, ON);
-    await flush();
-    expect(res.status).toBe(200);
-    expect(res.headers.get('x-boi-edge-cache')).toBe('miss');
-    expect(o.count()).toBe(1);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await handleWithEdgeCache(req('https://x.test/sets/9'), o.fn, broken, waitUntil, ON);
+      await flush();
+      expect(res.status).toBe(200);
+      expect(res.headers.get('x-boi-edge-cache')).toBe('miss');
+      expect(o.count()).toBe(1);
+      // one counted log line per failed operation: the read, then the write
+      const lines = logged.mock.calls.map((c) => String(c[0]));
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toBe('[edge-cache] read failed; rendering from origin: store down');
+      expect(lines[1]).toBe('[edge-cache] write failed; rendering from origin: store down');
+    } finally {
+      logged.mockRestore();
+    }
   });
 });
 

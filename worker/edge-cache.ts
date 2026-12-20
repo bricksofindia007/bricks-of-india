@@ -7,6 +7,16 @@
 // Off unless the Worker variable BOI_EDGE_CACHE is "1". Production sets "1" (wrangler.jsonc vars, since the cutover).
 
 export const EDGE_CACHE_VAR = 'BOI_EDGE_CACHE';
+
+/**
+ * One log line per failed cache operation (read, write or refresh). The page still renders from the origin (G14); this only
+ * stops the failure being invisible. The line carries the operation and the error text, never the page or the URL.
+ */
+export function logCacheFailure(operation: 'read' | 'write' | 'refresh', error: unknown): undefined {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`[edge-cache] ${operation} failed; rendering from origin: ${message}`);
+  return undefined;
+}
 /** Local proof only (wrangler dev): a short TTL in seconds, so expiry can be seen. Never set in production. */
 export const EDGE_TTL_OVERRIDE_VAR = 'BOI_EDGE_TTL_OVERRIDE_SECONDS';
 
@@ -230,7 +240,7 @@ export async function handleWithEdgeCache(
   const staleWindow = isSetsList && options.ttlOverride === undefined ? SETS_LIST_STALE_WINDOW_SECONDS : 0;
   const key = new Request(versionedCacheUrl(canonicalCacheUrl(request.url), options.cacheVersion), { method: 'GET' });
   // G14: if the copy cannot be read, the page renders from the database as before (a miss), never an error.
-  const hit = await store.match(key).catch(() => undefined);
+  const hit = await store.match(key).catch((error: unknown) => logCacheFailure('read', error));
   if (hit) {
     if (!isSetsList) return visitorCopy(hit, pathname, 'hit');
     const age = storedAgeSeconds(hit);
@@ -245,7 +255,7 @@ export async function handleWithEdgeCache(
     return withHeader(response, 'x-boi-edge-cache', 'bypass');
   }
   // G14: a copy that cannot be stored is dropped; the visitor still gets the page rendered from the database.
-  waitUntil(store.put(key, storedCopy(response.clone(), ttl + staleWindow)).catch(() => undefined));
+  waitUntil(store.put(key, storedCopy(response.clone(), ttl + staleWindow)).catch((error: unknown) => logCacheFailure('write', error)));
   return visitorCopy(response, pathname, 'miss');
 }
 
@@ -268,5 +278,5 @@ async function refreshCopy(
 ): Promise<void> {
   const response = await origin(request);
   if (storeRefusal(pathname, response.status, response.headers, ignoreNoStore)) return;
-  await store.put(key, storedCopy(response.clone(), ttl)).catch(() => undefined);
+  await store.put(key, storedCopy(response.clone(), ttl)).catch((error: unknown) => logCacheFailure('refresh', error));
 }
