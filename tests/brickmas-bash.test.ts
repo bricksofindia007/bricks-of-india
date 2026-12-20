@@ -25,13 +25,14 @@ describe('sale phases (IST)', () => {
 
 describe('saleRows', () => {
   const names = new Map([['10001', 'Alpha Set'], ['10002', 'Beta Set'], ['10003', 'Gamma Set'], ['10004', 'Delta Set']]);
+  const LISTED = new Set(['10001', '10002', '10003', '10004']);
   it('keeps in-stock sets below the list price, sorted by discount, with the percent', () => {
     const rows = saleRows([
       { set_id: '10001', price_inr: 900, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },   // 10%
       { set_id: '10002', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },   // 50%
       { set_id: '10003', price_inr: 1000, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },  // not below list
       { set_id: '10004', price_inr: 400, compare_at_price_inr: 1000, in_stock: false, scraped_at: FRESH },  // out of stock
-    ], names, NOW);
+    ], names, NOW, LISTED);
     expect(rows.map((r) => r.setNumber)).toEqual(['10002', '10001']);
     expect(rows[0].discountPct).toBe(50);
     expect(rows[1].discountPct).toBe(10);
@@ -42,25 +43,38 @@ describe('saleRows', () => {
     const rows = saleRows([
       { set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: at(47) },
       { set_id: '10002', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: at(49) },
-    ], names, NOW);
+    ], names, NOW, LISTED);
     expect(rows.map((r) => r.setNumber)).toEqual(['10001']);
   });
+  it('a set not on the sale list is never shown, even if it is discounted and fresh', () => {
+    const rows = saleRows([
+      { set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },
+      { set_id: '10002', price_inr: 100, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },
+    ], names, NOW, new Set(['10001']));
+    expect(rows.map((r) => r.setNumber)).toEqual(['10001']);
+  });
+  it('the shipped sale list is a plain list of set numbers', () => {
+    const list = JSON.parse(src('config/brickmas-sale-sets.json'));
+    expect(Array.isArray(list)).toBe(true);
+    expect(list.every((x: unknown) => typeof x === 'string' && /^\d+$/.test(x))).toBe(true);
+    expect(new Set(list).size).toBe(list.length);
+  });
   it('a row with no scrape time is not shown', () => {
-    expect(saleRows([{ set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: null }], names, NOW)).toEqual([]);
+    expect(saleRows([{ set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: null }], names, NOW, LISTED)).toEqual([]);
   });
   it('never shows a price without a set name, or with a zero or missing price', () => {
     const rows = saleRows([
       { set_id: '99999', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },  // no name in sets
       { set_id: '10001', price_inr: 0, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },    // zero price
       { set_id: '10002', price_inr: null, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH }, // no price
-    ], names, NOW);
+    ], names, NOW, LISTED);
     expect(rows).toEqual([]);
   });
   it('ties on discount sort by name', () => {
     const rows = saleRows([
       { set_id: '10002', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },
       { set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: FRESH },
-    ], names, NOW);
+    ], names, NOW, LISTED);
     expect(rows.map((r) => r.name)).toEqual(['Alpha Set', 'Beta Set']);
   });
 });

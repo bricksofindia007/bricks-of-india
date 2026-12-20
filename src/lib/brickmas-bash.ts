@@ -4,8 +4,11 @@
 // never shown. Before the sale starts the page shows no prices at all.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { slugify } from './utils';
+import saleSetList from '../../config/brickmas-sale-sets.json';
 
 export const BRICKMAS_STORE_ID = 'mybrickhouse';
+/** The lego.in sale-tagged set numbers (config/brickmas-sale-sets.json, refreshed from the feed before the deploy). */
+export const SALE_SET_NUMBERS: ReadonlySet<string> = new Set(saleSetList as string[]);
 /** 00:00 IST on 23 December 2026. */
 export const SALE_START_MS = Date.parse('2026-12-23T00:00:00+05:30');
 /** 00:00 IST on 28 December 2026: the end of 27 December. */
@@ -41,13 +44,20 @@ export type SalePriceInput = {
 };
 
 /**
- * Pure. Sets that are in stock at LEGO.in, listed below their compare-at price, and scraped within the 48 h price-age limit,
- * sorted by discount (largest first, then name). A row with no name in the sets table is skipped: a price is never shown
- * without the set it belongs to. A row with no scrape time is skipped.
+ * Pure. Sets on the sale list, in stock at LEGO.in, listed below their compare-at price, and scraped within the 48 h
+ * price-age limit, sorted by discount (largest first, then name). A set not on the list is never shown, even if discounted.
+ * A row with no name in the sets table is skipped: a price is never shown without the set it belongs to. A row with no
+ * scrape time is skipped.
  */
-export function saleRows(prices: SalePriceInput[], names: Map<string, string>, nowMs: number): SaleRow[] {
+export function saleRows(
+  prices: SalePriceInput[],
+  names: Map<string, string>,
+  nowMs: number,
+  listed: ReadonlySet<string>,
+): SaleRow[] {
   const out: SaleRow[] = [];
   for (const r of prices) {
+    if (!listed.has(r.set_id)) continue;
     if (r.in_stock !== true) continue;
     const scraped = r.scraped_at ? Date.parse(r.scraped_at) : NaN;
     if (!Number.isFinite(scraped) || nowMs - scraped > PRICE_AGE_LIMIT_MS) continue;
@@ -101,7 +111,7 @@ export async function getSaleRows(sb: SupabaseClient, nowMs: number): Promise<Sa
       if (error) throw new Error(error.message);
       for (const s of data ?? []) names.set(s.set_number, s.name);
     }
-    return saleRows(prices, names, nowMs);
+    return saleRows(prices, names, nowMs, SALE_SET_NUMBERS);
   } catch (e) {
     console.warn(`[brickmas-bash] sale read failed: ${e instanceof Error ? e.message : String(e)}`);
     return [];
