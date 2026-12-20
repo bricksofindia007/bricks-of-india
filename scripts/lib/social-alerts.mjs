@@ -36,6 +36,17 @@ export function runWords(workflow) {
  *   workflow: { conclusion, status, ageH, createdAt } | null   (the last run of social-automation.yml)
  * }
  */
+/**
+ * Pure: whether social posting is on, from one read of the weekly social workflow in GitHub.
+ * read = { ok: true, state } from a successful API read, or { ok: false, error } when the read failed.
+ * Posting is on only when the workflow state is 'active' (anything else is posting on hold). A failed read, or a read with no
+ * state, leaves posting on, so the alert still fires (fail honest, G14).
+ */
+export function postingOnFromWorkflow(read) {
+  if (!read || read.ok !== true || typeof read.state !== 'string') return true;
+  return read.state === 'active';
+}
+
 export function socialCauses(facts) {
   // The social switch is off (posting on hold): no social cause is emailed, whether the run failed, is late or a channel is quiet.
   // Only an explicit postingOn: false silences them; facts without the field behave as before.

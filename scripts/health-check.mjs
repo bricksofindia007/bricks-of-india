@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 import { estimateCycleUsage, EGRESS_QUOTA_GB, LOG_INGEST_QUOTA_GB } from './lib/capacity-estimate.mjs';
 import { egressAlertDecision } from './lib/egress-alert.mjs';
 import { sendAlert } from './lib/alert.mjs';
-import { socialCauses, alertDecision, SOCIAL_WORKFLOW, SOCIAL_SUCCESS_MAX_HOURS } from './lib/social-alerts.mjs';
+import { socialCauses, alertDecision, postingOnFromWorkflow, SOCIAL_WORKFLOW, SOCIAL_SUCCESS_MAX_HOURS } from './lib/social-alerts.mjs';
 import { zeroArticleAlert } from './lib/zero-article.mjs';
 import { LIMITS } from './lib/quota-guard.mjs';
 import { causeAlert } from './lib/cause-alert.mjs';
@@ -45,9 +45,23 @@ const BRIEF_EMAIL       = (process.env.BRIEF_EMAIL ?? '').replace(/^﻿/, '').tr
 // address from local test runs (see BOI_MASTER_TRACKER.md this date).
 const IS_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
 const FORCE_REAL_ALERTS = process.env.FORCE_REAL_ALERTS === 'true';
-// The social switch: social posting is on hold unless SOCIAL_POSTING_ENABLED is exactly '1' (the repo variable of that name,
-// passed by health-check.yml). While it is off, no social alert is emailed (see socialCauses). Unset means off.
-const SOCIAL_POSTING_ON = process.env.SOCIAL_POSTING_ENABLED === '1';
+// The social switch is the state of the weekly social workflow in GitHub (social-automation.yml): 'active' means posting is on,
+// anything else (disabled_manually, and so on) means posting is on hold. A failed read leaves posting on (scripts/lib/social-alerts.mjs).
+async function readSocialPostingOn() {
+  const repo = process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india';
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) return postingOnFromWorkflow({ ok: false, error: 'GITHUB_TOKEN not set' });
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${SOCIAL_WORKFLOW}`, {
+      headers: { Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' },
+    });
+    if (!res.ok) return postingOnFromWorkflow({ ok: false, error: `HTTP ${res.status}` });
+    const json = await res.json();
+    return postingOnFromWorkflow({ ok: true, state: json.state });
+  } catch (e) {
+    return postingOnFromWorkflow({ ok: false, error: e.message });
+  }
+}
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
@@ -301,7 +315,7 @@ try {
 // Weekly social run (Mondays 09:10 IST) plus one day of margin, in hours. Used by Checks 6 and 6c.
 const SOCIAL_ATTEMPT_MAX_HOURS = 7 * 24 + 24;
 // Order 1580: facts for the social alerts, filled in by Checks 6, 6c and 9, sent once per cause before Check 10.
-const social = { ig: null, yt: null, workflow: null, postingOn: SOCIAL_POSTING_ON };
+const social = { ig: null, yt: null, workflow: null, postingOn: true };
 
 // ── Check 6: Instagram heartbeat ─────────────────────────────────────────────
 // Replaces the old hardcoded-expiry-date check (removed 2026-07-26 -- it never
@@ -630,6 +644,8 @@ try {
     console.warn('[social] known-issues register unreadable; sending every social cause:', e.message);
   }
   const lastSent = {};
+  social.postingOn = await readSocialPostingOn();
+  console.log(`[social] posting ${social.postingOn ? 'on' : 'on hold (weekly workflow is not active): no social alert is emailed'}`);
   for (const c of socialCauses(social)) {
     const d = alertDecision(c, register, lastSent);
     console.log(`[social] ${c.key}: ${d.emit ? 'EMAIL' : 'not emailed'} (${d.reason})`);

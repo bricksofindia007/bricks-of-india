@@ -41,6 +41,4 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           YOUTUBE_CLIENT_SECRETS: ${{ secrets.YOUTUBE_CLIENT_SECRETS }}
           ALERT_TEST: ${{ inputs.alert_test }}
-          # The social switch (repo variable). Unset or not '1' = posting on hold = no social alert emailed.
-          SOCIAL_POSTING_ENABLED: ${{ vars.SOCIAL_POSTING_ENABLED }}
         run: node scripts/health-check.mjs
