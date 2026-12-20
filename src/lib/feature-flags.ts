@@ -108,6 +108,8 @@ export const FEATURE_FLAGS = {
   // Both off until launch. Mirrored in config/feature_flags.py; keep in sync.
   myCollectionHearts: true,
   myCollectionPage: false,
+  // "Today in LEGO India" homepage strip (release 6, D-2026-12-18-01). Off: shown only when switched on.
+  todayStripHomepage: false,
 
   // Link tags for YouTube and Instagram links (placements list, 23 Oct 2026). On (release 4, owner 29 Nov 2026): the tags send click_youtube and click_instagram;
   // the links are unchanged. Mirrored in config/feature_flags.py; keep in sync.
