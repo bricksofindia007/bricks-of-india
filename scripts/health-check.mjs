@@ -45,6 +45,9 @@ const BRIEF_EMAIL       = (process.env.BRIEF_EMAIL ?? '').replace(/^﻿/, '').tr
 // address from local test runs (see BOI_MASTER_TRACKER.md this date).
 const IS_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
 const FORCE_REAL_ALERTS = process.env.FORCE_REAL_ALERTS === 'true';
+// The social switch: social posting is on hold unless SOCIAL_POSTING_ENABLED is exactly '1' (the repo variable of that name,
+// passed by health-check.yml). While it is off, no social alert is emailed (see socialCauses). Unset means off.
+const SOCIAL_POSTING_ON = process.env.SOCIAL_POSTING_ENABLED === '1';
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
@@ -298,7 +301,7 @@ try {
 // Weekly social run (Mondays 09:10 IST) plus one day of margin, in hours. Used by Checks 6 and 6c.
 const SOCIAL_ATTEMPT_MAX_HOURS = 7 * 24 + 24;
 // Order 1580: facts for the social alerts, filled in by Checks 6, 6c and 9, sent once per cause before Check 10.
-const social = { ig: null, yt: null, workflow: null };
+const social = { ig: null, yt: null, workflow: null, postingOn: SOCIAL_POSTING_ON };
 
 // ── Check 6: Instagram heartbeat ─────────────────────────────────────────────
 // Replaces the old hardcoded-expiry-date check (removed 2026-07-26 -- it never

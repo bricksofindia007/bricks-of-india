@@ -37,6 +37,9 @@ export function runWords(workflow) {
  * }
  */
 export function socialCauses(facts) {
+  // The social switch is off (posting on hold): no social cause is emailed, whether the run failed, is late or a channel is quiet.
+  // Only an explicit postingOn: false silences them; facts without the field behave as before.
+  if (facts.postingOn === false) return [];
   const channels = [['Instagram', facts.ig], ['YouTube', facts.yt]].filter(([, c]) => c);
   const stale = channels.filter(([, c]) => c.neverRan || c.attemptAgeH > SOCIAL_WEEKLY_MAX_HOURS);
   const workflowStale = facts.workflow && facts.workflow.ageH > SOCIAL_WEEKLY_MAX_HOURS;
