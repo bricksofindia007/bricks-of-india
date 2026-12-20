@@ -44,12 +44,18 @@ jobs:
           if [ "$EVENT" = "pull_request" ] && [ "${HEAD_REF#hotfix/}" != "$HEAD_REF" ]; then CODE=1; fi
           echo "changed code files: $CODE"
           if [ "$CODE" -gt 0 ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
-          # The two data checks read production data. A push to main always runs them; a pull request runs them only when it
-          # changes a file they check (their scripts, the code they exercise, the schema and the packages).
+          # The two data checks read production data. A push to main and a pull request run each only when the change touches
+          # a file it checks (their scripts, the code they exercise, the schema and the packages). If git cannot list the
+          # pushed change, the schema check runs anyway.
           SCHEMA_RE='^(scripts/check-review-schema-integrity\.ts|scripts/ci/review-schema-core\.ts|scripts/ci/with-retry\.ts|src/lib/schemas\.ts|src/lib/get-secret\.ts|src/app/sets/\[slug\]/page\.tsx|supabase/migrations/.*|package(-lock)?\.json|\.github/workflows/ci\.yml)$'
           MENTION_RE='^(scripts/check-set-mention-links\.ts|scripts/ci/set-link-pattern\.ts|src/lib/utils\.ts|src/lib/get-secret\.ts|src/lib/link-set-mentions\.ts|src/lib/set-identity\.ts|src/lib/set-slug\.ts|src/lib/publish-draft\.ts|src/app/sets/\[slug\]/page\.tsx|supabase/migrations/.*|package(-lock)?\.json|\.github/workflows/ci\.yml)$'
           if [ "$EVENT" = "push" ]; then
-            SCHEMA=true; MENTION=true
+            MENTION=true
+            if CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null); then
+              if echo "$CHANGED" | grep -qE "$SCHEMA_RE"; then SCHEMA=true; else SCHEMA=false; fi
+            else
+              SCHEMA=true
+            fi
           else
             CHANGED=$(git diff --name-only $RANGE)
             if echo "$CHANGED" | grep -qE "$SCHEMA_RE"; then SCHEMA=true; else SCHEMA=false; fi
