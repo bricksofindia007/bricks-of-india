@@ -7,7 +7,7 @@ import { FEATURE_FLAGS } from '@/lib/feature-flags';
 
 describe('sign-in busy line', () => {
   it('carries the approved wording exactly', () => {
-    expect(MSG_BUSY).toBe('Sign-in is busy right now. Give it a minute and try again.');
+    expect(MSG_BUSY).toBe('Sign-in is taking a breather today. Please try again tomorrow.');
   });
 
   it('is switched off in both flag files', () => {
