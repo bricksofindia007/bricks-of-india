@@ -9,11 +9,11 @@
 export const SCRAPE_INTERVAL_HOURS = 24;
 
 // Edge copy path (worker/edge-cache.ts). The longest a stored copy can be served:
-//   set pages 12 h; /news and /reviews lists 12 h; the /sets list 12 h fresh + 10 h stale window = 22 h (the longest).
-export const EDGE_COPY_MAX_HOURS = 12 + 10;
+//   set pages 12 h; /news and /reviews lists 60 min; the /sets list 12 h fresh + 6 h stale window = 18 h (the longest).
+export const EDGE_COPY_MAX_HOURS = 12 + 6;
 // Memory window on the no-storage build (NO_STORAGE_PRICE_MEMORY_SECONDS, one hour by default).
 export const PRICE_MEMORY_HOURS = 1;
-// Worst case for a shown price: edge copy + memory + longest gap between scrapes = 22 + 1 + 24 = 47 hours.
+// Worst case for a shown price: edge copy + memory + longest gap between scrapes = 18 + 1 + 24 = 43 hours.
 export const PRICE_WORST_CASE_HOURS = EDGE_COPY_MAX_HOURS + PRICE_MEMORY_HOURS + SCRAPE_INTERVAL_HOURS;
 // The limit a price must stay under (owner rule).
 export const PRICE_BOUND_HOURS = 48;

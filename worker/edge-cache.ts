@@ -13,20 +13,20 @@ export const EDGE_TTL_OVERRIDE_VAR = 'BOI_EDGE_TTL_OVERRIDE_SECONDS';
 /** Edge time (s-maxage of the stored copy). Set pages are kept 12 hours; the price bound is in src/lib/price-freshness.ts. */
 export const SET_PAGE_EDGE_TTL_SECONDS = 12 * 60 * 60;
 /**
- * Edge time for the /news and /reviews list pages: 12 hours. A new article has its own address and shows at once;
- * on these two lists it can take up to 12 hours to appear. Each list render reads every row.
+ * Edge time for the /news and /reviews list pages (owner decision D-2026-12-07-01): 60 minutes. A new article has its own
+ * address and shows at once; it can take up to an hour to appear on these two lists. Each list render reads every row.
  */
-export const LIST_PAGE_EDGE_TTL_SECONDS = 12 * 60 * 60;
+export const LIST_PAGE_EDGE_TTL_SECONDS = 60 * 60;
 /** Edge time for pages where a publish or a deal must show quickly. */
 export const PUBLISH_SENSITIVE_TTL_SECONDS = 5 * 60;
 
 /**
- * The /sets list is kept 12 hours. For a further 10 hours the stored copy is still served while a fresh copy is fetched in
- * the background. The stale window is 10 hours, not 12, so the price bound holds: 22 h copy + 1 h memory + 24 h scrape gap
- * = 47 h, under 48 h (src/lib/price-freshness.ts, PRICE_WORST_CASE_HOURS).
+ * The /sets list is kept 12 hours. For a further 6 hours the stored copy is still served while a fresh copy is fetched in
+ * the background. Worst case: 18 h copy + 1 h memory + 24 h scrape gap = 43 h, under 48 h
+ * (src/lib/price-freshness.ts, PRICE_WORST_CASE_HOURS).
  */
 export const SETS_LIST_EDGE_TTL_SECONDS = 12 * 60 * 60;
-export const SETS_LIST_STALE_WINDOW_SECONDS = 10 * 60 * 60;
+export const SETS_LIST_STALE_WINDOW_SECONDS = 6 * 60 * 60;
 /** Header the stored copy carries (ms since the epoch). Removed before a visitor sees the page. */
 export const STORED_AT_HEADER = 'x-boi-stored-at';
 /** Edge time for every other HTML page, sitemap and robots. */

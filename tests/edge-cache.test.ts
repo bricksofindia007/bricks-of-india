@@ -157,7 +157,7 @@ describe('edge time and browser time', () => {
     expect(LIST_PAGE_EDGE_TTL_SECONDS / 3600).toBeLessThanOrEqual(EDGE_COPY_MAX_HOURS);
     expect(SET_PAGE_EDGE_TTL_SECONDS / 3600).toBeLessThanOrEqual(EDGE_COPY_MAX_HOURS);
     expect(PRICE_WORST_CASE_HOURS).toBe(EDGE_COPY_MAX_HOURS + PRICE_MEMORY_HOURS + SCRAPE_INTERVAL_HOURS);
-    expect(PRICE_WORST_CASE_HOURS).toBe(47);
+    expect(PRICE_WORST_CASE_HOURS).toBe(43);
     expect(PRICE_WORST_CASE_HOURS).toBeLessThan(PRICE_BOUND_HOURS);
   });
   it('if the copy store fails to read or write, the page still renders from the origin (G14)', async () => {
@@ -308,9 +308,9 @@ describe('a publish still refreshes the page it should', () => {
     expect(routeClass('/news/new-article').ttl).toBeLessThanOrEqual(5 * 60);
   });
   it('the /news and /reviews list pages keep their copy 60 minutes (D-2026-12-07-01); the home page stays at five', () => {
-    expect(routeClass('/news').ttl).toBe(12 * 60 * 60);
-    expect(routeClass('/news/').ttl).toBe(12 * 60 * 60);
-    expect(routeClass('/reviews').ttl).toBe(12 * 60 * 60);
+    expect(routeClass('/news').ttl).toBe(60 * 60);
+    expect(routeClass('/news/').ttl).toBe(60 * 60);
+    expect(routeClass('/reviews').ttl).toBe(60 * 60);
     expect(routeClass('/news').name).toBe('publish');
     expect(routeClass('/').ttl).toBeLessThanOrEqual(5 * 60);
     expect(routeClass('/guides').ttl).toBeLessThanOrEqual(5 * 60);
