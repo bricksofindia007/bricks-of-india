@@ -156,5 +156,5 @@ export const FEATURE_FLAGS = {
   shareCardImage: false,
   // The Brick-Mas Bash page (/brickmas-bash, lego.in's 23 to 27 Dec sale, real prices only; D-2026-12-20-05). Off = the route
   // is not found and it is left out of the sitemap. Built behind this switch; the owner approves the copy in staging first.
-  brickmasBashPage: false,
+  brickmasBashPage: true,
 } as const;
