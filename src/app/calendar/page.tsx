@@ -6,14 +6,18 @@ import { MASCOTS } from '@/lib/brand';
 
 export const metadata: Metadata = buildMetadata({
   title: 'LEGO India Release Calendar 2026 — New Sets & Launch Dates',
-  description: 'When are new LEGO sets coming to India? Release dates, expected prices, and pre-order info for 2026 launches.',
+  description: 'Confirmed LEGO dates for India, including lego.in\'s Brick-Mas Bash sale, 23 to 27 December 2026.',
   path: '/calendar',
 });
 
-const UPCOMING_SETS = [
-  { month: 'April 2026', sets: ['LEGO Technic Bugatti Chiron', 'LEGO Icons Eiffel Tower', 'LEGO Star Wars AT-AT'] },
-  { month: 'May 2026', sets: ['LEGO Speed Champions F1 2026', 'LEGO Harry Potter Hogwarts Express', 'LEGO Botanical Bouquet'] },
-  { month: 'June 2026', sets: ['LEGO City Police Station', 'LEGO Creator Expert Ferris Wheel', 'LEGO Minecraft The Stronghold'] },
+// Option A (owner, 20 Dec 2026, decision D-2026-12-20-03): only entries we can prove are listed. The Brick-Mas Bash dates
+// come from lego.in's own sale banner. BOI's data has no new-arrival marker (sets.created_at is when a row was added, not
+// when a set reached India), so no set is listed with a launch date. Dated launches are added one at a time from a confirmed source.
+const CONFIRMED_EVENTS = [
+  {
+    month: '23 to 27 December 2026',
+    entries: [{ title: 'Brick-Mas Bash', note: "lego.in's sale, 23 to 27 December" }],
+  },
 ];
 
 export default function CalendarPage() {
@@ -34,7 +38,7 @@ export default function CalendarPage() {
 
       <div className="max-w-site mx-auto px-4 py-10">
         <p className="bg-yellow-50 border border-yellow-300 rounded-xl p-4 mb-8 text-gray-700 font-body">
-          Updated 19 December 2026: we are rebuilding this calendar. The dates below were not re-checked and may be out of date.
+          Updated 20 December 2026: this calendar now lists only dates we have confirmed. No other launch dates are listed yet.
         </p>
         <div className="bg-primary/10 border-2 border-primary rounded-2xl p-6 mb-8">
           <h2 className="font-heading text-dark text-2xl mb-2">🔔 GET NOTIFIED ABOUT NEW RELEASES</h2>
@@ -48,16 +52,16 @@ export default function CalendarPage() {
         </div>
 
         <div className="space-y-8">
-          {UPCOMING_SETS.map((month) => (
-            <div key={month.month}>
-              <h2 className="font-heading text-dark text-3xl mb-4 pb-2 border-b-2 border-dark">{month.month}</h2>
+          {CONFIRMED_EVENTS.map((period) => (
+            <div key={period.month}>
+              <h2 className="font-heading text-dark text-3xl mb-4 pb-2 border-b-2 border-dark">{period.month}</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {month.sets.map((setName) => (
-                  <div key={setName} className="bg-light-grey rounded-xl p-4 border-2 border-border flex items-center gap-3">
+                {period.entries.map((entry) => (
+                  <div key={entry.title} className="bg-light-grey rounded-xl p-4 border-2 border-border flex items-center gap-3">
                     <span className="text-3xl">🧱</span>
                     <div>
-                      <p className="font-bold text-dark text-sm">{setName}</p>
-                      <p className="text-xs text-gray-400">India launch TBC</p>
+                      <p className="font-bold text-dark text-sm">{entry.title}</p>
+                      <p className="text-xs text-gray-400">{entry.note}</p>
                     </div>
                   </div>
                 ))}
@@ -68,7 +72,7 @@ export default function CalendarPage() {
 
         <div className="mt-12 text-center bg-light-grey rounded-2xl p-8">
           <p className="text-gray-400 font-body text-sm">
-            Release dates are estimates based on global launches. India dates may vary.
+            Only confirmed dates are listed here.
             LEGO® is a trademark of The LEGO Group which does not sponsor or endorse this site.
           </p>
         </div>
