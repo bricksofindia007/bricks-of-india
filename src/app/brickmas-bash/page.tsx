@@ -16,7 +16,7 @@ export const metadata: Metadata = buildMetadata({
 });
 
 // Cached like the other price pages: at most one read of LEGO.in's prices per window, shared by every visitor.
-export const revalidate = 300;
+export const revalidate = 300; // = PUBLISH_REVALIDATE_SECONDS (segment config must be a literal)
 
 export default async function BrickmasBashPage() {
   // Off until the owner approves the copy in staging (D-2026-12-20-05). Off = not found.
