@@ -11,6 +11,10 @@ const REVIEW_DUPLICATE_REDIRECTS =
 const nextConfig = {
   // No X-Powered-By header (3 Oct 2026): it only advertises the framework.
   poweredByHeader: false,
+  // J-N1 (20 Dec 2026): on the no-storage build every route renders per request (layout.tsx calls unstable_noStore). Next then
+  // streams the page's <title> and meta tags into the body after </head> for any browser-like user agent. Matching every user
+  // agent here makes Next send the metadata inside the head, as it does on the static build. Page text is not changed.
+  htmlLimitedBots: '.*',
   async redirects() {
     return [
       // Old query-string theme addresses (?page=, ?sort=) redirect in src/middleware.ts, which drops the query.
