@@ -104,13 +104,13 @@ describe('page copy, switch and cache class', () => {
     expect(page).toContain('Brick-Mas Bash, minus the guesswork');
     expect(page).toContain("lego.in&apos;s 23 to 27 December sale, with the real price on every set. If we can&apos;t see a price, we don&apos;t print one.");
   });
-  it('the Python mirror of the switch is off and matches the TypeScript value', () => {
+  it('the Python mirror of the switch is on and matches the TypeScript value', () => {
     const py = readPy(join(root, 'config/feature_flags.py'), 'utf8');
-    expect(py).toMatch(/"brickmas_bash_page": False,/);
-    expect(src('src/lib/feature-flags.ts')).toMatch(/brickmasBashPage: false,/);
+    expect(py).toMatch(/"brickmas_bash_page": True,/);
+    expect(src('src/lib/feature-flags.ts')).toMatch(/brickmasBashPage: true,/);
   });
-  it('the switch is off by default and the page is not found while it is off', () => {
-    expect(src('src/lib/feature-flags.ts')).toMatch(/brickmasBashPage: false,/);
+  it('the switch is on (approved D-2026-12-20-10) and the page is found while it is on', () => {
+    expect(src('src/lib/feature-flags.ts')).toMatch(/brickmasBashPage: true,/);
     expect(src('src/app/brickmas-bash/page.tsx')).toContain('if (!FEATURE_FLAGS.brickmasBashPage) notFound();');
   });
   it('the sitemap lists the page only while the switch is on', () => {

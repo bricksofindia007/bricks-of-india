@@ -161,8 +161,8 @@ FEATURE_FLAGS = {
     # The share card image (wishlist and collection, option A). Off until the owner has seen it on staging. Off = no card.
     # Mirrored in src/lib/feature-flags.ts (shareCardImage); keep in sync.
     "share_card_image": False,
-    # Brick-Mas Bash page (D-2026-12-20-05): /brickmas-bash is not found and is left out of the sitemap while off.
+    # Brick-Mas Bash page (D-2026-12-20-05): /brickmas-bash is live and listed in the sitemap while on; not found and left out when off.
     # Mirrored in src/lib/feature-flags.ts (brickmasBashPage); keep in sync.
-    "brickmas_bash_page": False,
+    "brickmas_bash_page": True,
     # The two duplicate-review redirects are switched in config/review-redirect-switch.json (next.config.mjs reads it).
 }
