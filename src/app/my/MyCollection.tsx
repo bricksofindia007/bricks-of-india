@@ -256,7 +256,7 @@ function MyCollectionView() {
       {ready && tab === 'owned' && <CollectionShare kind="collection" count={owned.length} imageUrls={owned.map((o) => o.image_url ?? null)} />}
 
       {ready && tab === 'wish' && FEATURE_FLAGS.accountsEnabled && session === 'signed-out' && (
-        <p className="text-sm text-gray-600 mb-4">{VOICE.guestWishlistNote}</p>
+        <p className="text-sm text-gray-600 mb-4"><Link href="/auth" className="underline">{VOICE.guestWishlistNote}</Link></p>
       )}
 
       {ready && tab === 'wish' && (
@@ -292,7 +292,7 @@ function MyCollectionView() {
       )}
 
       {ready && tab === 'owned' && FEATURE_FLAGS.accountsEnabled && session === 'signed-out' && (
-        <p className="text-sm text-gray-600 mb-4">{VOICE.guestCollectionNote}</p>
+        <p className="text-sm text-gray-600 mb-4"><Link href="/auth" className="underline">{VOICE.guestCollectionNote}</Link></p>
       )}
 
       {ready && tab === 'owned' && (
