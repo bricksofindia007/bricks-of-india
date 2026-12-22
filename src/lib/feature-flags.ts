@@ -135,7 +135,7 @@ export const FEATURE_FLAGS = {
   privacyRequestOption: false,
   // Share control on Lab tools and Minifig HQ (share plan, 23 Oct 2026). Off: no control is shown and nothing is sent.
   // Mirrored in config/feature_flags.py (share_enabled); keep both in sync by hand.
-  shareEnabled: false,
+  shareEnabled: true,
   // Guest wishlist view at /wishlist (order 1560). Off: the page is not found and the guest view's price read is not served.
   // Shows the sets the visitor hearted in this browser only; no account, nothing stored on our side. Mirrored in config/feature_flags.py (guest_wishlist_page); keep in sync.
   guestWishlistPage: true,
@@ -155,7 +155,7 @@ export const FEATURE_FLAGS = {
   unpricedSetsHidden: true,
   // The share card image (wishlist and collection, option A). Off until the owner has seen it on staging. Off = no card.
   // Mirrored in config/feature_flags.py (share_card_image); keep in sync.
-  shareCardImage: false,
+  shareCardImage: true,
   // The Brick-Mas Bash page (/brickmas-bash, lego.in's 23 to 27 Dec sale, real prices only; D-2026-12-20-05). Off = the route
   // is not found and it is left out of the sitemap. Built behind this switch; the owner approved the copy in staging (D-2026-12-20-10).
   brickmasBashPage: true,

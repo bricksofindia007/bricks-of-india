@@ -19,9 +19,9 @@ const SHARE_FILES = [
 ];
 
 describe('flag mirror', () => {
-  it('shareEnabled is off in TypeScript and in the Python mirror', () => {
-    expect(FEATURE_FLAGS.shareEnabled).toBe(false);
-    expect(read('config/feature_flags.py')).toMatch(/"share_enabled":\s*False/);
+  it('shareEnabled is on in TypeScript and in the Python mirror (order 30 part A)', () => {
+    expect(FEATURE_FLAGS.shareEnabled).toBe(true);
+    expect(read('config/feature_flags.py')).toMatch(/"share_enabled":\s*True/);
   });
   it('shareEnabled() is false unless exactly true', () => {
     expect(shareEnabled({ shareEnabled: false })).toBe(false);
