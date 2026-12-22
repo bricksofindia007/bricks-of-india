@@ -26,7 +26,8 @@ import { SetImage } from '@/components/sets/SetImage';
 import { JsonLd } from '@/components/JsonLd';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { buildProductSchema, buildFAQSchema } from '@/lib/schemas';
-import { getStores, storeLabels } from '@/lib/stores';
+import { getStores, requireEnabledStoreIds, storeLabels } from '@/lib/stores';
+import { keepEnabled } from '@/lib/store-filter';
 import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor, setAddress } from '@/lib/set-slug';
 import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
@@ -84,13 +85,14 @@ const readRpc = (setNumber: string, slug: string) =>
 const readPriceSide = (setNumber: string) =>
   storedCache(async () => {
     const sb = createServerClient();
+    const enabled = await requireEnabledStoreIds();
     const [sp, sum] = await Promise.all([
       sb.from('store_prices').select('*').eq('set_id', setNumber).order('store_id'),
       sb.from('set_price_summary').select('*').eq('set_id', setNumber).maybeSingle(),
     ]);
     if (sp.error) throw sp.error;
     if (sum.error) throw sum.error;
-    return { store_prices: sp.data ?? [], summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null, at: new Date().toISOString() };
+    return { store_prices: keepEnabled(sp.data ?? [], enabled), summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null, at: new Date().toISOString() };
   }, ['set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
 
 // A1: which catalogue set a slug names, when its first "-" segment isn't it (set numbers that

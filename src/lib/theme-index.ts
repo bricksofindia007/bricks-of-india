@@ -1,3 +1,5 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { requireEnabledStoreIds } from '@/lib/stores';
 // The whole list of a theme's sets, read a page at a time, with each set's lowest in-stock price. It is the input to
 // the theme page's sort and paging, so it covers every set in the theme, not the first 200 of them.
 import { createServerClient } from '@/lib/supabase';
@@ -21,6 +23,7 @@ const PRICE_CHUNK = 100;
 /** Read the theme's sets (name match plus mapped subthemes, merged) and their lowest in-stock prices. */
 export async function loadThemeIndex(themeName: string, slug: string): Promise<ThemeIndex> {
   const supabase = createServerClient();
+  const enabled = await requireEnabledStoreIds();
   const mapped = rawThemesFor(slug);
 
   // The order includes set_number as a tiebreak, so pages do not shift between reads when years tie.
@@ -50,12 +53,12 @@ export async function loadThemeIndex(themeName: string, slug: string): Promise<T
   const ids = rows.map((r) => r.set_number);
   for (let i = 0; i < ids.length; i += PRICE_CHUNK) {
     const chunk = ids.slice(i, i + PRICE_CHUNK);
-    const prices = await fetchAllRows<{ set_id: string; price_inr: number | null; in_stock: boolean }>((from, to) =>
-      supabase.from('store_prices').select('id, set_id, price_inr, in_stock')
+    const prices = await fetchAllRows<{ set_id: string; store_id: string; price_inr: number | null; in_stock: boolean }>((from, to) =>
+      supabase.from('store_prices').select('id, set_id, store_id, price_inr, in_stock')
         .in('set_id', chunk)
         .order('id', { ascending: true })
         .range(from, to));
-    for (const p of prices) {
+    for (const p of keepEnabled(prices, enabled)) {
       if (!p.in_stock || !p.price_inr) continue;
       const cur = bestPrice[p.set_id];
       if (cur === undefined || p.price_inr < cur) bestPrice[p.set_id] = p.price_inr;

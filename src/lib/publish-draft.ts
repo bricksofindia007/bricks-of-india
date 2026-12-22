@@ -5,6 +5,7 @@ import { resolveDisclaimerVariant, disclaimerTextFor, addUnlistedDisclaimerLine,
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AFFILIATE_NOTE } from './affiliate-disclosure';
 import { storeDisplayName } from './store-display-names';
+import { requireEnabledStoreIdsFrom } from './store-filter';
 
 const TOYCRA = storeDisplayName('toycra');
 const LEGO_IN = storeDisplayName('mybrickhouse');
@@ -862,9 +863,13 @@ async function bothStoresDetail(supabase: SupabaseClient, productUrl: string): P
     const { data: hit } = await supabase.from('store_prices').select('set_id, store_id').eq('product_url', productUrl).limit(1);
     const row = hit?.[0] as { set_id: string; store_id: string } | undefined;
     if (!row || (row.store_id !== 'toycra' && row.store_id !== 'mybrickhouse')) return {};
+    const enabledStores = await requireEnabledStoreIdsFrom(supabase);
+    if (!enabledStores.includes(row.store_id)) return {};
     const featured = row.store_id as 'toycra' | 'mybrickhouse';
     const other = featured === 'toycra' ? 'mybrickhouse' : 'toycra';
-    const { data: o } = await supabase.from('store_prices').select('price_inr, in_stock').eq('set_id', row.set_id).eq('store_id', other).limit(1);
+    const { data: o } = enabledStores.includes(other)
+      ? await supabase.from('store_prices').select('price_inr, in_stock').eq('set_id', row.set_id).eq('store_id', other).limit(1)
+      : { data: null };
     const op = o?.[0] as { price_inr: number | null; in_stock: boolean | null } | undefined;
     return { featured_store: featured, ...(op?.price_inr ? { other_price_inr: Number(op.price_inr), other_in_stock: op.in_stock !== false } : {}) };
   } catch {

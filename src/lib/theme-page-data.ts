@@ -1,3 +1,5 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { enabledStoreIds } from '@/lib/stores';
 // The data behind one theme page: the sort and the page, read from the cached theme index, then the page's own rows.
 // Shared by every theme route, so the four address shapes read the same way.
 import { createServerClient } from '@/lib/supabase';
@@ -41,6 +43,7 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
 
     // Prices for this page only. Without them the cards show no price (as before); the page itself still renders.
     const storePricesBySet = new Map<string, any[]>();
+    const enabled = await enabledStoreIds();
     try {
       const storePrices = await fetchAllRows<any>((from, to) =>
         supabase
@@ -49,7 +52,7 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
           .in('set_id', pageNums)
           .order('id', { ascending: true })
           .range(from, to));
-      for (const sp of storePrices) {
+      for (const sp of keepEnabled(storePrices, enabled)) {
         if (!storePricesBySet.has(sp.set_id)) storePricesBySet.set(sp.set_id, []);
         storePricesBySet.get(sp.set_id)!.push({
           id: sp.id,

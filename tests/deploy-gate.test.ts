@@ -276,3 +276,42 @@ describe('counts become per-response records', () => {
     expect(errorRateFromResponses([])).toBeNull();
   });
 });
+
+describe('evaluateGate: owner-approved direct release (D-2026-12-22-10)', () => {
+  it('passes with the checks green and a typed rollback version, with no measurement, and logs the release', () => {
+    const r = evaluateGate({ ...base(), evidence: null, directRelease: true });
+    expect(r.ok).toBe(true);
+    expect(r.overridden).toBe(false);
+    expect(r.log).toMatch(/OWNER-APPROVED DIRECT RELEASE/);
+    expect(r.log).toMatch(/rollback to 34faed19/);
+  });
+
+  it('skips only the measurement: a bad measurement does not block it', () => {
+    const bad = { ...goodEvidence(), cpu_median_ms: 999 };
+    expect(evaluateGate({ ...base(), evidence: bad, directRelease: true }).ok).toBe(true);
+  });
+
+  it('a required check that is not green still blocks it', () => {
+    const runs = green().map((r) => (r.name === 'snapshot-tests' ? { ...r, conclusion: 'failure' } : r));
+    const r = evaluateGate({ ...base(), checkRuns: runs, evidence: null, directRelease: true });
+    expect(r.ok).toBe(false);
+    expect(r.failures.join(' ')).toMatch(/snapshot-tests/);
+  });
+
+  it('a missing check still blocks it', () => {
+    const r = evaluateGate({ ...base(), checkRuns: green().slice(1), evidence: null, directRelease: true });
+    expect(r.ok).toBe(false);
+  });
+
+  it('no rollback version typed at dispatch blocks it', () => {
+    for (const rollbackTarget of ['', '   ']) {
+      const r = evaluateGate({ ...base(), rollbackTarget, evidence: null, directRelease: true });
+      expect(r.ok, JSON.stringify(rollbackTarget)).toBe(false);
+      expect(r.failures.join(' ')).toMatch(/rollback version not typed/);
+    }
+  });
+
+  it('without the reason, the measurement is still required (unchanged)', () => {
+    expect(evaluateGate({ ...base(), evidence: null, directRelease: false }).ok).toBe(false);
+  });
+});

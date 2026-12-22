@@ -44,6 +44,15 @@ on:
         description: 'Required with an override: what is broken or exposed (20+ characters)'
         type: string
         default: ''
+      release_reason:
+        description: 'measured (default: staging measurement must pass) or owner-approved direct release (D-2026-12-22-10; skips only the staging measurement; the checks and the approval still apply)'
+        type: choice
+        options: [measured, owner-approved direct release]
+        default: measured
+      rollback_version:
+        description: 'Rollback version, typed from the live Cloudflare version at dispatch (never stored in the repo)'
+        type: string
+        required: true
 
 concurrency:
   group: deploy-cloudflare-production
@@ -72,7 +81,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           DEPLOY_SHA: ${{ github.sha }}
-          ROLLBACK_TARGET: 'a0a75538-1c7d-486d-8b07-2e45ec8775e0'
+          ROLLBACK_TARGET: ${{ inputs.rollback_version }}
+          RELEASE_REASON: ${{ inputs.release_reason }}
           EMERGENCY_CLASS: ${{ inputs.emergency_class }}
           EMERGENCY_REASON: ${{ inputs.emergency_reason }}
         run: node scripts/ci/deploy-gate.mjs
@@ -106,6 +116,13 @@ jobs:
           EMERGENCY_REASON: ${{ inputs.emergency_reason }}
         run: |
           echo "EMERGENCY OVERRIDE (${EMERGENCY_CLASS}) approved in the production environment: ${EMERGENCY_REASON}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Log the direct release (approved in the production environment)
+        if: inputs.release_reason == 'owner-approved direct release'
+        env:
+          ROLLBACK_VERSION: ${{ inputs.rollback_version }}
+        run: |
+          echo "OWNER-APPROVED DIRECT RELEASE: staging measurement skipped; rollback to ${ROLLBACK_VERSION}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@v5
 

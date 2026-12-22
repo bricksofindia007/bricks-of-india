@@ -57,3 +57,18 @@ export function storeLabels(stores: Store[]): Record<string, string> {
 export function storeLabel(labels: Record<string, string>, id: string): string {
   return labels[id] ?? id;
 }
+
+/** Ids of the stores with display_enabled = true, for filtering price rows (see keepEnabled in ./store-filter). Empty when the registry read fails, so nothing is shown (fails closed). */
+export async function enabledStoreIds(revalidate?: number): Promise<Set<string>> {
+  return new Set((await getStores(revalidate)).map((s) => s.id));
+}
+
+/**
+ * Same ids, for the pages that build a cached list. A failed or empty store list is an error here, so
+ * the list is never stored as "no prices" or as an empty sitemap; the last good copy keeps serving.
+ */
+export async function requireEnabledStoreIds(revalidate?: number): Promise<Set<string>> {
+  const ids = await enabledStoreIds(revalidate);
+  if (ids.size === 0) throw new Error('store list unavailable: no enabled stores read');
+  return ids;
+}
