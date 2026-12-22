@@ -37,7 +37,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install requests==2.32.3
+      - run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "article-judge-audit step 40" <<'QUIET'
+          pip install requests==2.32.3
+          QUIET
       - name: Judge
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -47,10 +50,16 @@ jobs:
           ARTICLE_JUDGE_LIMIT: ${{ inputs.limit }}
           ARTICLE_JUDGE_TOKEN_BUDGET: ${{ inputs.token_budget }}
           OUT_DIR: article-judge-out
-        run: python scripts/video/article_coherence.py
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Judge" <<'QUIET'
+          python scripts/video/article_coherence.py
+          QUIET
       - name: Store judge output (private boi-ops, B2)
         if: always()
         continue-on-error: true
         env:
           BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: bash scripts/ci/push-to-boi-ops.sh article-judge-out article-judge/${{ github.run_id }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Store judge output (private boi-ops, B2)" <<'QUIET'
+          bash scripts/ci/push-to-boi-ops.sh article-judge-out article-judge/${{ github.run_id }}
+          QUIET

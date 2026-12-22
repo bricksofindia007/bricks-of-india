@@ -30,13 +30,17 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm ci
+      - run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "topic-queue-rule step 33" <<'QUIET'
+          npm ci
+          QUIET
       - name: Run the rule
         env:
           EVENT_NAME: ${{ github.event_name }}
           APPLY_INPUT: ${{ inputs.apply }}
           APPLY_VARIABLE: ${{ vars.TOPIC_QUEUE_APPLY }}
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run the rule" <<'QUIET'
           if [ "$EVENT_NAME" = "schedule" ]; then
             APPLY="$APPLY_VARIABLE"
           else
@@ -47,3 +51,4 @@ jobs:
           else
             node scripts/ci/topic-queue-rule.mjs --backup=topic-queue-backup.json
           fi
+          QUIET

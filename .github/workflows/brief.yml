@@ -33,7 +33,10 @@ jobs:
       actions: read
       contents: read
     outputs:
-      run: ${{ steps.check.outputs.run }}
+      run: |
+        bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "brief step 36" <<'QUIET'
+        ${{ steps.check.outputs.run }}
+        QUIET
     steps:
       - uses: actions/checkout@v5
         with:
@@ -42,7 +45,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node scripts/ci/same-day-guard.mjs brief.yml "$GITHUB_RUN_ID" "${{ github.event_name }}" "${{ inputs.source }}" >> "$GITHUB_OUTPUT"
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "brief step 45" <<'QUIET'
+          node scripts/ci/same-day-guard.mjs brief.yml "$GITHUB_RUN_ID" "${{ github.event_name }}" "${{ inputs.source }}" >> "$GITHUB_OUTPUT"
+          QUIET
 
   brief:
     needs: [quota-gate, same-day]
@@ -64,7 +70,10 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
+          npm ci
+          QUIET
 
       - name: Send morning brief
         env:
@@ -73,4 +82,7 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           BRIEF_EMAIL: ${{ secrets.BRIEF_EMAIL }}
           GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
-        run: node scripts/morning-brief.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Send morning brief" <<'QUIET'
+          node scripts/morning-brief.mjs
+          QUIET

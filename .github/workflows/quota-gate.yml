@@ -54,7 +54,10 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm ci --ignore-scripts
+      - run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "quota-gate step 57" <<'QUIET'
+          npm ci --ignore-scripts
+          QUIET
       # Small state file (last egress figure, notice day). Restored from the most
       # recent run's cache; a miss only means no last figure and a possible repeat notice.
       - uses: actions/cache@v4
@@ -73,4 +76,7 @@ jobs:
           GITHUB_TOKEN:              ${{ github.token }}
           BOI_QUOTA_SIMULATE:        ${{ inputs.simulate }}
           QUOTA_STATE_FILE:          .quota-state/state.json
-        run: node scripts/quota-gate.mjs --job "${{ inputs.job }}" --needs "${{ inputs.needs }}"
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Evaluate quota guards" <<'QUIET'
+          node scripts/quota-gate.mjs --job "${{ inputs.job }}" --needs "${{ inputs.needs }}"
+          QUIET

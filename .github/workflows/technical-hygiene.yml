@@ -39,10 +39,16 @@ jobs:
           cache: 'npm'
 
       - name: Install Chromium
-        run: sudo apt-get install -y chromium-browser
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install Chromium" <<'QUIET'
+          sudo apt-get install -y chromium-browser
+          QUIET
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
+          npm ci
+          QUIET
 
       - name: Run technical hygiene checks
         env:
@@ -63,4 +69,7 @@ jobs:
           BRICKSET_API_KEY: ${{ secrets.BRICKSET_API_KEY }}
           REBRICKABLE_API_KEY: ${{ secrets.REBRICKABLE_API_KEY }}
           BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
-        run: npx tsx scripts/technical-hygiene.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run technical hygiene checks" <<'QUIET'
+          npx tsx scripts/technical-hygiene.mjs
+          QUIET

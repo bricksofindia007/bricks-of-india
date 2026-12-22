@@ -59,7 +59,10 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
+          npm ci
+          QUIET
 
       - name: Generate approved drafts
         env:
@@ -81,4 +84,6 @@ jobs:
           SMOKE_TEST: ${{ inputs.smoke_test && '1' || '' }}
           GEMINI_API_KEY: ${{ inputs.smoke_test && 'smoke_test_invalid_key_force_400' || secrets.GEMINI_API_KEY }}
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Generate approved drafts" <<'QUIET'
           npx tsx scripts/generate-approved-drafts.ts --limit "$RUN_LIMIT"
+          QUIET
