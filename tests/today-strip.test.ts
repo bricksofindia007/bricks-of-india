@@ -44,7 +44,7 @@ describe('today strip: line', () => {
 });
 
 describe('today strip: flag', () => {
-  it('is on in TypeScript and in the Python mirror (order 30 part D)', () => {
+  it('is on in TypeScript and in the Python mirror', () => {
     expect(FEATURE_FLAGS.todayStripHomepage).toBe(true);
     const py = readFileSync(join(__dirname, '..', 'config/feature_flags.py'), 'utf8');
     expect(py).toMatch(/"today_strip_homepage":\s*True/);
