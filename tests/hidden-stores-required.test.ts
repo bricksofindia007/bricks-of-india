@@ -1,4 +1,4 @@
-// A failed or empty store list is an error on the cached list pages and the article pipelines, never "no prices" (ORDER 35 C1).
+// A failed or empty store list is an error on the cached list pages and the article pipelines, never "no prices".
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

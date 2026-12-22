@@ -3,7 +3,7 @@ type StoreReader = { from: (table: string) => any };
 
 /**
  * Ids of the enabled stores, read with the caller's client (for the article pipelines, which are not Next pages).
- * A read error or an empty list throws, so nothing is written from a missing store list (ORDER 35 C1).
+ * A read error or an empty list throws, so nothing is written from a missing store list.
  */
 export async function requireEnabledStoreIdsFrom(sb: StoreReader): Promise<string[]> {
   const { data, error } = await sb.from('stores').select('id').eq('display_enabled', true);

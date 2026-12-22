@@ -69,7 +69,7 @@ describe('visitor price reads keep only enabled stores', () => {
   for (const f of READ_SITES) {
     it(f, () => {
       const s = read(f);
-      // brickmas-bash checks its one store directly (enabled.has) and imports no filter (ORDER 35 C1 d).
+      // brickmas-bash checks its one store directly (enabled.has) and imports no filter.
       if (f !== 'src/app/brickmas-bash/page.tsx') expect(s).toContain("from '@/lib/store-filter'");
       expect(s).toMatch(/(requireEnabledStoreIds|enabledStoreIds)\(\)/);
       expect(s).toMatch(/keepEnabled\(|enabled\.has\(BRICKMAS_STORE_ID\)/);
