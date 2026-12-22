@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pickTodayDeal, todayLine } from '@/lib/today-strip';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import type { SetPriceSummary } from '@/lib/price-summary';
@@ -42,7 +44,23 @@ describe('today strip: line', () => {
 });
 
 describe('today strip: flag', () => {
-  it('is off by default', () => {
-    expect(FEATURE_FLAGS.todayStripHomepage).toBe(false);
+  it('is on in TypeScript and in the Python mirror', () => {
+    expect(FEATURE_FLAGS.todayStripHomepage).toBe(true);
+    const py = readFileSync(join(__dirname, '..', 'config/feature_flags.py'), 'utf8');
+    expect(py).toMatch(/"today_strip_homepage":\s*True/);
+  });
+  it('adds no database read: the pick reads the deals the homepage already loads', () => {
+    const page = readFileSync(join(__dirname, '..', 'src/app/page.tsx'), 'utf8');
+    expect(page).toMatch(/todayPick: FEATURE_FLAGS\.todayStripHomepage \? pickTodayDeal\(topDeals\) : null/);
+    expect(page).not.toMatch(/from\('[a-z_]*today/);
+  });
+  it('hides itself when no deal is in stock, and when the set is not in the loaded sets', () => {
+    expect(pickTodayDeal([deal({ in_stock_store_count: 0 })])).toBeNull();
+    const page = readFileSync(join(__dirname, '..', 'src/app/page.tsx'), 'utf8');
+    expect(page).toMatch(/if \(!s\) return null;/);
+  });
+  it('store names come from the store list (storeName), not from the ids', () => {
+    const page = readFileSync(join(__dirname, '..', 'src/app/page.tsx'), 'utf8');
+    expect(page).toMatch(/todayPick\.store_ids\.map\(\(id: string\) => storeName\(id\)\)/);
   });
 });

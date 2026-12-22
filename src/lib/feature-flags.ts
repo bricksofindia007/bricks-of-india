@@ -109,7 +109,7 @@ export const FEATURE_FLAGS = {
   myCollectionHearts: true,
   myCollectionPage: false,
   // "Today in LEGO India" homepage strip (release 6, D-2026-12-18-01). Off: shown only when switched on.
-  todayStripHomepage: false,
+  todayStripHomepage: true,
   // The Minifigures tab on My Collection. Off at launch (owner decision D-2026-10-29-04: sets only). The code is kept.
   myCollectionFigures: false,
 
