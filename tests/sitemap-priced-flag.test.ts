@@ -39,7 +39,7 @@ async function sitemapWithFlag(flag: boolean) {
   vi.resetModules();
   const { db, calls } = fakeDb();
   vi.doMock('@/lib/supabase', () => ({ createServerClient: () => db }));
-  vi.doMock('@/lib/stores', () => ({ enabledStoreIds: async () => new Set(['mybrickhouse']) }));
+  vi.doMock('@/lib/stores', () => ({ enabledStoreIds: async () => new Set(['mybrickhouse']), requireEnabledStoreIds: async () => new Set(['mybrickhouse']) }));
   vi.doMock('@/lib/feature-flags', () => ({ FEATURE_FLAGS: { unpricedSetsHidden: flag, thinThemeNoindex: false } }));
   const mod = await import('../src/app/sitemap');
   const entries = await mod.default();
@@ -71,7 +71,7 @@ describe('sitemap: priced-set rule behind its flag (order 0840)', () => {
   it('pricedOnly keeps exactly the sets with a positive store price', async () => {
     vi.resetModules();
     const { db } = fakeDb();
-    vi.doMock('@/lib/stores', () => ({ enabledStoreIds: async () => new Set(['mybrickhouse']) }));
+    vi.doMock('@/lib/stores', () => ({ enabledStoreIds: async () => new Set(['mybrickhouse']), requireEnabledStoreIds: async () => new Set(['mybrickhouse']) }));
     const mod = await import('../src/app/sitemap');
     const kept = await mod.pricedOnly(db as any, SETS);
     expect(kept.map((s) => s.set_number)).toEqual(['10001']);

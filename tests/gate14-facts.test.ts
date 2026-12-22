@@ -11,10 +11,12 @@ function fakeSb(tables: Record<string, unknown>, updateError: { code?: string; m
       calls.push(rec);
       const q: any = {
         select: () => q, eq: (c: string, v: string) => { rec.filters.push(`${c}=${v}`); return q; },
+        in: (c: string) => { rec.filters.push(`in(${c})`); return q; },
         or: (f: string) => { rec.filters.push(`or(${f})`); return q; },
         update: (u: unknown) => { rec.update = u; return q; },
         maybeSingle: () => Promise.resolve({ data: tables[table] ?? null, error: null }),
-        then: (res: (v: unknown) => void) => res(rec.update ? { error: updateError } : { data: tables[table] ?? [], error: null }),
+        // The store registry (display-enabled stores) is read the same way in every fake unless a test gives its own.
+        then: (res: (v: unknown) => void) => res(rec.update ? { error: updateError } : { data: tables[table] ?? (table === 'stores' ? [{ id: 'mybrickhouse' }, { id: 'toycra' }] : []), error: null }),
       };
       return q;
     },

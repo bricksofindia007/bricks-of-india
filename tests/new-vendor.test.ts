@@ -18,16 +18,27 @@ import { prePublishAutoFix, priceLineStores } from '../src/lib/publish-draft';
 
 const NAME = 'Testmart Shop';
 
+// Fake client: the store registry read and price rows read with .in() on the enabled store ids.
+function storeDb(rows: Record<string, unknown>[], enabled: string[]) {
+  return {
+    from(table: string) {
+      let data: any[] = table === 'stores' ? enabled.map((id) => ({ id })) : rows;
+      const q: any = {
+        select: () => q,
+        eq: () => q,
+        in: (col: string, vals: string[]) => { data = data.filter((r) => vals.includes(r[col] as string)); return q; },
+        then: (res: (v: unknown) => void) => res({ data, error: null }),
+      };
+      return q;
+    },
+  };
+}
+
 /** Each place that lists or renders stores, run with the fictional store. true = the store name appears. */
 async function survey(): Promise<Record<string, boolean>> {
-  const sb = {
-    from: () => ({
-      select: () => ({
-        eq: async () => ({ data: [{ store_id: 'testmart', price_inr: 1000, in_stock: true }] }),
-      }),
-    }),
-  } as never;
-  const india = await buildIndiaPriceContext(sb, '10307', 'Eiffel Tower');
+  // The fictional store is switched on in the registry here (a new vendor that is listed); a store that is not listed is left out.
+  const sb = storeDb([{ store_id: 'testmart', price_inr: 1000, in_stock: true }], ['mybrickhouse', 'toycra', 'testmart']);
+  const india = await buildIndiaPriceContext(sb as never, '10307', 'Eiffel Tower');
   return {
     'utils: setMetaDescription (set meta text)': setMetaDescription('X').includes(NAME),
     'generate-body: India price lines': india.includes(NAME),
