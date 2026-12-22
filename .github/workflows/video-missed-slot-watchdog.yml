@@ -51,7 +51,10 @@ jobs:
       - name: Install Python dependencies
         # Only what missed_slot_watchdog.py -> cadence/notifier/secrets_util
         # import; pins match scripts/video/requirements.txt.
-        run: pip install supabase python-dotenv resend==0.7.0
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install Python dependencies" <<'QUIET'
+          pip install supabase python-dotenv resend==0.7.0
+          QUIET
 
       - name: Check yesterday's slots (IST) for both pipelines
         working-directory: scripts/video
@@ -60,8 +63,10 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check yesterday's slots (IST) for both pipelines" <<'QUIET'
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
             python missed_slot_watchdog.py --dry-run
           else
             python missed_slot_watchdog.py
           fi
+          QUIET

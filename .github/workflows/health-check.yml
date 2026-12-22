@@ -29,7 +29,10 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
+          npm ci
+          QUIET
 
       - name: Run health checks
         env:
@@ -41,4 +44,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           YOUTUBE_CLIENT_SECRETS: ${{ secrets.YOUTUBE_CLIENT_SECRETS }}
           ALERT_TEST: ${{ inputs.alert_test }}
-        run: node scripts/health-check.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run health checks" <<'QUIET'
+          node scripts/health-check.mjs
+          QUIET

@@ -37,13 +37,19 @@ jobs:
       - name: Newest price per store must be under 36 hours old
         id: age
         continue-on-error: true
-        run: node scripts/store-age-check.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Newest price per store must be under 36 hours old" <<'QUIET'
+          node scripts/store-age-check.mjs
+          QUIET
 
       # The failure alert imports the mail package, which this job did not install (its run failed with
       # "Cannot find package 'resend'" on 7 Nov). Install it only when the alert is needed.
       - name: Install packages for the failure alert
         if: steps.age.outcome == 'failure'
-        run: npm ci --no-audit --no-fund
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install packages for the failure alert" <<'QUIET'
+          npm ci --no-audit --no-fund
+          QUIET
 
       - name: Send failure alert
         if: steps.age.outcome == 'failure'
@@ -54,11 +60,16 @@ jobs:
           WORKFLOW_NAME:  store-age-daily
           STEP_OUTCOMES:  '{"Newest price per store must be under 36 hours old": "${{ steps.age.outcome }}"}'
           EXTRA_DETAIL:   'A store has had no new price for more than 36 hours. Check the scrape runs for that store and the store site.'
-        run: node scripts/workflow-failure-notify.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Send failure alert" <<'QUIET'
+          node scripts/workflow-failure-notify.mjs
+          QUIET
 
       # The age step continues on error so the alert above still runs. This last step makes the run red.
       - name: Fail the run when a store is too old
         if: steps.age.outcome == 'failure'
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fail the run when a store is too old" <<'QUIET'
           echo "::error::a store has no price newer than 36 hours; alert email already sent"
           exit 1
+          QUIET
