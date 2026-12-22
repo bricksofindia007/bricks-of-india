@@ -64,7 +64,7 @@ export async function enabledStoreIds(revalidate?: number): Promise<Set<string>>
 }
 
 /**
- * Same ids, for the pages that build a cached list . A failed or empty store list is an error here, so
+ * Same ids, for the pages that build a cached list. A failed or empty store list is an error here, so
  * the list is never stored as "no prices" or as an empty sitemap; the last good copy keeps serving.
  */
 export async function requireEnabledStoreIds(revalidate?: number): Promise<Set<string>> {
