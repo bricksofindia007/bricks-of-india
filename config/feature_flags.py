@@ -164,5 +164,7 @@ FEATURE_FLAGS = {
     # Brick-Mas Bash page (D-2026-12-20-05): /brickmas-bash is live and listed in the sitemap while on; not found and left out when off.
     # Mirrored in src/lib/feature-flags.ts (brickmasBashPage); keep in sync.
     "brickmas_bash_page": True,
+    # "Today in LEGO India" homepage strip (release 6, D-2026-12-18-01). Off: no strip. Mirrored in src/lib/feature-flags.ts (todayStripHomepage); keep in sync.
+    "today_strip_homepage": True,
     # The two duplicate-review redirects are switched in config/review-redirect-switch.json (next.config.mjs reads it).
 }
