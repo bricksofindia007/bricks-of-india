@@ -18,9 +18,11 @@ import { LabStrip } from '@/components/ui/LabStrip';
 import { BRAND, MASCOTS, THEMES } from '@/lib/brand';
 import { supabaseRead as supabase, createServerClient } from '@/lib/supabase';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
-import { getDeals } from '@/lib/price-summary';
+import { getDeals, storeName } from '@/lib/price-summary';
 import { SaleBanner } from '@/components/sales/SaleBanner';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
+import { pickTodayDeal, todayLine } from '@/lib/today-strip';
 
 export const revalidate = 86400; // re-fetch from Supabase at most once a day
 // Supabase reads here expire hourly via per-read `next.revalidate`
@@ -124,6 +126,7 @@ async function getHomepageData() {
   return {
     sets,
     dealSummaries,
+    todayPick: FEATURE_FLAGS.todayStripHomepage ? pickTodayDeal(topDeals) : null,
     reviews: reviewsRes.status === 'fulfilled' ? (reviewsRes.value.data || []) : [],
     news: newsRes.status === 'fulfilled' ? ((newsRes.value.data as any[]) || []).map(toNewsCard) : [],
     guides: guideCards,
@@ -137,7 +140,7 @@ async function getHomepageData() {
 }
 
 export default async function HomePage() {
-  const { sets, dealSummaries, reviews, news, guides, featuredVideos, setsCount, newsCount, reviewsCount, dealCount, cmfCount } = await getHomepageData();
+  const { sets, dealSummaries, todayPick, reviews, news, guides, featuredVideos, setsCount, newsCount, reviewsCount, dealCount, cmfCount } = await getHomepageData();
 
   return (
     <div className="bg-white">
@@ -341,6 +344,18 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {todayPick && (() => {
+        const s = sets.find((x: any) => x.set_number === todayPick.set_id);
+        if (!s) return null;
+        return (
+          <section className="pt-10 px-4">
+            <div className="max-w-site mx-auto">
+              <p className="font-body text-dark text-lg">{todayLine(todayPick, s.name, todayPick.store_ids.map((id: string) => storeName(id)))}</p>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* LATEST DEALS */}
       {sets.length > 0 && (

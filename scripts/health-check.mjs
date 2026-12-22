@@ -1,4 +1,4 @@
-/**
+﻿/**
  * BOI Health Check — runs nightly at 02:30 UTC (08:00 IST)
  * Sends one email per failed check via Resend. Silence = green.
  */
@@ -10,12 +10,13 @@ import { fileURLToPath } from 'url';
 import { estimateCycleUsage, EGRESS_QUOTA_GB, LOG_INGEST_QUOTA_GB } from './lib/capacity-estimate.mjs';
 import { egressAlertDecision } from './lib/egress-alert.mjs';
 import { sendAlert } from './lib/alert.mjs';
-import { socialCauses, alertDecision, SOCIAL_WORKFLOW, SOCIAL_SUCCESS_MAX_HOURS } from './lib/social-alerts.mjs';
+import { socialCauses, alertDecision, postingOnFromWorkflow, SOCIAL_WORKFLOW, SOCIAL_SUCCESS_MAX_HOURS } from './lib/social-alerts.mjs';
 import { zeroArticleAlert } from './lib/zero-article.mjs';
 import { LIMITS } from './lib/quota-guard.mjs';
 import { causeAlert } from './lib/cause-alert.mjs';
 import { sendAlertChecked } from './lib/alert.mjs';
 import { alertTestRequested, alertTestMessage } from './lib/alert-test.mjs';
+import { freshnessCheck, REVIEW_MAX_DAYS, PRICE_MAX_HOURS } from './lib/freshness.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -44,6 +45,23 @@ const BRIEF_EMAIL       = (process.env.BRIEF_EMAIL ?? '').replace(/^﻿/, '').tr
 // address from local test runs (see BOI_MASTER_TRACKER.md this date).
 const IS_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
 const FORCE_REAL_ALERTS = process.env.FORCE_REAL_ALERTS === 'true';
+// The social switch is the state of the weekly social workflow in GitHub (social-automation.yml): 'active' means posting is on,
+// anything else (disabled_manually, and so on) means posting is on hold. A failed read leaves posting on (scripts/lib/social-alerts.mjs).
+async function readSocialPostingOn() {
+  const repo = process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india';
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) return postingOnFromWorkflow({ ok: false, error: 'GITHUB_TOKEN not set' });
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${SOCIAL_WORKFLOW}`, {
+      headers: { Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' },
+    });
+    if (!res.ok) return postingOnFromWorkflow({ ok: false, error: `HTTP ${res.status}` });
+    const json = await res.json();
+    return postingOnFromWorkflow({ ok: true, state: json.state });
+  } catch (e) {
+    return postingOnFromWorkflow({ ok: false, error: e.message });
+  }
+}
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
@@ -147,6 +165,56 @@ try {
   );
 }
 
+// ── Checks 2a and 2b: reviews (newest published review > 10 days) and store prices (newest scrape > 30 hours) ──
+// One single-row read each per nightly run. A failed read is reported as unknown (infra email, alert state
+// left as it was); it is never reported as fine (G14). Stale or empty fires the cause alert once, then clears once.
+async function freshnessAlarm(name, r, { label, threshold, subject, body }) {
+  if (r.state === 'unknown') {
+    console.error(`[${name}] freshness check failed: ${r.error ?? 'value is not a date'}`);
+    failures.push(`${name}-check-error`);
+    await sendAlert(
+      `🔥 [BOI INFRA FAILURE] — ${label} freshness check crashed`,
+      `The ${label} freshness read failed (this is not a normal staleness alert): ${r.error ?? 'the newest value is not a date'}\n\nThe ${label} freshness state is unknown until this is fixed. Investigate scripts/health-check.mjs.`
+    );
+    return;
+  }
+  const firing = r.state === 'stale' || r.state === 'empty';
+  console.log(`[${name}] ${label} freshness: ${r.state}${r.age == null ? '' : `, newest ${r.age.toFixed(1)} ${threshold.unit} old`}`);
+  await causeAlert(sb, `${name}-stale`, firing, {
+    onFiring: () => sendAlertChecked(`⚠️ BOI Health Alert — ${label} ${subject}`, body(r)),
+    onCleared: () => sendAlertChecked(`✅ BOI Health — ${label} is current again`, `The ${label} freshness limit (${threshold.text}) is met again.`),
+  });
+  if (firing) failures.push(`${name}-stale`);
+}
+
+const reviewsFresh = await freshnessCheck({
+  read: async () => {
+    const { data, error } = await sb.from('reviews').select('published_at').not('published_at', 'is', null)
+      .order('published_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.published_at ?? null;
+  },
+  maxAge: REVIEW_MAX_DAYS, unitMs: 86_400_000,
+});
+await freshnessAlarm('reviews', reviewsFresh, {
+  label: 'reviews', threshold: { text: '10 days', unit: 'days' }, subject: 'reviews stale',
+  body: (r) => `Newest published review is ${r.state === 'empty' ? 'missing (no published reviews)' : `${r.age.toFixed(1)} days old`}.\n\nThreshold: ${REVIEW_MAX_DAYS} days.\n\nCheck the review pipeline and /admin/pending.`,
+});
+
+const pricesFresh = await freshnessCheck({
+  read: async () => {
+    const { data, error } = await sb.from('store_prices').select('scraped_at')
+      .order('scraped_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.scraped_at ?? null;
+  },
+  maxAge: PRICE_MAX_HOURS, unitMs: 3_600_000,
+});
+await freshnessAlarm('prices', pricesFresh, {
+  label: 'store prices', threshold: { text: '30 hours', unit: 'hours' }, subject: 'prices stale',
+  body: (r) => `Newest store price check is ${r.state === 'empty' ? 'missing (no store prices)' : `${r.age.toFixed(1)} hours old`}.\n\nThreshold: ${PRICE_MAX_HOURS} hours (the price job runs daily).\n\nCheck the price job runs.`,
+});
+
 // ── Check 3: RADAR pipeline (> 25 hours = alert) ────────────────────────────
 try {
   const { data, error } = await sb
@@ -244,10 +312,10 @@ try {
   );
 }
 
-// Weekly social run (Mondays 12:00 IST) plus one day of margin, in hours. Used by Checks 6 and 6c.
+// Weekly social run (Mondays 09:10 IST) plus one day of margin, in hours. Used by Checks 6 and 6c.
 const SOCIAL_ATTEMPT_MAX_HOURS = 7 * 24 + 24;
 // Order 1580: facts for the social alerts, filled in by Checks 6, 6c and 9, sent once per cause before Check 10.
-const social = { ig: null, yt: null, workflow: null };
+const social = { ig: null, yt: null, workflow: null, postingOn: true };
 
 // ── Check 6: Instagram heartbeat ─────────────────────────────────────────────
 // Replaces the old hardcoded-expiry-date check (removed 2026-07-26 -- it never
@@ -255,7 +323,7 @@ const social = { ig: null, yt: null, workflow: null };
 // "expiring soon" alert every single day forever, regardless of actual token
 // state). Reads the same social_automation_heartbeat table Check 6c already
 // uses for YouTube -- real success/failure signal instead of a guessed date.
-// Primary alert  (192h): last_attempt_at stale -> workflow itself hasn't run. The workflow runs weekly, Mondays 12:00 IST
+// Primary alert  (192h): last_attempt_at stale -> workflow itself hasn't run. The workflow runs weekly, Mondays 09:10 IST
 // (social-automation.yml), so the limit is one week plus one day.
 // Secondary alert (SOCIAL_SUCCESS_MAX_HOURS, 192h): last_success_at stale -> workflow runs but IG never succeeds.
 // Widened from 72h to 120h 2026-07-26: live posted_sets history showed real,
@@ -361,7 +429,7 @@ try {
 }
 
 // ── Check 6c: YouTube heartbeat ──────────────────────────────────────────────
-// Primary alert  (192h): last_attempt_at stale → workflow itself hasn't run. Weekly run (Mondays 12:00 IST), one week plus one day.
+// Primary alert  (192h): last_attempt_at stale → workflow itself hasn't run. Weekly run (Mondays 09:10 IST), one week plus one day.
 // Secondary alert (SOCIAL_SUCCESS_MAX_HOURS, 192h): last_success_at stale → workflow runs but YouTube never succeeds.
 // Widened from 72h to 120h 2026-07-26 -- same false-positive shape as Check 4
 // (shared eligibility-gated posting cadence with Instagram), see Check 6 note.
@@ -510,7 +578,7 @@ try {
 
   const workflows = [
     { file: 'radar.yml',             label: 'RADAR pipeline',        maxAgeHours: 26 },
-    { file: 'social-automation.yml', label: 'Social automation',     maxAgeHours: 192 }, // weekly, Mondays 12:00 IST: one week plus one day (same limit as Checks 6 and 6c)
+    { file: 'social-automation.yml', label: 'Social automation',     maxAgeHours: 192 }, // weekly, Mondays 09:10 IST: one week plus one day (same limit as Checks 6 and 6c)
     { file: 'scrape-prices.yml',     label: 'Price scraper',         maxAgeHours: 26 },
     { file: 'generate-drafts.yml',   label: 'Batch generator',       maxAgeHours: 26 },
     // Added 2026-07-26 -- previously absent despite being two of the more
@@ -576,6 +644,8 @@ try {
     console.warn('[social] known-issues register unreadable; sending every social cause:', e.message);
   }
   const lastSent = {};
+  social.postingOn = await readSocialPostingOn();
+  console.log(`[social] posting ${social.postingOn ? 'on' : 'on hold (weekly workflow is not active): no social alert is emailed'}`);
   for (const c of socialCauses(social)) {
     const d = alertDecision(c, register, lastSent);
     console.log(`[social] ${c.key}: ${d.emit ? 'EMAIL' : 'not emailed'} (${d.reason})`);

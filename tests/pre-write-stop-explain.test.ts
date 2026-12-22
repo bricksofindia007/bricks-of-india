@@ -41,9 +41,14 @@ describe('explainHold: cause and action in plain words', () => {
     expect(h.action).toMatch(/approve one run/);
   });
 
-  it('the subject names the store and says nothing was written', () => {
+  it('a robots.txt hold names the change and the store in the subject, and says nothing was written', () => {
     const h = explainHold('mybrickhouse', POLICY_FAIL, 'lego.in');
-    expect(h.subject).toBe('[BOI] Prices paused for mybrickhouse: nothing was written');
+    expect(h.subject).toBe('[BOI] Prices paused for mybrickhouse: robots.txt changed, nothing was written');
+  });
+
+  it('a hold that is not a robots change keeps the generic subject', () => {
+    const h = explainHold('toycra', ['available share 40% moved > 25 points from the last approved 96%'], 'toycra.com');
+    expect(h.subject).toBe('[BOI] Prices paused for toycra: nothing was written');
   });
 
   it('never names internal tools, hashes or file paths in the cause or the action', () => {

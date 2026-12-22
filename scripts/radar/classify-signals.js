@@ -44,6 +44,7 @@
 require('dotenv').config({ path: '.env.local' });
 const { createClient } = require('@supabase/supabase-js');
 const { isFillerPattern } = require('./filler-patterns');
+const { buyerRelevance, newRelevanceContext, ADVENT_RE, WEEK_MS } = require('./buyer-relevance');
 const { isAutoApproveTier } = require('./auto-approve-policy');
 
 // ── CLI flags ─────────────────────────────────────────────────────────────────
@@ -132,6 +133,20 @@ async function fetchExistingUrls() {
   return seen;
 }
 
+// Advent titles from the last 7 days in news_articles and pending_drafts (draft or approved). Matched as the word
+// "advent" in code, so "Adventure" does not count. Throws if either read fails.
+async function fetchRecentAdventCount() {
+  const since = new Date(Date.now() - WEEK_MS).toISOString();
+  const news = await sb.from('news_articles').select('title').gte('published_at', since).limit(1000);
+  if (news.error) throw news.error;
+  const drafts = await sb.from('pending_drafts').select('source_title')
+    .in('status', ['draft', 'approved']).gte('created_at', since).limit(1000);
+  if (drafts.error) throw drafts.error;
+  const hits = (news.data ?? []).filter((r) => ADVENT_RE.test(r.title || ''))
+    .concat((drafts.data ?? []).filter((r) => ADVENT_RE.test(r.source_title || '')));
+  return hits.length;
+}
+
 async function writeDrafts(drafts) {
   // Plain insert — pre-filtering via fetchExistingUrls handles idempotency.
   // 23505 unique_violation is caught as a soft warning (race condition guard only).
@@ -178,6 +193,17 @@ async function writeDrafts(drafts) {
   const byFormat           = { news: 0, review: 0 };
   const drafts             = [];
   const fillerDrafts       = [];
+  // Advent limit across runs (see buyer-relevance.js). A failed read rejects every Advent title.
+  let recentAdvent = 0;
+  let adventCheckFailed = false;
+  try {
+    recentAdvent = await fetchRecentAdventCount();
+  } catch (err) {
+    adventCheckFailed = true;
+    console.warn(`[relevance] Advent check read failed; Advent titles will be rejected: ${err.message || err}`);
+  }
+  const relevanceCtx       = newRelevanceContext({ recentAdventFound: recentAdvent > 0, adventCheckFailed });
+  let countSkippedRelevance = 0;
 
   for (const sig of limited) {
     if (existingUrls.has(sig.url)) {
@@ -218,6 +244,24 @@ async function writeDrafts(drafts) {
       });
       if (VERBOSE || DRY_RUN) {
         console.log(`  [SKIP:filler] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
+      }
+      continue;
+    }
+
+    const relevance = buyerRelevance(sig, relevanceCtx);
+    if (!relevance.keep) {
+      countSkippedRelevance++;
+      fillerDrafts.push({
+        source_url          : sig.url,
+        source_title        : sig.title,
+        source_excerpt      : sig.body ? sig.body.slice(0, 500).trim() : null,
+        source_published_at : sig.published_at || null,
+        draft_format        : format,
+        status              : 'rejected',
+        discard_reason      : `buyer_relevance_skipped: ${relevance.reason}`,
+      });
+      if (VERBOSE || DRY_RUN) {
+        console.log(`  [SKIP:relevance] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}" -- ${relevance.reason}`);
       }
       continue;
     }
@@ -273,9 +317,9 @@ async function writeDrafts(drafts) {
 
   if (!DRY_RUN && fillerDrafts.length > 0) {
     await writeDrafts(fillerDrafts);
-    console.log(`Wrote ${fillerDrafts.length} filler-rejected rows to pending_drafts (status=rejected, discard_reason=filler_pattern_skipped).`);
+    console.log(`Wrote ${fillerDrafts.length} rejected rows to pending_drafts (status=rejected; discard_reason=filler_pattern_skipped or buyer_relevance_skipped).`);
   } else if (DRY_RUN && fillerDrafts.length > 0) {
-    console.log(`[DRY-RUN] Would write ${fillerDrafts.length} filler-rejected rows to pending_drafts.`);
+    console.log(`[DRY-RUN] Would write ${fillerDrafts.length} rejected rows to pending_drafts.`);
   }
 
   const dur = ((Date.now() - t0) / 1000).toFixed(1);
@@ -286,6 +330,7 @@ async function writeDrafts(drafts) {
     ` skipped_community=${countCommunity}` +
     ` below_threshold=${countBelowThreshold}` +
     ` skipped_filler=${countSkippedFiller}` +
+    ` skipped_relevance=${countSkippedRelevance}` +
     ` queued=${countQueued}` +
     ` (auto_approved=${countAutoApproved} needs_approval=${countQueued - countAutoApproved})` +
     ` (news=${byFormat.news} review=${byFormat.review})` +

@@ -5,6 +5,7 @@ import { storedCache } from '@/lib/no-storage-render';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { EXACT_NAME_MATCH, rawThemesFor } from '@/lib/themeMapping';
 import { fetchAllRows, mergeThemeRows } from '@/lib/theme-paging';
+import { cachedThemeIndex } from '@/lib/theme-index-cache';
 
 export type ThemeIndexRow = { set_number: string; year: number | null; pieces: number | null };
 
@@ -64,10 +65,14 @@ export async function loadThemeIndex(themeName: string, slug: string): Promise<T
   return { rows, bestPrice };
 }
 
-/** The cached index for a theme. Re-read at the price cadence, so a request does not re-read the whole theme. */
+/**
+ * The cached index for a theme. Re-read at the price cadence, so a request does not re-read the whole theme. The shared
+ * KV copy (theme-index-cache.ts, six hours) sits under the in-memory window, so a render that misses both reads KV, not
+ * the database, while the copy is fresh.
+ */
 export function getThemeIndex(themeName: string, slug: string): Promise<ThemeIndex> {
   return storedCache(
-    () => loadThemeIndex(themeName, slug),
+    () => cachedThemeIndex(slug, () => loadThemeIndex(themeName, slug)),
     ['theme-index', slug],
     { revalidate: READ_REVALIDATE_SECONDS },
   )();

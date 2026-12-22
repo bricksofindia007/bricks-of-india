@@ -23,6 +23,7 @@ const path    = require('path');
 const cheerio = require('cheerio');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { createClient }       = require('@supabase/supabase-js');
+const { setTagFault }        = require('./set-tag-guard');
 
 // ── CLI flags ─────────────────────────────────────────────────────────────────
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -217,7 +218,7 @@ function buildUserPrompt(draft, format, setNumber, fullBody) {
   const wordTarget    = { news: '300–400', review: '500–700', opinion: '400–500' }[format] || '300–400';
   const setLine       = setNumber
     ? `Set number : ${setNumber} (extracted from URL — include in title per format rules)`
-    : `Set number : NOT FOUND in URL — title should reference India context instead`;
+    : `Set number : NOT FOUND in URL — title should reference India context instead; do not write a set number, a year in parentheses, or the word "Set" in the title`;
   const contentLabel  = fullBody ? 'Full article body' : 'Excerpt (full body unavailable)';
   const contentText   = fullBody || draft.source_excerpt || draft.source_title || '(no content available)';
 
@@ -404,6 +405,9 @@ async function updateDraft(id, patch) {
       if (!rawText?.trim()) throw new Error('Gemini returned empty response');
 
       parsed = parseResponse(rawText);
+      // Set-tag guard (12 Dec 2026 fault): a title tag must be the set this draft was given.
+      const tagFault = setTagFault(parsed.title, setNum);
+      if (tagFault) throw new Error(`title set tag ${JSON.stringify(tagFault)} does not match set number ${setNum || 'NOT FOUND'}; draft not written`);
       const { body: finalBody, verdictSource } = ensureVerdictInBody(parsed.body, parsed.verdict);
       parsed.body      = finalBody;
       parsed.wordCount = finalBody.split(/\s+/).filter(Boolean).length;

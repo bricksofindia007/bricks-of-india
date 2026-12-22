@@ -108,6 +108,10 @@ export const FEATURE_FLAGS = {
   // Both off until launch. Mirrored in config/feature_flags.py; keep in sync.
   myCollectionHearts: true,
   myCollectionPage: false,
+  // "Today in LEGO India" homepage strip (release 6, D-2026-12-18-01). Off: shown only when switched on.
+  todayStripHomepage: false,
+  // The Minifigures tab on My Collection. Off at launch (owner decision D-2026-10-29-04: sets only). The code is kept.
+  myCollectionFigures: false,
 
   // Link tags for YouTube and Instagram links (placements list, 23 Oct 2026). On (release 4, owner 29 Nov 2026): the tags send click_youtube and click_instagram;
   // the links are unchanged. Mirrored in config/feature_flags.py; keep in sync.
@@ -152,4 +156,7 @@ export const FEATURE_FLAGS = {
   // The share card image (wishlist and collection, option A). Off until the owner has seen it on staging. Off = no card.
   // Mirrored in config/feature_flags.py (share_card_image); keep in sync.
   shareCardImage: false,
+  // The Brick-Mas Bash page (/brickmas-bash, lego.in's 23 to 27 Dec sale, real prices only; D-2026-12-20-05). Off = the route
+  // is not found and it is left out of the sitemap. Built behind this switch; the owner approved the copy in staging (D-2026-12-20-10).
+  brickmasBashPage: true,
 } as const;

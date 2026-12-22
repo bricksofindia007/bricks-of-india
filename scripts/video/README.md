@@ -4,8 +4,7 @@ Sandwich video generator: operator's recorded intro clip + AI middle (Ken
 Burns over product images + Gemini script read by an ElevenLabs voice clone)
 + operator's recorded outro. Daily, manual upload to IG Reels + YT Shorts.
 
-For the day-to-day operating flow (suggest → pick → render → upload → mark
-posted), see `docs/runbooks/VIDEO_PIPELINE.md`. This file is setup only.
+This file is setup only.
 
 ## Setup
 

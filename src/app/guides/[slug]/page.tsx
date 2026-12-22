@@ -8,6 +8,9 @@ import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
 import { supabase } from '@/lib/supabase';
 import { formatDate } from '@/lib/utils';
 import { JsonLd } from '@/components/JsonLd';
+import { answerBlockToShow, buildFaqSchema } from '@/lib/answer-block';
+import { AnswerBlockView } from '@/components/content/AnswerBlock';
+import { relatedFor, type RelatedCandidate } from '@/lib/related';
 import { buildArticleSchema } from '@/lib/schemas';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 
@@ -42,15 +45,33 @@ export default async function GuideArticlePage(props: Props) {
   const { data: guide } = await supabase.from('guides').select('*').eq('slug', params.slug).single();
   if (!guide) notFound();
 
-  const { data: related } = await supabase
+  // Step 4 (D-2026-11-30-03): up to four published guides in the same category, newest first, never this guide.
+  const { data: relatedRows } = await supabase
     .from('guides')
     .select('id, slug, title, excerpt, category, read_time_minutes, published_at')
     .eq('category', guide.category)
+    .not('published_at', 'is', null)
     .neq('slug', params.slug)
-    .limit(3);
+    .order('published_at', { ascending: false })
+    .limit(8);
+  const guideCandidates: Array<RelatedCandidate & { row: any }> = (relatedRows ?? []).map((r: any) => ({
+    kind: 'guide',
+    slug: r.slug,
+    published: true,
+    published_at: r.published_at,
+    set_numbers: [],
+    tags: r.category ? [r.category] : [],
+    row: r,
+  }));
+  const related = relatedFor(
+    { kind: 'guide', slug: params.slug, set_numbers: [], tags: guide.category ? [guide.category] : [] },
+    guideCandidates,
+    4,
+  ).map((x) => x.row);
 
   return (
     <div className="bg-white min-h-screen">
+      {buildFaqSchema(answerBlockToShow(guide), `https://bricksofindia.com/guides/${params.slug}`) && <JsonLd data={buildFaqSchema(answerBlockToShow(guide), `https://bricksofindia.com/guides/${params.slug}`)!} />}
       <JsonLd data={buildArticleSchema({ title: guide.title, excerpt: guide.excerpt, published_at: guide.published_at, updated_at: guide.updated_at, hero_image: guide.featured_image_url, url: `https://bricksofindia.com/guides/${params.slug}` }, 'Article')} />
 
       {/* Breadcrumb */}
@@ -84,6 +105,8 @@ export default async function GuideArticlePage(props: Props) {
         </div>
 
         <h1 className="font-heading text-dark text-5xl md:text-6xl mb-6">{guide.title}</h1>
+
+        <AnswerBlockView block={answerBlockToShow(guide)} />
 
         <div className="prose prose-gray max-w-none font-body leading-relaxed text-gray-700 mb-8 prose-p:mb-5 prose-p:leading-relaxed prose-headings:mt-8 prose-headings:mb-3 prose-h2:text-2xl prose-h3:text-xl">
           <ArticleMarkdown>{guide.content}</ArticleMarkdown>

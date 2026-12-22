@@ -71,7 +71,10 @@ export default async function CommunityPage() {
             <h2 className="font-heading text-dark text-3xl mb-3">SPOTLIGHTS INCOMING</h2>
             <p className="text-gray-500 font-body text-lg max-w-md mx-auto mb-8">
               We&apos;re in the field, identifying and mildly interrogating India&apos;s most remarkable LEGO builders.
-              First spotlights landing June 2026.
+              Spotlights land the moment the first builder says yes. Could be you.
+            </p>
+            <p className="text-gray-500 font-body text-sm max-w-md mx-auto mb-8">
+              Updated 19 December 2026: we removed our old June date. No spotlight is live yet.
             </p>
             <Link
               href="/contact?subject=Builder+Spotlight+Feature"

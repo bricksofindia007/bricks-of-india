@@ -2,15 +2,18 @@
 // The header strings below are the REAL values from `wrangler dev` on the no-storage build (6 Nov 2026, local proof).
 // They are copied as they came back, not written from memory. The tests prove: what is stored and what never is; the
 // edge time and browser time; the Vary handling; a stored price is never older than the TTL plus the scrape interval.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   canonicalCacheUrl, versionedCacheUrl, routeClass, bypassReason, storeRefusal, handleWithEdgeCache, browserMaxAge,
   SET_PAGE_EDGE_TTL_SECONDS, PUBLISH_SENSITIVE_TTL_SECONDS, DEFAULT_EDGE_TTL_SECONDS,
   BROWSER_MAX_AGE_PUBLISH_SECONDS, BROWSER_MAX_AGE_OTHER_SECONDS, type EdgeStore,
+  SETS_LIST_EDGE_TTL_SECONDS, SETS_LIST_STALE_WINDOW_SECONDS, LIST_PAGE_EDGE_TTL_SECONDS,
 } from '../worker/edge-cache';
-import { SCRAPE_INTERVAL_HOURS } from '../src/lib/price-freshness';
+import {
+  SCRAPE_INTERVAL_HOURS, EDGE_COPY_MAX_HOURS, PRICE_MEMORY_HOURS, PRICE_WORST_CASE_HOURS, PRICE_BOUND_HOURS,
+} from '../src/lib/price-freshness';
 
 const root = join(__dirname, '..');
 const read = (f: string) => readFileSync(join(root, f), 'utf8');
@@ -110,7 +113,7 @@ describe('the sitemap and robots file', () => {
     const b = await handleWithEdgeCache(req('https://x.test/sitemap.xml'), o.fn, store, waitUntil, ON);
     expect(b.headers.get('x-boi-edge-cache')).toBe('hit');
     expect(o.count()).toBe(1);
-    expect(DEFAULT_EDGE_TTL_SECONDS).toBe(3600);
+    expect(DEFAULT_EDGE_TTL_SECONDS).toBe(12 * 3600);
   });
 });
 
@@ -148,6 +151,36 @@ describe('edge time and browser time', () => {
     expect((SET_PAGE_EDGE_TTL_SECONDS / 3600) + SCRAPE_INTERVAL_HOURS).toBeLessThanOrEqual(48);
     expect((DEFAULT_EDGE_TTL_SECONDS / 3600) + SCRAPE_INTERVAL_HOURS).toBeLessThanOrEqual(48);
     expect((PUBLISH_SENSITIVE_TTL_SECONDS / 3600) + SCRAPE_INTERVAL_HOURS).toBeLessThanOrEqual(48);
+  });
+  it('the price bound is the sum of the real edge values, memory and scrape gap, and stays under 48 hours', () => {
+    expect(SETS_LIST_EDGE_TTL_SECONDS / 3600 + SETS_LIST_STALE_WINDOW_SECONDS / 3600).toBe(EDGE_COPY_MAX_HOURS);
+    expect(LIST_PAGE_EDGE_TTL_SECONDS / 3600).toBeLessThanOrEqual(EDGE_COPY_MAX_HOURS);
+    expect(SET_PAGE_EDGE_TTL_SECONDS / 3600).toBeLessThanOrEqual(EDGE_COPY_MAX_HOURS);
+    expect(PRICE_WORST_CASE_HOURS).toBe(EDGE_COPY_MAX_HOURS + PRICE_MEMORY_HOURS + SCRAPE_INTERVAL_HOURS);
+    expect(PRICE_WORST_CASE_HOURS).toBe(43);
+    expect(PRICE_WORST_CASE_HOURS).toBeLessThan(PRICE_BOUND_HOURS);
+  });
+  it('if the copy store fails to read or write, the page still renders from the origin (G14)', async () => {
+    const broken: EdgeStore = {
+      async match() { throw new Error('store down'); },
+      async put() { throw new Error('store down'); },
+    };
+    const o = origin(() => page(REAL.originSet));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await handleWithEdgeCache(req('https://x.test/sets/9'), o.fn, broken, waitUntil, ON);
+      await flush();
+      expect(res.status).toBe(200);
+      expect(res.headers.get('x-boi-edge-cache')).toBe('miss');
+      expect(o.count()).toBe(1);
+      // one counted log line per failed operation: the read, then the write
+      const lines = logged.mock.calls.map((c) => String(c[0]));
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toBe('[edge-cache] read failed; rendering from origin: store down');
+      expect(lines[1]).toBe('[edge-cache] write failed; rendering from origin: store down');
+    } finally {
+      logged.mockRestore();
+    }
   });
 });
 

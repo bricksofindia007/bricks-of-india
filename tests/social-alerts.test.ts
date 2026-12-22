@@ -1,4 +1,4 @@
-// Health check social alerts, parity expected list, and the known-issues register (order 1580 item 4; order 1600 item 2).
+﻿// Health check social alerts, parity expected list, and the known-issues register (order 1580 item 4; order 1600 item 2).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,14 +17,15 @@ const quiet = { neverRan: false, attemptAgeH: 2, successAgeH: 200 };
 const okWorkflow = { conclusion: 'success', status: 'completed', ageH: 20, createdAt: '2026-11-02T06:30:00Z' };
 
 describe('thresholds match the schedule', () => {
-  it('the weekly social job is a weekly cron (Mondays 06:30 UTC, 12:00 IST)', () => {
+  it('the weekly social job is a weekly cron (Mondays 03:40 UTC, 09:10 IST)', () => {
     expect(isWeeklyCron(SOCIAL_WEEKLY_CRON)).toBe(true);
-    expect(SOCIAL_WEEKLY_CRON).toBe('30 6 * * 1');
+    expect(SOCIAL_WEEKLY_CRON).toBe('40 3 * * 1');
     expect(isWeeklyCron('30 1 * * *')).toBe(false);
   });
   it('the workflow file has that cron, and the limit is one week plus one day', () => {
     const wf = read('.github/workflows/social-automation.yml');
-    expect(wf).toContain(`cron: '${SOCIAL_WEEKLY_CRON}'`);
+    expect(wf).not.toMatch(/^\s*schedule:/m); // C-N73: the Worker dispatches it (dispatch.ts, Mondays 03:40 UTC)
+    expect(read('workers/boi-scheduler/src/dispatch.ts')).toContain("{ days: 'MON', time: '03:40', file: 'social-automation.yml'");
     expect(SOCIAL_WEEKLY_MAX_HOURS).toBe(7 * 24 + 24);
     expect(SOCIAL_WORKFLOW).toBe('social-automation.yml');
   });
@@ -120,16 +121,18 @@ describe('known-issues register: state-change rule (order 1600 item 2)', () => {
 });
 
 describe('migration parity expected list', () => {
-  const expected = JSON.parse(read('config/parity-expected-held.json')).versions as string[];
-  it('holds only the versions, each a 14-digit version', () => {
-    expect(Object.keys(JSON.parse(read('config/parity-expected-held.json')))).toEqual(['versions']);
-    expect(expected).toHaveLength(10);
-    for (const v of expected) expect(v).toMatch(/^\d{14}$/);
+  // The logic tests use a planted list, so they do not depend on what the real list holds today.
+  const expected = ['20261026130000', '20261026140000', '20261027120000', '20261027130000', '20261029100000'];
+  it('holds only the versions key, each entry a 14-digit version', () => {
+    const real = JSON.parse(read('config/parity-expected-held.json'));
+    expect(Object.keys(real)).toEqual(['versions']);
+    expect(Array.isArray(real.versions)).toBe(true);
+    for (const v of real.versions as string[]) expect(v).toMatch(/^\d{14}$/);
   });
   it('passes while only the listed versions are repo-only', () => {
     const r = applyExpectedHeld({ unapplied: expected, prodOnly: [], expected });
     expect(r.ok).toBe(true);
-    expect(r.expectedSeen).toHaveLength(10);
+    expect(r.expectedSeen).toHaveLength(5);
   });
   it('fails on a repo-only version that is not listed', () => {
     const r = applyExpectedHeld({ unapplied: [...expected, '20261101000000'], prodOnly: [], expected });

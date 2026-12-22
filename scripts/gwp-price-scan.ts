@@ -21,7 +21,7 @@ import { gwpPriceClaims } from '../src/lib/gate14';
 
 dotenv.config({ path: '.env.local', quiet: true });
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, getSecret('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-const OUT = process.env.GWP_SCAN_OUT ?? 'C:/Users/bharg/boi-db-backups/gwp-scan';
+const OUT = process.env.GWP_SCAN_OUT ?? 'C:/BOI/40-db-backups/gwp-scan';
 fs.mkdirSync(OUT, { recursive: true });
 
 async function all<T>(q: (a: number, b: number) => any): Promise<T[]> {

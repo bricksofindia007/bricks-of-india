@@ -46,8 +46,9 @@ describe('the callers use the checked sender', () => {
   const hc = fs.readFileSync(new URL('../scripts/health-check.mjs', import.meta.url), 'utf8');
 
   it('every cause email goes through sendAlertChecked', () => {
-    expect(hc.match(/onFiring: \(\) => sendAlertChecked\(/g)?.length).toBe(3);
-    expect(hc.match(/onCleared: \(\) => sendAlertChecked\(/g)?.length).toBe(3);
+    // 4 sites: guides, and the one shared freshness helper (reviews and store prices both use it).
+    expect(hc.match(/onFiring: \(\) => sendAlertChecked\(/g)?.length).toBe(4);
+    expect(hc.match(/onCleared: \(\) => sendAlertChecked\(/g)?.length).toBe(4);
     expect(hc).not.toMatch(/onFiring: \(\) => sendAlert\(/);
   });
 

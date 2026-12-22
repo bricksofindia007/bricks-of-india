@@ -13,6 +13,8 @@ import { READ_REVALIDATE_SECONDS, SET_PAGE_REVALIDATE_SECONDS, UNPRICED_SET_REVA
 export const STATIC = 'static' as const;
 export const DYNAMIC = 'dynamic' as const;
 export const SITEMAP_REVALIDATE_SECONDS = 86400;
+/** Publish class (5 minutes): the Brick-Mas Bash prices refresh quickly (D-2026-12-20-05). Matches its page segment. */
+export const PUBLISH_REVALIDATE_SECONDS = 300;
 /** Theme pages list sets with prices and deal badges: the price cadence (6 h). */
 export const THEME_PAGE_REVALIDATE_SECONDS = SET_PAGE_REVALIDATE_SECONDS;
 
@@ -27,6 +29,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/contact': STATIC,
   '/lab': STATIC,
   '/lab/biryani-index': STATIC,
+  '/legal': STATIC,
   '/legal/affiliate-disclosure': STATIC,
   '/legal/disclaimer': STATIC,
   '/legal/privacy': STATIC,
@@ -41,6 +44,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
 
   // listings and tools that read the database: hourly
   '/deals': READ_REVALIDATE_SECONDS,
+  '/brickmas-bash': PUBLISH_REVALIDATE_SECONDS,
   '/corrections': READ_REVALIDATE_SECONDS,
   '/lab/deals': READ_REVALIDATE_SECONDS,
   '/lab/cmf-tracker': READ_REVALIDATE_SECONDS,
@@ -61,6 +65,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/news/[slug]': READ_REVALIDATE_SECONDS,
   '/reviews/[slug]': READ_REVALIDATE_SECONDS,
   '/guides/[slug]': READ_REVALIDATE_SECONDS,
+  '/author/[slug]': READ_REVALIDATE_SECONDS,
   // retired: next.config.mjs 301s every /blog/:slug before the page is reached
   '/blog/[slug]': DYNAMIC,
   '/community/[slug]': READ_REVALIDATE_SECONDS,

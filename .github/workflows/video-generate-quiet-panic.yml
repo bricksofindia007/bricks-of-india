@@ -26,8 +26,7 @@ name: VID-QP Generate (cloud, Tue/Thu/Sat schedule + manual trigger)
 # reworked once by hand.
 
 on:
-  schedule:
-    - cron: '30 3 * * *'   # VID-QP generation: daily, 09:00 IST (reserve rule)
+  # No schedule (D-2026-12-01-07, 16 Dec): Quiet Panic is an occasional special, run by hand (workflow_dispatch).
   workflow_dispatch:
     inputs:
       source:

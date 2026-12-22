@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TABLES, PROD_REF, fingerprintSql, columnsUpdateSql, replaceSql, buildLoadSql, HISTORY_TRIGGER, PUBLISH_GATE_TRIGGER } from '../scripts/ci/seed-staging.mjs';
+import { TABLES, PROD_REF, fingerprintSql, columnsUpdateSql, replaceSql, buildLoadSql, HISTORY_TRIGGER, PUBLISH_GATE_TRIGGER, columnsSql, parseColumns, copyableColumns, referencedSetsSql, referencedSetsLoadSql } from '../scripts/ci/seed-staging.mjs';
 
 // Order 0920: the review publish rule is off only while the reviews copy runs, inside the same transaction.
 const fullPlan = () => TABLES.map((t) => ({ table: t.table, mode: t.mode, cols: t.columns ?? ['id'], fpCols: t.columns ?? ['id'], file: 'x.csv', prodFp: '1 abc' }));
@@ -127,8 +127,91 @@ describe('seed-staging (P12, #443)', () => {
   });
 });
 
+// A generated column (reading_minutes on news_articles, order 19 Dec) is computed by the database and
+// cannot be inserted. The copy must leave it out on both sides, whatever its name.
+describe('seed-staging: generated columns are skipped on both sides', () => {
+  const planted = [
+    { name: 'id', generated: false },
+    { name: 'title', generated: false },
+    { name: 'reading_minutes', generated: true },
+    { name: 'body_words', generated: false },
+    { name: 'search_text', generated: true },
+  ];
+  it('reads is_generated and generation_expression in the same query that lists the columns', () => {
+    const sql = columnsSql('news_articles');
+    expect(sql).toContain('is_generated');
+    expect(sql).toContain('generation_expression');
+    expect(sql).toContain("table_name = 'news_articles'");
+  });
+  it('parses name|t and name|f from psql -At output', () => {
+    expect(parseColumns('id|f\nreading_minutes|t\n')).toEqual([{ name: 'id', generated: false }, { name: 'reading_minutes', generated: true }]);
+  });
+  it('a planted generated column is left out; a normal column stays in, in table order', () => {
+    expect(copyableColumns(planted)).toEqual(['id', 'title', 'body_words']);
+    expect(copyableColumns(planted)).not.toContain('reading_minutes');
+    expect(copyableColumns(planted)).not.toContain('search_text');
+  });
+  it('the load SQL and the fingerprint never name a skipped column', () => {
+    const cols = copyableColumns(planted);
+    const sql = buildLoadSql([{ table: 'news_articles', mode: 'replace', cols, fpCols: cols, file: 'x.csv', prodFp: '1 abc' }]);
+    expect(sql).not.toContain('reading_minutes');
+    expect(sql).not.toContain('search_text');
+    expect(sql).toContain('"title", "body_words"');
+    expect(fingerprintSql('news_articles', cols)).not.toContain('reading_minutes');
+  });
+});
+
 describe('db-migrate: misnamed data-fix files are never silent (P12)', () => {
   it('flags .sql files without an <issue>- prefix', () => {
     expect(strayFixFiles(['README.md', '287-alias-43019.sql', 'is-gwp-fill.sql', '433-is-gwp-fill.sql'])).toEqual(['is-gwp-fill.sql']);
+  });
+});
+
+describe('seed-staging: sets that reviews and news reference are copied when staging lacks them', () => {
+  // A planted sets table: 'reading_minutes' is generated and must never be copied.
+  const planted = [
+    { name: 'id', generated: false },
+    { name: 'set_number', generated: false },
+    { name: 'name', generated: false },
+    { name: 'reading_minutes', generated: true },
+  ];
+  const cols = copyableColumns(planted);
+
+  it('copies only non-generated columns, and the referenced query filters on reviews.set_id and news set_number', () => {
+    expect(cols).toEqual(['id', 'set_number', 'name']);
+    const sql = referencedSetsSql(cols);
+    expect(sql).not.toContain('reading_minutes');
+    expect(sql).toContain('from public.reviews where set_id is not null');
+    expect(sql).toContain('from public.news_articles where set_number is not null');
+  });
+
+  it('inserts only the set ids staging does not have, and never updates an existing set', () => {
+    const sql = referencedSetsLoadSql(cols, 'sets-referenced.csv');
+    expect(sql).toContain('where not exists (select 1 from public.sets s where s.id = r.id)');
+    expect(sql).not.toMatch(/update public\.sets/);
+    expect(sql).not.toContain('reading_minutes');
+  });
+
+  it('refuses (rolls back) when a referenced set_number exists on staging under another id', () => {
+    const sql = referencedSetsLoadSql(cols, 'sets-referenced.csv');
+    expect(sql).toContain("exists (select 1 from seed_sets_ref r join public.sets s on s.set_number = r.set_number and s.id <> r.id)");
+    expect(sql).toContain('raise exception');
+  });
+
+  it('runs before reviews are truncated and reloaded, so the foreign key has its set', () => {
+    const plan = [
+      { table: 'sets', mode: 'columns', cols: ['id', 'is_gwp'], fpCols: ['id', 'is_gwp'], file: 'x.csv', prodFp: '1 abc' },
+      { table: 'reviews', mode: 'replace', cols: ['id', 'set_id'], fpCols: ['id', 'set_id'], file: 'r.csv', prodFp: '1 abc' },
+    ];
+    const sql = buildLoadSql(plan, { cols, file: 'sets-referenced.csv' });
+    const insertAt = sql.indexOf('insert into public.sets');
+    expect(insertAt).toBeGreaterThan(-1);
+    expect(insertAt).toBeLessThan(sql.indexOf('truncate public.reviews'));
+    expect(insertAt).toBeLessThan(sql.indexOf('insert into public.reviews'));
+  });
+
+  it('without a referenced-sets load the transaction is unchanged', () => {
+    const plan = [{ table: 'guides', mode: 'replace', cols: ['id'], fpCols: ['id'], file: 'x.csv', prodFp: '1 abc' }];
+    expect(buildLoadSql(plan)).not.toContain('seed_sets_ref');
   });
 });
