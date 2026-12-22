@@ -1,5 +1,5 @@
 import { keepEnabled } from '@/lib/store-filter';
-import { enabledStoreIds } from '@/lib/stores';
+import { requireEnabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
@@ -64,7 +64,7 @@ interface Props {
 const getPriceDropsData = storedCache(
   async (): Promise<{ allRows: DropRow[]; allThemes: string[] }> => {
     const supabase = createServerClient();
-    const enabled = await enabledStoreIds();
+    const enabled = await requireEnabledStoreIds();
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const PAGE  = 1000;
 

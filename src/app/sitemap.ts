@@ -1,5 +1,5 @@
 import { keepEnabled } from '@/lib/store-filter';
-import { enabledStoreIds } from '@/lib/stores';
+import { requireEnabledStoreIds } from '@/lib/stores';
 import { MetadataRoute } from 'next';
 import { createServerClient } from '@/lib/supabase';
 import { slugify } from '@/lib/utils';
@@ -40,7 +40,7 @@ type Db = ReturnType<typeof createServerClient>;
 export async function pricedOnly<T extends { set_number: string }>(supabase: Db, sets: T[]): Promise<T[]> {
   const PAGE = 1000;
   const pricedSets = new Set<string>();
-  const enabled = await enabledStoreIds();
+  const enabled = await requireEnabledStoreIds();
   for (let offset = 0; ; offset += PAGE) {
     const { data } = await supabase
       .from('store_prices')
