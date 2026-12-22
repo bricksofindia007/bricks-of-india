@@ -46,10 +46,7 @@ jobs:
       # "Cannot find package 'resend'" on 7 Nov). Install it only when the alert is needed.
       - name: Install packages for the failure alert
         if: steps.age.outcome == 'failure'
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install packages for the failure alert" <<'QUIET'
-          npm ci --no-audit --no-fund
-          QUIET
+        run: npm ci --no-audit --no-fund
 
       - name: Send failure alert
         if: steps.age.outcome == 'failure'
@@ -69,7 +66,12 @@ jobs:
       - name: Fail the run when a store is too old
         if: steps.age.outcome == 'failure'
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fail the run when a store is too old" <<'QUIET'
           echo "::error::a store has no price newer than 36 hours; alert email already sent"
           exit 1
-          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

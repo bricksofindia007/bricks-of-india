@@ -26,3 +26,10 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Update the stored rate" <<'QUIET'
           node scripts/exchange-rate.mjs
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

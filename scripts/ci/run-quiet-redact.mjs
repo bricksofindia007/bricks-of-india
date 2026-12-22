@@ -1,5 +1,5 @@
-// Copies a file, replacing the value of every environment variable whose name ends in KEY, TOKEN,
-// SECRET, PASSWORD or URL (ORDER 36 A1a). Used by run-quiet.sh before any output leaves the step.
+// Redacts a copy of a file: the value of every environment variable whose name ends in KEY, TOKEN,
+// SECRET, PASSWORD or URL is replaced. Used by run-quiet.sh before any output leaves the step.
 import fs from 'node:fs';
 
 const [, , inPath, outPath] = process.argv;

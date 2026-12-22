@@ -44,10 +44,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
-          npm ci
-          QUIET
+        run: npm ci
 
       - name: Run retention-cleanup.mjs
         id: retention
@@ -93,3 +90,10 @@ jobs:
           fi
           echo "retention-cleanup.mjs completed successfully."
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

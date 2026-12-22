@@ -42,10 +42,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install canary dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install canary dependencies" <<'QUIET'
-          pip install -r scripts/canary/requirements.txt
-          QUIET
+        run: pip install -r scripts/canary/requirements.txt
 
       - name: Run model canary
         working-directory: scripts/canary
@@ -58,3 +55,10 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run model canary" <<'QUIET'
           python model_canary.py
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

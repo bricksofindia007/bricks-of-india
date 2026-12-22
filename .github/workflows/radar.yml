@@ -43,10 +43,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
-          npm ci
-          QUIET
+        run: npm ci
 
       - name: RADAR-01 — fetch signals
         run: |
@@ -90,3 +87,10 @@ jobs:
       # published reviews.
       # RADAR-04 (generate-drafts.js) removed from cron — generation is now
       # on-demand via the "Generate Article" button in /admin/pending.
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

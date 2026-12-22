@@ -51,10 +51,7 @@ jobs:
       - name: Install Python dependencies
         # Only what missed_slot_watchdog.py -> cadence/notifier/secrets_util
         # import; pins match scripts/video/requirements.txt.
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install Python dependencies" <<'QUIET'
-          pip install supabase python-dotenv resend==0.7.0
-          QUIET
+        run: pip install supabase python-dotenv resend==0.7.0
 
       - name: Check yesterday's slots (IST) for both pipelines
         working-directory: scripts/video
@@ -70,3 +67,10 @@ jobs:
             python missed_slot_watchdog.py
           fi
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

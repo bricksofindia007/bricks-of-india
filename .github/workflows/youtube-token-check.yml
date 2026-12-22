@@ -14,15 +14,9 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install Python dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install Python dependencies" <<'QUIET'
-          pip install -r social-automation/requirements.txt
-          QUIET
+        run: pip install -r social-automation/requirements.txt
       - name: Check channel + scopes
         working-directory: social-automation
         env:
           YOUTUBE_CLIENT_SECRETS: ${{ secrets.YOUTUBE_CLIENT_SECRETS }}
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check channel + scopes" <<'QUIET'
-          python youtube_token_check.py
-          QUIET
+        run: python youtube_token_check.py

@@ -68,7 +68,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.ADMIN_PAT }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check if rotation is due (45-day proactive timer)" <<'QUIET'
           set -euo pipefail
           UPDATED_AT=$(gh api "repos/${GITHUB_REPOSITORY}/actions/secrets/IG_ACCESS_TOKEN" --jq '.updated_at' 2>/dev/null || echo "")
           if [ -z "$UPDATED_AT" ]; then
@@ -86,7 +85,6 @@ jobs:
             echo "due=false" >> "$GITHUB_OUTPUT"
             echo "Not due yet (45-day proactive schedule, ${AGE_DAYS}/45 days elapsed) -- skipping this run."
           fi
-          QUIET
 
       - name: Skip exchange if token is a non-expiring System User token
         id: type_check
@@ -96,7 +94,6 @@ jobs:
           FB_APP_SECRET: ${{ secrets.FB_APP_SECRET }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Skip exchange if token is a non-expiring System User token" <<'QUIET'
           set -euo pipefail
           # 2026-09-19: fb_exchange_token is documented for exchanging
           # short/long-lived USER tokens. A Meta System User token (the
@@ -119,7 +116,6 @@ jobs:
           else
             echo "is_system_user=false" >> "$GITHUB_OUTPUT"
           fi
-          QUIET
 
       - name: Exchange for fresh 60-day token
         id: exchange
@@ -129,7 +125,6 @@ jobs:
           FB_APP_SECRET: ${{ secrets.FB_APP_SECRET }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Exchange for fresh 60-day token" <<'QUIET'
           set -euo pipefail
           if [ -z "$FB_APP_ID" ] || [ -z "$FB_APP_SECRET" ]; then
             echo "::error::FB_APP_ID / FB_APP_SECRET secrets not set — see workflow header runbook"
@@ -187,18 +182,15 @@ jobs:
           else
             echo "short_lived=false" >> "$GITHUB_OUTPUT"
           fi
-          QUIET
 
       - name: Validate new token against Graph /me
         if: steps.due_check.outputs.due == 'true' && steps.type_check.outputs.is_system_user != 'true'
         env:
           NEW_TOKEN: ${{ steps.exchange.outputs.new_token }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Validate new token against Graph /me" <<'QUIET'
           set -euo pipefail
           curl -sf "https://graph.facebook.com/v19.0/me?access_token=${NEW_TOKEN}" > /dev/null \
             || { echo "::error::New token failed /me validation — NOT updating secret"; exit 1; }
-          QUIET
 
       - name: Update IG_ACCESS_TOKEN repo secret
         if: steps.due_check.outputs.due == 'true' && steps.type_check.outputs.is_system_user != 'true'
@@ -206,7 +198,6 @@ jobs:
           GH_TOKEN: ${{ secrets.ADMIN_PAT }}
           NEW_TOKEN: ${{ steps.exchange.outputs.new_token }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Update IG_ACCESS_TOKEN repo secret" <<'QUIET'
           set -euo pipefail
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::ADMIN_PAT secret not set — cannot update IG_ACCESS_TOKEN. See workflow header runbook."
@@ -214,7 +205,6 @@ jobs:
           fi
           gh secret set IG_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY" --body "$NEW_TOKEN"
           echo "IG_ACCESS_TOKEN rotated OK."
-          QUIET
 
       - name: Track short-lived-rotation streak + alert at 2 in a row
         if: steps.due_check.outputs.due == 'true' && steps.type_check.outputs.is_system_user != 'true'
@@ -223,7 +213,6 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           SHORT_LIVED: ${{ steps.exchange.outputs.short_lived }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Track short-lived-rotation streak + alert at 2 in a row" <<'QUIET'
           set -euo pipefail
           PREV_STREAK=$(gh variable get IG_TOKEN_SHORT_LIVED_STREAK --repo "$GITHUB_REPOSITORY" 2>/dev/null || echo "0")
           PREV_STREAK=${PREV_STREAK:-0}
@@ -260,14 +249,12 @@ jobs:
               raise
           PY
           fi
-          QUIET
 
       - name: Alert on failure
         if: failure()
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Alert on failure" <<'QUIET'
           pip install -q resend
           python3 - <<'PY'
           import os, resend
@@ -293,4 +280,3 @@ jobs:
               print(f'[alert] FAILED TO SEND ALERT EMAIL: {type(exc).__name__}: {exc}')
               raise
           PY
-          QUIET

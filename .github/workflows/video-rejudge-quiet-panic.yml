@@ -30,10 +30,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "video-rejudge-quiet-panic step 33" <<'QUIET'
-          pip install requests==2.31.0
-          QUIET
+      - run: pip install requests==2.31.0
       - name: Re-judge
         working-directory: scripts/video
         env:
@@ -46,3 +43,10 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Re-judge" <<'QUIET'
           python rejudge_quiet_panic.py $([ "$READ_ONLY" = "true" ] && echo --read-only) $ROW_IDS
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

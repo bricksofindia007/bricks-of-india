@@ -45,10 +45,7 @@ jobs:
           QUIET
 
       - name: Install dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
-          npm ci
-          QUIET
+        run: npm ci
 
       - name: Run technical hygiene checks
         env:
@@ -73,3 +70,10 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run technical hygiene checks" <<'QUIET'
           npx tsx scripts/technical-hygiene.mjs
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

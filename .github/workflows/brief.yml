@@ -33,10 +33,7 @@ jobs:
       actions: read
       contents: read
     outputs:
-      run: |
-        bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "brief step 36" <<'QUIET'
-        ${{ steps.check.outputs.run }}
-        QUIET
+      run: ${{ steps.check.outputs.run }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -49,6 +46,13 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "brief step 45" <<'QUIET'
           node scripts/ci/same-day-guard.mjs brief.yml "$GITHUB_RUN_ID" "${{ github.event_name }}" "${{ inputs.source }}" >> "$GITHUB_OUTPUT"
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
 
   brief:
     needs: [quota-gate, same-day]
@@ -70,10 +74,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
-          npm ci
-          QUIET
+        run: npm ci
 
       - name: Send morning brief
         env:
@@ -86,3 +87,10 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Send morning brief" <<'QUIET'
           node scripts/morning-brief.mjs
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

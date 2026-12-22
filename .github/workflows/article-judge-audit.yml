@@ -37,10 +37,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "article-judge-audit step 40" <<'QUIET'
-          pip install requests==2.32.3
-          QUIET
+      - run: pip install requests==2.32.3
       - name: Judge
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -59,7 +56,11 @@ jobs:
         continue-on-error: true
         env:
           BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Store judge output (private boi-ops, B2)" <<'QUIET'
-          bash scripts/ci/push-to-boi-ops.sh article-judge-out article-judge/${{ github.run_id }}
-          QUIET
+        run: bash scripts/ci/push-to-boi-ops.sh article-judge-out article-judge/${{ github.run_id }}
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

@@ -59,10 +59,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
-          npm ci
-          QUIET
+        run: npm ci
 
       - name: Generate approved drafts
         env:
@@ -87,3 +84,10 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Generate approved drafts" <<'QUIET'
           npx tsx scripts/generate-approved-drafts.ts --limit "$RUN_LIMIT"
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

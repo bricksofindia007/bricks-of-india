@@ -45,10 +45,7 @@ jobs:
       actions: read
       contents: read
     outputs:
-      run: |
-        bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "video-pending-approval-digest step 48" <<'QUIET'
-        ${{ steps.check.outputs.run }}
-        QUIET
+      run: ${{ steps.check.outputs.run }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -61,6 +58,13 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "video-pending-approval-digest step 57" <<'QUIET'
           node scripts/ci/same-day-guard.mjs video-pending-approval-digest.yml "$GITHUB_RUN_ID" "${{ github.event_name }}" "${{ inputs.source }}" >> "$GITHUB_OUTPUT"
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
 
   digest:
     needs: [quota-gate, same-day]
@@ -89,10 +93,7 @@ jobs:
         # imports moviepy/PIL/numpy/whisper unconditionally at module load
         # regardless of which CLI flag is used. Matches the other
         # video-*.yml workflows' install step.
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install Python dependencies" <<'QUIET'
-          pip install -r scripts/video/requirements.txt
-          QUIET
+        run: pip install -r scripts/video/requirements.txt
 
       - name: Check and send pending-approval digest if non-empty
         working-directory: scripts/video
@@ -104,3 +105,10 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check and send pending-approval digest if non-empty" <<'QUIET'
           python engine.py --check-pending-approval-digest
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

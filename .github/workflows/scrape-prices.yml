@@ -48,10 +48,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install dependencies" <<'QUIET'
-          npm ci
-          QUIET
+        run: npm ci
 
       - name: Run Shopify scraper
         id: scrape
@@ -85,10 +82,7 @@ jobs:
         env:
           BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
         continue-on-error: true
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Store per-run feed facts (private boi-ops, B2)" <<'QUIET'
-          bash scripts/ci/push-to-boi-ops.sh out/scrape-run scrape-run/${{ github.run_id }}
-          QUIET
+        run: bash scripts/ci/push-to-boi-ops.sh out/scrape-run scrape-run/${{ github.run_id }}
 
       # FP5.2-5.6 contract comparison -- NON-WRITING (P4 Step 4g, Tier 2 first live
       # run). Runs the new contract (identity ladder, parse validation, breaker,
@@ -113,10 +107,7 @@ jobs:
         env:
           BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
         continue-on-error: true
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Store FP5.6 match audit (private boi-ops, B2)" <<'QUIET'
-          bash scripts/ci/push-to-boi-ops.sh out/match-audit match-audit/${{ github.run_id }}
-          QUIET
+        run: bash scripts/ci/push-to-boi-ops.sh out/match-audit match-audit/${{ github.run_id }}
 
       # P14 4.5 (#454): only after a real write -- never on a dry run, a
       # failed scrape, or a run where every guarded store was held and
@@ -163,10 +154,7 @@ jobs:
       # Own alert line for the search-engine notify step. It does not fail the job.
       - name: Notify step alert line
         if: steps.notify.outcome == 'failure'
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Notify step alert line" <<'QUIET'
-          echo "::warning title=IndexNow notify failed::Prices were written; the search-engine notify step failed. The price scrape result is unchanged. See the 'Sync new/changed sets to IndexNow' step log."
-          QUIET
+        run: echo "::warning title=IndexNow notify failed::Prices were written; the search-engine notify step failed. The price scrape result is unchanged. See the 'Sync new/changed sets to IndexNow' step log."
 
       # Same alert path as retention-cleanup.yml (#192).
       - name: Send failure alert
@@ -198,3 +186,10 @@ jobs:
           fi
           echo "Scrape and freshness check passed."
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

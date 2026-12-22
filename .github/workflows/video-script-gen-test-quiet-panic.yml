@@ -55,10 +55,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install Python dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install Python dependencies" <<'QUIET'
-          pip install -r scripts/video/requirements.txt
-          QUIET
+        run: pip install -r scripts/video/requirements.txt
 
       - name: Run script-gen
         working-directory: scripts/video
@@ -102,3 +99,10 @@ jobs:
           print(json.dumps(segments, indent=2))
           PYEOF
           QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
