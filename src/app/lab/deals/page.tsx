@@ -1,3 +1,5 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
@@ -42,6 +44,7 @@ export default async function DealsPage() {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
   const STORE_LABELS = storeLabels(await getStores());
   const supabase = createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS });
+  const enabled = await enabledStoreIds();
 
   // PR-B: same locked rules as /deals (public.set_price_summary): a deal is a
   // fresh in-stock listed price >= 10% below the R2 MRP anchor. Replaces a
@@ -57,7 +60,7 @@ export default async function DealsPage() {
       supabase.from('store_prices').select('set_id, store_id, product_url').eq('in_stock', true).in('set_id', chunk),
     ]);
     for (const r of setRows ?? []) setMap.set(r.set_number, r as DealRow['set']);
-    for (const r of spRows ?? []) urlMap.set(`${r.set_id}:${r.store_id}`, r.product_url);
+    for (const r of keepEnabled(spRows ?? [], enabled)) urlMap.set(`${r.set_id}:${r.store_id}`, r.product_url);
   }
   const deals: DealRow[] = summaries.flatMap((d) => {
     const set = setMap.get(d.set_id);

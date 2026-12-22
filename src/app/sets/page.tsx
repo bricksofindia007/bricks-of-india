@@ -1,3 +1,5 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { requireEnabledStoreIds } from '@/lib/stores';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
@@ -93,6 +95,7 @@ type PriceRow = {
 const getAllSetsStorePrices = storedCache(
   async (): Promise<PriceRow[]> => {
     const supabase = createServerClient();
+    const enabled = await requireEnabledStoreIds();
     const allPrices: PriceRow[] = [];
     for (let offset = 0; ; offset += 1000) {
       const { data } = await supabase
@@ -100,7 +103,7 @@ const getAllSetsStorePrices = storedCache(
         .select('set_id, price_inr, in_stock, store_id, product_url, scraped_at')
         .range(offset, offset + 999);
       if (!data || data.length === 0) break;
-      allPrices.push(...(data as PriceRow[]));
+      allPrices.push(...keepEnabled(data as PriceRow[], enabled));
       if (data.length < 1000) break;
     }
     return allPrices;

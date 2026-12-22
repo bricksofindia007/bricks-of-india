@@ -1,3 +1,5 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -41,6 +43,7 @@ export default async function BudgetCalculatorPage(
   const max = Math.max(min, parseInt(searchParams.max ?? '5000', 10) || 5000);
 
   const supabase = createServerClient();
+  const enabled = await enabledStoreIds();
 
   // Paginate store_prices — PostgREST caps at 1000 rows
   const PAGE = 1000;
@@ -53,7 +56,7 @@ export default async function BudgetCalculatorPage(
       .not('price_inr', 'is', null)
       .range(offset, offset + PAGE - 1);
     if (!data || data.length === 0) break;
-    allPrices.push(...(data as typeof allPrices));
+    allPrices.push(...keepEnabled(data as typeof allPrices, enabled));
     if (data.length < PAGE) break;
   }
 

@@ -1,3 +1,5 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { requireEnabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
@@ -62,6 +64,7 @@ interface Props {
 const getPriceDropsData = storedCache(
   async (): Promise<{ allRows: DropRow[]; allThemes: string[] }> => {
     const supabase = createServerClient();
+    const enabled = await requireEnabledStoreIds();
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const PAGE  = 1000;
 
@@ -74,7 +77,7 @@ const getPriceDropsData = storedCache(
         .not('price_inr', 'is', null)
         .range(offset, offset + PAGE - 1);
       if (!data || data.length === 0) break;
-      for (const r of data as { set_id: string; store_id: string; price_inr: number; scraped_at: string; compare_at_price_inr: number | null }[]) {
+      for (const r of keepEnabled(data as { set_id: string; store_id: string; price_inr: number; scraped_at: string; compare_at_price_inr: number | null }[], enabled)) {
         currentMap.set(`${r.set_id}:${r.store_id}`, { price: r.price_inr, scraped_at: r.scraped_at, compare_at: r.compare_at_price_inr });
       }
       if (data.length < PAGE) break;
@@ -96,7 +99,7 @@ const getPriceDropsData = storedCache(
         .order('recorded_at', { ascending: false })
         .range(page * PAGE, page * PAGE + PAGE - 1);
       if (!data || data.length === 0) break;
-      preWindow.push(...(data as HistRow[]));
+      preWindow.push(...keepEnabled(data as HistRow[], enabled));
       if (data.length < PAGE) break;
     }
     const inWindow: HistRow[] = [];
@@ -108,7 +111,7 @@ const getPriceDropsData = storedCache(
         .order('recorded_at', { ascending: true })
         .range(page * PAGE, page * PAGE + PAGE - 1);
       if (!data || data.length === 0) break;
-      inWindow.push(...(data as HistRow[]));
+      inWindow.push(...keepEnabled(data as HistRow[], enabled));
       if (data.length < PAGE) break;
     }
     const baselineMap = baselinePrices(preWindow, inWindow);

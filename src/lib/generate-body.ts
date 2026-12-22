@@ -13,6 +13,7 @@ import {
   MODEL_CONFIG,
 } from './prompts/draft-prompt';
 import { storeDisplayName } from './store-display-names';
+import { requireEnabledStoreIdsFrom } from './store-filter';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -110,10 +111,12 @@ export async function buildIndiaPriceContext(
   const head = setIdentityHeader(setNumber, setName);
   if (!setNumber) return 'INDIA PRICE DATA: set number could not be identified. Acknowledge price uncertainty; do not state a specific figure.';
 
+  const enabledStores = await requireEnabledStoreIdsFrom(supabase);
   const { data: sp } = await supabase
     .from('store_prices')
     .select('store_id, price_inr, in_stock')
-    .eq('set_id', setNumber);
+    .eq('set_id', setNumber)
+    .in('store_id', enabledStores);
 
   const INDIA_STORE_PRIORITY: Record<string, number> = { mybrickhouse: 1, toycra: 2 };
   // Any store in the shared display-name file gets its name; an unknown id shows as itself.
