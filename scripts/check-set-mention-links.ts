@@ -10,36 +10,50 @@
  * check fails the build only on genuine 404s, and separately warns
  * (non-fatal) on cosmetic slug drift, so a rename doesn't false-alarm CI.
  *
+ * Source: production, unless CONTENT_CHECK_SAMPLE names a saved sample file
+ * (scripts/ci/content-check-sample.ts). Pull requests and pushes use the sample;
+ * the weekly full run reads production.
+ *
  * Run: npx tsx scripts/check-set-mention-links.ts
- * Wired into: .github/workflows/ci.yml
+ * Wired into: .github/workflows/ci.yml (sample) and .github/workflows/content-checks-weekly.yml (production)
  */
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { getSecret } from '../src/lib/get-secret';
 import { slugify } from '../src/lib/utils';
 import { LINK_RE, SET_LINK_FILTER } from './ci/set-link-pattern';
+import { loadSampleFromEnv, articleRowsWithSetLinks } from './ci/content-check-sample';
 
 dotenv.config({ path: '.env.local' });
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SERVICE_KEY = getSecret('SUPABASE_SERVICE_ROLE_KEY');
-
-if (!SUPABASE_URL || !SERVICE_KEY) {
-  console.error('::error::NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set');
-  process.exit(1);
-}
-
-const sb = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
-
 const tables = ['news_articles', 'blog_posts', 'reviews'] as const;
 
+function productionClient() {
+  const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const SERVICE_KEY = getSecret('SUPABASE_SERVICE_ROLE_KEY');
+  if (!SUPABASE_URL || !SERVICE_KEY) {
+    console.error('::error::NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set');
+    process.exit(1);
+  }
+  return createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+}
+
 async function main() {
+  // A saved sample (pull requests and pushes) replaces production; unset, production is read in full (weekly run).
+  const sample = loadSampleFromEnv();
+  const sb = sample ? null : productionClient();
   const foundSlugs = new Map<string, { table: string; articleSlug: string }[]>(); // linkedSlug -> occurrences
 
   for (const table of tables) {
-    const { data, error } = await sb.from(table).select('slug, content').not('content', 'is', null).like('content', SET_LINK_FILTER);
-    if (error) throw error;
-    for (const row of data ?? []) {
+    let rows: { slug: string; content: string | null }[];
+    if (sample) {
+      rows = articleRowsWithSetLinks(sample, table);
+    } else {
+      const { data, error } = await sb!.from(table).select('slug, content').not('content', 'is', null).like('content', SET_LINK_FILTER);
+      if (error) throw error;
+      rows = (data ?? []) as { slug: string; content: string | null }[];
+    }
+    for (const row of rows) {
       const content = row.content as string;
       let m: RegExpExecArray | null;
       LINK_RE.lastIndex = 0;
@@ -58,9 +72,15 @@ async function main() {
   }
 
   const setNumbers = Array.from(foundSlugs.keys()).map((s) => s.split('-')[0]);
-  const { data: setsData, error: setsErr } = await sb.from('sets').select('set_number, name').in('set_number', setNumbers);
-  if (setsErr) throw setsErr;
-  const nameByNumber = new Map((setsData ?? []).map((s: { set_number: string; name: string }) => [s.set_number, s.name]));
+  let setsData: { set_number: string; name: string }[];
+  if (sample) {
+    setsData = sample.sets.filter((s) => setNumbers.includes(s.set_number));
+  } else {
+    const { data, error: setsErr } = await sb!.from('sets').select('set_number, name').in('set_number', setNumbers);
+    if (setsErr) throw setsErr;
+    setsData = (data ?? []) as { set_number: string; name: string }[];
+  }
+  const nameByNumber = new Map(setsData.map((s) => [s.set_number, s.name]));
 
   let failures = 0;
   let staleWarnings = 0;

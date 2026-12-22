@@ -22,18 +22,9 @@ import { createClient } from '@supabase/supabase-js';
 import { getSecret } from '../src/lib/get-secret';
 import { withRetry } from './ci/with-retry';
 import { checkSets, type ReviewRow, type SetRow } from './ci/review-schema-core';
+import { loadSampleFromEnv, reviewsBySetFromSample } from './ci/content-check-sample';
 
 dotenv.config({ path: '.env.local' });
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SERVICE_KEY = getSecret('SUPABASE_SERVICE_ROLE_KEY');
-
-if (!SUPABASE_URL || !SERVICE_KEY) {
-  console.error('::error::NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set');
-  process.exit(1);
-}
-
-const sb = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 // Paginate to bypass PostgREST's 1000-row cap (see DATA_SOURCES.md / CLAUDE.md).
 const PAGE = 1000;
@@ -49,7 +40,15 @@ async function pageAll<T>(query: (from: number, to: number) => PromiseLike<{ dat
   return out;
 }
 
-async function main() {
+async function readProduction(): Promise<{ allSets: SetRow[]; reviewsBySet: Map<string, ReviewRow[]> }> {
+  const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const SERVICE_KEY = getSecret('SUPABASE_SERVICE_ROLE_KEY');
+  if (!SUPABASE_URL || !SERVICE_KEY) {
+    console.error('::error::NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set');
+    process.exit(1);
+  }
+  const sb = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
   // Sets that have at least one review: the only rows that can carry a rating (inner join, so no empty sets).
   const withReviews = await pageAll<SetRow & { reviews: ReviewRow[] }>((from, to) => sb
     .from('sets')
@@ -59,12 +58,21 @@ async function main() {
 
   // Every set, so a set without a review is still checked for a fabricated rating.
   const allSets = await pageAll<SetRow>((from, to) => sb.from('sets').select('set_number, name').range(from, to));
+  return { allSets, reviewsBySet };
+}
+
+async function main() {
+  // A saved sample (pull requests and pushes) replaces production; unset, production is read in full (weekly run).
+  const sample = loadSampleFromEnv();
+  const { allSets, reviewsBySet } = sample
+    ? { allSets: sample.sets, reviewsBySet: reviewsBySetFromSample(sample) }
+    : await readProduction();
 
   const result = checkSets(allSets, reviewsBySet);
   for (const f of result.failures) console.error(`::error::${f}`);
 
   console.log(
-    `Checked ${result.total} sets: ${result.noReview} without a review (verified no fabricated rating), ${result.withReview} with a review (verified rating present).`,
+    `Checked ${result.total} sets (${sample ? 'saved sample' : 'production'}): ${result.noReview} without a review (verified no fabricated rating), ${result.withReview} with a review (verified rating present).`,
   );
 
   if (result.failures.length > 0) {

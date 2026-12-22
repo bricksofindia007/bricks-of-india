@@ -1,0 +1,191 @@
+{
+  "_note": "Saved sample for the pull-request content checks (ORDER 35 A1). Set numbers and titles come from the saved catalogue fixture in tests/fixtures. Reviews and articles here are invented test rows, not published copy. The checks read this file instead of production when CONTENT_CHECK_SAMPLE is set.",
+  "sets": [
+    {
+      "set_number": "40894",
+      "name": "Koenigsegg Sadair's Spear Steering Wheel"
+    },
+    {
+      "set_number": "40912",
+      "name": "Sea Serpent"
+    },
+    {
+      "set_number": "75646",
+      "name": "Garp's Marine Battleship"
+    },
+    {
+      "set_number": "75645",
+      "name": "Battle at Drum Castle"
+    },
+    {
+      "set_number": "75647",
+      "name": "Gum-Gum Fruit"
+    },
+    {
+      "set_number": "75644",
+      "name": "Dorry vs. Brogy – Giants of Little Garden"
+    },
+    {
+      "set_number": "75643",
+      "name": "Tony Tony Chopper"
+    },
+    {
+      "set_number": "75642",
+      "name": "Showdown with Captain Smoker"
+    },
+    {
+      "set_number": "75641",
+      "name": "Dr. Hiriluk's Hideout"
+    },
+    {
+      "set_number": "40749",
+      "name": "Joy, Sadness & Anxiety"
+    },
+    {
+      "set_number": "30728",
+      "name": "The Razor Crest™ Mini-Build"
+    },
+    {
+      "set_number": "75459",
+      "name": "Imperial Lambda-Class Shuttle"
+    },
+    {
+      "set_number": "40954",
+      "name": "Germany Postcard"
+    },
+    {
+      "set_number": "76356",
+      "name": "Venom Bust"
+    },
+    {
+      "set_number": "40920",
+      "name": "Bugs Bunny"
+    },
+    {
+      "set_number": "31221",
+      "name": "Gustav Klimt – The Kiss"
+    },
+    {
+      "set_number": "21369",
+      "name": "The X-Files"
+    },
+    {
+      "set_number": "40896",
+      "name": "The X-Files: Scully's Lab"
+    },
+    {
+      "set_number": "21067",
+      "name": "Tower Bridge"
+    },
+    {
+      "set_number": "75453",
+      "name": "Offworld Sandcrawler™ and Mudhorn"
+    },
+    {
+      "set_number": "75455",
+      "name": "Boba Fett™"
+    },
+    {
+      "set_number": "72051",
+      "name": "Donkey Kong™ Arcade"
+    },
+    {
+      "set_number": "11381",
+      "name": "Jaguar E-Type"
+    },
+    {
+      "set_number": "11382",
+      "name": "Hubble Space Telescope"
+    },
+    {
+      "set_number": "21370",
+      "name": "E.T. the Extra-Terrestrial"
+    },
+    {
+      "set_number": "11513",
+      "name": "Dark Flower Arrangement"
+    },
+    {
+      "set_number": "11512",
+      "name": "Hanging Golden Pothos"
+    },
+    {
+      "set_number": "42232",
+      "name": "Koenigsegg Sadair's Spear Megacar"
+    },
+    {
+      "set_number": "11374",
+      "name": "Arcade Pinball Machine"
+    },
+    {
+      "set_number": "42240",
+      "name": "Aston Martin Aramco AMR25 F1® Car"
+    }
+  ],
+  "reviews": {
+    "11382": [
+      {
+        "rating": 4,
+        "slug": "sample-review-b",
+        "excerpt": "Sample excerpt B.",
+        "published_at": "2026-11-01T00:00:00Z"
+      }
+    ],
+    "21067": [
+      {
+        "rating": 5,
+        "slug": "sample-review-e",
+        "excerpt": "Sample unpublished draft.",
+        "published_at": null
+      }
+    ],
+    "40894": [
+      {
+        "rating": 3,
+        "slug": "sample-review-d",
+        "excerpt": "Sample excerpt D.",
+        "published_at": "2026-11-01T00:00:00Z"
+      }
+    ],
+    "42240": [
+      {
+        "rating": 4,
+        "slug": "sample-review-c",
+        "excerpt": "Sample excerpt C.",
+        "published_at": "2026-11-01T00:00:00Z"
+      }
+    ],
+    "75646": [
+      {
+        "rating": 4.5,
+        "slug": "sample-review-a",
+        "excerpt": "Sample excerpt A.",
+        "published_at": "2026-11-01T00:00:00Z"
+      }
+    ]
+  },
+  "articles": {
+    "news_articles": [
+      {
+        "slug": "sample-news-1",
+        "content": "Intro text. See [Garp's Marine Battleship](/sets/75646-garps-marine-battleship) for details."
+      },
+      {
+        "slug": "sample-news-2",
+        "content": "Compare [Hubble Space Telescope](/sets/11382-hubble-space-telescope) with [again](/sets/11382-hubble-space-telescope)."
+      }
+    ],
+    "blog_posts": [
+      {
+        "slug": "sample-blog-1",
+        "content": "Renamed set, the old link still resolves: [Jaguar](/sets/11381-old-jaguar-name)."
+      }
+    ],
+    "reviews": [
+      {
+        "slug": "sample-review-a",
+        "content": "Review body with [Showdown with Captain Smoker](/sets/75642-showdown-with-captain-smoker)."
+      }
+    ]
+  }
+}
