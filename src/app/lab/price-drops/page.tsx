@@ -71,11 +71,12 @@ const getPriceDropsData = storedCache(
     // ── 1. Current prices from store_prices ──────────────────────────────────────
     const currentMap = new Map<string, { price: number; scraped_at: string; compare_at: number | null }>();
     for (let offset = 0; ; offset += PAGE) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('store_prices')
         .select('set_id, store_id, price_inr, scraped_at, compare_at_price_inr')
         .not('price_inr', 'is', null)
         .range(offset, offset + PAGE - 1);
+      if (error) throw new Error(error.message); // an error is an error, never a partial list
       if (!data || data.length === 0) break;
       for (const r of keepEnabled(data as { set_id: string; store_id: string; price_inr: number; scraped_at: string; compare_at_price_inr: number | null }[], enabled)) {
         currentMap.set(`${r.set_id}:${r.store_id}`, { price: r.price_inr, scraped_at: r.scraped_at, compare_at: r.compare_at_price_inr });
@@ -92,24 +93,26 @@ const getPriceDropsData = storedCache(
     // fallback for listings first seen inside the window.
     const preWindow: HistRow[] = [];
     for (let page = 0; page < 20; page++) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('price_history')
         .select('set_id, store_id, price_inr, recorded_at')
         .lte('recorded_at', since)
         .order('recorded_at', { ascending: false })
         .range(page * PAGE, page * PAGE + PAGE - 1);
+      if (error) throw new Error(error.message); // an error is an error, never a partial list
       if (!data || data.length === 0) break;
       preWindow.push(...keepEnabled(data as HistRow[], enabled));
       if (data.length < PAGE) break;
     }
     const inWindow: HistRow[] = [];
     for (let page = 0; page < 20; page++) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('price_history')
         .select('set_id, store_id, price_inr, recorded_at')
         .gt('recorded_at', since)
         .order('recorded_at', { ascending: true })
         .range(page * PAGE, page * PAGE + PAGE - 1);
+      if (error) throw new Error(error.message); // an error is an error, never a partial list
       if (!data || data.length === 0) break;
       inWindow.push(...keepEnabled(data as HistRow[], enabled));
       if (data.length < PAGE) break;
@@ -135,10 +138,11 @@ const getPriceDropsData = storedCache(
     const setIds = Array.from(new Set(rawDrops.map(d => d.set_id)));
     const setsMap = new Map<string, { name: string; theme: string | null; image_url: string | null }>();
     for (let i = 0; i < setIds.length; i += 200) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('sets')
         .select('set_number, name, theme, image_url')
         .in('set_number', setIds.slice(i, i + 200));
+      if (error) throw new Error(error.message); 
       for (const s of (data ?? []) as { set_number: string; name: string; theme: string | null; image_url: string | null }[]) {
         setsMap.set(s.set_number, { name: s.name, theme: s.theme, image_url: s.image_url });
       }

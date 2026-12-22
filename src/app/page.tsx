@@ -81,7 +81,7 @@ async function getHomepageData() {
     // Opinion rows appear there automatically once migrated).
     supabase
       .from('guides')
-      .select('slug, title, category, excerpt, content, featured_image_url, published_at')
+      .select('slug, title, category, excerpt, featured_image_url, published_at, read_time_minutes') // no full text
       .order('published_at', { ascending: false })
       .limit(3),
     supabase
@@ -118,7 +118,8 @@ async function getHomepageData() {
     title: g.title,
     category: g.category ?? 'Guide',
     excerpt: g.excerpt ?? '',
-    content: g.content ?? '',
+    // the stored reading time, as the guides page shows it (the full text is no longer read here).
+    reading_time: g.read_time_minutes ? `${g.read_time_minutes} min read` : undefined,
     hero_image: g.featured_image_url ?? null,
     published_at: g.published_at,
   }));

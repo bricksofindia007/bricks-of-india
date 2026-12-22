@@ -21,6 +21,8 @@ export const KV_LIST_MAX_VALUE_BYTES = 24 * 1024 * 1024;
 /** PostgREST returns at most 1,000 rows a request. */
 export const LIST_PAGE_SIZE = 1000;
 
+import { PRICE_SHARED_COPY_HOURS } from '@/lib/price-freshness';
+
 export const HOUR_MS = 60 * 60 * 1000;
 /** Refresh clocks (CF-28). News and reviews: owner decision D-2026-12-07-01 (60 minutes). */
 export const LIST_CLOCKS = {
@@ -28,6 +30,11 @@ export const LIST_CLOCKS = {
   news: HOUR_MS,
   reviews: HOUR_MS,
   stores: 24 * HOUR_MS,
+  /** The sitemap's set list. It carries no prices, so it keeps the sitemap's own daily cadence. */
+  sitemapSets: 24 * HOUR_MS,
+  /** Deals and the whole store price list: capped at 4 h by the 48-hour bound on a shown price (price-freshness.ts). */
+  deals: PRICE_SHARED_COPY_HOURS * HOUR_MS,
+  priceList: PRICE_SHARED_COPY_HOURS * HOUR_MS,
 } as const;
 
 /** The part of the KV namespace this module uses. */

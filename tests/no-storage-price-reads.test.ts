@@ -57,9 +57,10 @@ describe('the price reads use it', () => {
     expect(page).not.toMatch(/unstable_cache\(async/);
     expect(page).not.toMatch(/renderPerRequestOnNoStorageBuild/);
   });
-  it('the sets list store-price read goes through storedCache; the default order skeleton stays cached', () => {
+  it('the sets list store-price read goes through the shared 4 h copy; the default order skeleton stays cached', () => {
     const list = read('src/app/sets/page.tsx');
-    expect(list).toMatch(/const getAllSetsStorePrices = storedCache\(/);
+    expect(list).toMatch(/const getAllSetsStorePrices = async/);
+    expect(list).toContain('await readStorePriceRows()');
     expect(list).toMatch(/const getSetsDefaultOrder = storedCache\(/);
   });
   it('the lab price-drops read goes through storedCache', () => {

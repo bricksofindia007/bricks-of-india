@@ -8,6 +8,7 @@ import { SITE_URL } from '@/lib/metadata';
 import { hasIndianPrice } from '@/lib/indexing-price';
 import { themeIsThin } from '@/lib/theme-metadata';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
+import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
 
 // Real bug, found in a Netlify credit-usage audit (2026-08-14): this route
 // had no revalidate export at all, so it was purely build-time static --
@@ -42,16 +43,33 @@ export async function pricedOnly<T extends { set_number: string }>(supabase: Db,
   const pricedSets = new Set<string>();
   const enabled = await requireEnabledStoreIds();
   for (let offset = 0; ; offset += PAGE) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('store_prices')
       .select('set_id, price_inr, store_id')
       .gt('price_inr', 0)
       .range(offset, offset + PAGE - 1);
+    if (error) throw new Error(error.message); // a failed read is an error, never a partial list
     if (!data || data.length === 0) break;
     for (const r of keepEnabled(data, enabled)) if (hasIndianPrice([r.price_inr])) pricedSets.add(r.set_id);
     if (data.length < PAGE) break;
   }
   return sets.filter((s) => pricedSets.has(s.set_number));
+}
+
+type SitemapSet = { set_number: string; name: string; updated_at: string; index_tier: string };
+
+/** Every listed set, read a page at a time. Throws on any read error, so a partial list is never listed or stored. */
+async function readSitemapSets(): Promise<SitemapSet[]> {
+  const supabase = createServerClient({ revalidate: 0 });
+  return readAllRows<SitemapSet>((from, to) =>
+    supabase
+      .from('sets')
+      .select('set_number, name, updated_at, index_tier')
+      .neq('index_tier', 'tier3')
+      .eq('noindex_override', false)
+      .order('year', { ascending: false })
+      .order('set_number', { ascending: true })
+      .range(from, to));
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -114,21 +132,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // robots-meta side of this, and migration
   // 20260829010000_tier2_stale_noindex_override.sql for why this is its
   // own column rather than a index_tier='tier3' reclassification.
-  const PAGE = 1000;
-  const allSets: { set_number: string; name: string; updated_at: string; index_tier: string }[] = [];
-  for (let offset = 0; ; offset += PAGE) {
-    const { data } = await supabase
-      .from('sets')
-      .select('set_number, name, updated_at, index_tier')
-      .neq('index_tier', 'tier3')
-      .eq('noindex_override', false)
-      .order('year', { ascending: false })
-      .order('set_number', { ascending: true })
-      .range(offset, offset + PAGE - 1);
-    if (!data || data.length === 0) break;
-    allSets.push(...data);
-    if (data.length < PAGE) break;
-  }
+  // the set list is one shared KV copy, refreshed every 24 h (LIST_CLOCKS.sitemapSets). A failed read throws.
+  const allSets = await cachedList('sitemap-sets', LIST_CLOCKS.sitemapSets, readSitemapSets);
   // E6, behind FEATURE_FLAGS.unpricedSetsHidden (off): when on, only sets with a store price above zero are listed.
   // When off (live behaviour) every set is listed and the prices are not read.
   const listed = FEATURE_FLAGS.unpricedSetsHidden ? await pricedOnly(supabase, allSets) : allSets;

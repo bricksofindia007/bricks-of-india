@@ -20,6 +20,13 @@ export const PRICE_BOUND_HOURS = 48;
 
 // No public text states the refresh timing, so there is no text constant for it.
 
+/**
+ * A shared KV copy of a price list (deals, the /sets price list). Worst case for a shown price with it:
+ * scrape gap + this copy + edge copy + memory window = 24 + 4 + 18 + 1 = 47 hours, under PRICE_BOUND_HOURS. A 6 h copy
+ * would give 49 hours. Pinned in tests/shared-reads-bound.test.ts.
+ */
+export const PRICE_SHARED_COPY_HOURS = 4;
+
 /** A price row older than this shows its real age and gets no badges. */
 export const PRICE_STALE_HOURS = SCRAPE_INTERVAL_HOURS + 2; // one interval plus a margin; the health check uses the same window
 

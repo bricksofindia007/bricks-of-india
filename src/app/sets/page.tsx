@@ -17,6 +17,7 @@ import { buildItemListSchema } from '@/lib/schemas';
 import { getPriceSummaries } from '@/lib/price-summary';
 import { orderSetsForDefault } from '@/lib/sets-default-order';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
+import { readStorePriceRows } from '@/lib/store-price-copy';
 
 export const metadata: Metadata = buildMetadata({
   title: 'All LEGO Sets in India',
@@ -92,25 +93,12 @@ type PriceRow = {
   set_id: string; price_inr: number;
   in_stock: boolean; store_id: string; product_url: string | null; scraped_at: string;
 };
-const getAllSetsStorePrices = storedCache(
-  async (): Promise<PriceRow[]> => {
-    const supabase = createServerClient();
-    const enabled = await requireEnabledStoreIds();
-    const allPrices: PriceRow[] = [];
-    for (let offset = 0; ; offset += 1000) {
-      const { data } = await supabase
-        .from('store_prices')
-        .select('set_id, price_inr, in_stock, store_id, product_url, scraped_at')
-        .range(offset, offset + 999);
-      if (!data || data.length === 0) break;
-      allPrices.push(...keepEnabled(data as PriceRow[], enabled));
-      if (data.length < 1000) break;
-    }
-    return allPrices;
-  },
-  ['sets-page-all-store-prices'],
-  { revalidate: READ_REVALIDATE_SECONDS }, // Same clock as every other price read: 24 h on the current build, 1 h on the no-storage build (order 0620)
-);
+// the whole price list is one shared KV copy (LIST_CLOCKS.priceList, 4 h: the 48-hour bound on a shown price, see
+// price-freshness.ts). The enabled-store filter runs on every read. A failed read throws, so a partial list is never stored.
+const getAllSetsStorePrices = async (): Promise<PriceRow[]> => {
+  const enabled = await requireEnabledStoreIds();
+  return keepEnabled((await readStorePriceRows()) as unknown as PriceRow[], enabled);
+};
 
 export default async function SetsPage(props: Props) {
   const searchParams = await props.searchParams;
