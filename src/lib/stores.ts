@@ -57,3 +57,8 @@ export function storeLabels(stores: Store[]): Record<string, string> {
 export function storeLabel(labels: Record<string, string>, id: string): string {
   return labels[id] ?? id;
 }
+
+/** Ids of the stores with display_enabled = true, for filtering price rows (see keepEnabled in ./store-filter). Empty when the registry read fails, so nothing is shown (fails closed). */
+export async function enabledStoreIds(revalidate?: number): Promise<Set<string>> {
+  return new Set((await getStores(revalidate)).map((s) => s.id));
+}

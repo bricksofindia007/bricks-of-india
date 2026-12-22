@@ -13,7 +13,8 @@ const SETS = [
   { set_number: '10003', name: 'Zero Price Set', updated_at: '2026-10-01T00:00:00Z', index_tier: 'tier2' },
 ];
 // Only rows with a price above zero (the query filters with gt(0)); 10003 has none.
-const PRICES = [{ set_id: '10001', price_inr: 5000 }];
+// A row for a store that is not enabled (zz-hidden) must not make 10002 listed (order 31, item 1).
+const PRICES = [{ set_id: '10001', price_inr: 5000, store_id: 'mybrickhouse' }, { set_id: '10002', price_inr: 900, store_id: 'zz-hidden' }];
 
 function fakeDb() {
   const calls = { storePricesRead: 0 };
@@ -38,6 +39,7 @@ async function sitemapWithFlag(flag: boolean) {
   vi.resetModules();
   const { db, calls } = fakeDb();
   vi.doMock('@/lib/supabase', () => ({ createServerClient: () => db }));
+  vi.doMock('@/lib/stores', () => ({ enabledStoreIds: async () => new Set(['mybrickhouse']) }));
   vi.doMock('@/lib/feature-flags', () => ({ FEATURE_FLAGS: { unpricedSetsHidden: flag, thinThemeNoindex: false } }));
   const mod = await import('../src/app/sitemap');
   const entries = await mod.default();
@@ -48,6 +50,7 @@ async function sitemapWithFlag(flag: boolean) {
 afterEach(() => {
   vi.doUnmock('@/lib/supabase');
   vi.doUnmock('@/lib/feature-flags');
+  vi.doUnmock('@/lib/stores');
   vi.resetModules();
 });
 
@@ -68,6 +71,7 @@ describe('sitemap: priced-set rule behind its flag (order 0840)', () => {
   it('pricedOnly keeps exactly the sets with a positive store price', async () => {
     vi.resetModules();
     const { db } = fakeDb();
+    vi.doMock('@/lib/stores', () => ({ enabledStoreIds: async () => new Set(['mybrickhouse']) }));
     const mod = await import('../src/app/sitemap');
     const kept = await mod.pricedOnly(db as any, SETS);
     expect(kept.map((s) => s.set_number)).toEqual(['10001']);
