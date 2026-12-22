@@ -57,7 +57,7 @@ describe('no rendered card shows a rupee value or "Rs"', () => {
 });
 
 describe('the card switch is off', () => {
-  it('is on in the TypeScript flags and in the Python mirror (order 30 part A)', () => {
+  it('is on in the TypeScript flags and in the Python mirror', () => {
     expect(read('src/lib/feature-flags.ts')).toMatch(/shareCardImage: true,/);
     expect(read('config/feature_flags.py')).toMatch(/"share_card_image": True,/);
   });

@@ -1,4 +1,4 @@
-// Order 30 part A (release 6): the share journeys with the switches on, and the no-personal-data rule for shared cards and links.
+// The share journeys with the switches on, and the no-personal-data rule for shared cards and links.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { wishlistSharePath } from '../src/lib/wishlist-share';
 const root = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
-describe('switches on (order 30 part A)', () => {
+describe('switches on', () => {
   it('shareEnabled and shareCardImage are on, and the share control is shown', () => {
     expect(FEATURE_FLAGS.shareEnabled).toBe(true);
     expect(FEATURE_FLAGS.shareCardImage).toBe(true);
@@ -36,7 +36,7 @@ describe('journey: share a wishlist from /wishlist, open the link as another vis
   it('the shared page is noindex and is behind shareEnabled', () => {
     const src = read('src/app/wishlist/[sets]/page.tsx');
     expect(src).toMatch(/if \(!shareEnabled\(FEATURE_FLAGS\)\) notFound\(\)/);
-    expect(src).toMatch(/robots:\s*\{[^}]*index:\s*false/s);
+    expect(src).toMatch(/robots:\s*\{[^}]*index:\s*false/);
   });
 });
 

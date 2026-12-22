@@ -45,7 +45,7 @@ describe('link values', () => {
 describe('shared list page', () => {
   const src = read(PAGE);
 
-  it('is behind shareEnabled, which is on (order 30 part A)', () => {
+  it('is behind shareEnabled, which is on', () => {
     expect(FEATURE_FLAGS.shareEnabled).toBe(true);
     expect(src).toMatch(/if \(!shareEnabled\(FEATURE_FLAGS\)\) notFound\(\)/);
   });
