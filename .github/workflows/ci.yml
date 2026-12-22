@@ -44,7 +44,7 @@ jobs:
           if [ "$EVENT" = "pull_request" ] && [ "${HEAD_REF#hotfix/}" != "$HEAD_REF" ]; then CODE=1; fi
           echo "changed code files: $CODE"
           if [ "$CODE" -gt 0 ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
-          # The two content checks read a saved sample on every run (ORDER 35 A1), so these outputs are no longer used to gate them.
+          # The two content checks read a saved sample on every run, so these outputs are no longer used to gate them.
           SCHEMA_RE='^(scripts/check-review-schema-integrity\.ts|scripts/ci/review-schema-core\.ts|scripts/ci/with-retry\.ts|src/lib/schemas\.ts|src/lib/get-secret\.ts|src/app/sets/\[slug\]/page\.tsx|supabase/migrations/.*|package(-lock)?\.json|\.github/workflows/ci\.yml)$'
           MENTION_RE='^(scripts/check-set-mention-links\.ts|scripts/ci/set-link-pattern\.ts|src/lib/utils\.ts|src/lib/get-secret\.ts|src/lib/link-set-mentions\.ts|src/lib/set-identity\.ts|src/lib/set-slug\.ts|src/lib/publish-draft\.ts|src/app/sets/\[slug\]/page\.tsx|supabase/migrations/.*|package(-lock)?\.json|\.github/workflows/ci\.yml)$'
           if [ "$EVENT" = "push" ]; then
@@ -78,7 +78,7 @@ jobs:
       # PR push used to prerender + render every static route against the
       # live database -- hundreds of API requests per run, each a ~2.5 KB
       # Supabase gateway log line (log ingest is over the Free quota). The
-      # two content-integrity checks below read a saved sample (ORDER 35 A1);
+      # two content-integrity checks below read a saved sample;
       # the full production run is in content-checks-weekly.yml.
       NEXT_PUBLIC_SUPABASE_URL:       http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY:  ci-stub

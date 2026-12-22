@@ -1,5 +1,5 @@
 {
-  "_note": "Saved sample for the pull-request content checks (ORDER 35 A1). Set numbers and titles come from the saved catalogue fixture in tests/fixtures. Reviews and articles here are invented test rows, not published copy. The checks read this file instead of production when CONTENT_CHECK_SAMPLE is set.",
+  "_note": "Saved sample for the pull-request content checks. Set numbers and titles come from the saved catalogue fixture in tests/fixtures. Reviews and articles here are invented test rows, not published copy. The checks read this file instead of production when CONTENT_CHECK_SAMPLE is set.",
   "sets": [
     {
       "set_number": "40894",

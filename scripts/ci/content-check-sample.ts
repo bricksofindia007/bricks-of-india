@@ -1,4 +1,4 @@
-// Saved sample for the content checks on pull requests and pushes to main (ORDER 35 A1).
+// Saved sample for the content checks on pull requests and pushes to main.
 // When CONTENT_CHECK_SAMPLE names a file, the two checks read that file instead of production.
 // Unset (the weekly full run), they read production exactly as before.
 import { readFileSync } from 'node:fs';

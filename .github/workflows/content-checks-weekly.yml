@@ -1,6 +1,6 @@
 name: Content checks (weekly, full)
 
-# ORDER 35 A1: the two content checks run on every pull request and push to main against a saved sample
+# The two content checks run on every pull request and push to main against a saved sample
 # (ci.yml). This workflow runs the same scripts in full, against production, once a week and by hand.
 # It reads production only here. It mails the owner only when a run fails (GitHub's failed-run notice).
 
