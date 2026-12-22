@@ -2,12 +2,15 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
+import { buildMetadata } from '@/lib/metadata';
 
 // Approved wording (owner, 22 Dec 2026; D-2026-12-22-15). The heading of each section is the text before its colon in
 // the approved block; nothing else on the page is copy. Indexed and listed in the sitemap while the switch is on.
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: 'Review policy',
-};
+  description: 'Every review answers one question: is this set worth your rupees, in India, today?',
+  path: '/review-policy',
+});
 
 const SECTIONS = [
   {
