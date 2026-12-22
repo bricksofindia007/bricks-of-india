@@ -144,7 +144,7 @@ FEATURE_FLAGS = {
     "sign_in_by_email": False,
     # Share control on Lab tools and Minifig HQ (share plan, 23 Oct 2026). Off: no control, nothing sent.
     # Mirrored in src/lib/feature-flags.ts (shareEnabled); keep both in sync by hand.
-    "share_enabled": False,
+    "share_enabled": True,
     # Guest wishlist view at /wishlist (order 1560). Off: not found. Mirrored in src/lib/feature-flags.ts (guestWishlistPage); keep in sync.
     "guest_wishlist_page": True,
     # Human check (Turnstile) on the admin sign-in form. Off. Mirrored in src/lib/feature-flags.ts (adminTurnstile); keep in sync.
@@ -160,7 +160,7 @@ FEATURE_FLAGS = {
     "unpriced_sets_hidden": True,
     # The share card image (wishlist and collection, option A). Off until the owner has seen it on staging. Off = no card.
     # Mirrored in src/lib/feature-flags.ts (shareCardImage); keep in sync.
-    "share_card_image": False,
+    "share_card_image": True,
     # Brick-Mas Bash page (D-2026-12-20-05): /brickmas-bash is live and listed in the sitemap while on; not found and left out when off.
     # Mirrored in src/lib/feature-flags.ts (brickmasBashPage); keep in sync.
     "brickmas_bash_page": True,

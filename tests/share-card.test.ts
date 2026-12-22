@@ -73,10 +73,10 @@ describe('the component is gated by the share flag', () => {
   it('sends nothing: no fetch, no beacon, no analytics call', () => {
     expect(src).not.toMatch(/fetch\(|sendBeacon|trackEvent|XMLHttpRequest/);
   });
-  it('the flag is off in both mirrored files', () => {
+  it('the flag is on in both mirrored files', () => {
     const ts = readFileSync(join(root, 'src/lib/feature-flags.ts'), 'utf8');
     const py = readFileSync(join(root, 'config/feature_flags.py'), 'utf8');
-    expect(ts).toMatch(/shareEnabled: false,/);
-    expect(py).toMatch(/"share_enabled": False,/);
+    expect(ts).toMatch(/shareEnabled: true,/);
+    expect(py).toMatch(/"share_enabled": True,/);
   });
 });

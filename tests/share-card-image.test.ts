@@ -57,9 +57,9 @@ describe('no rendered card shows a rupee value or "Rs"', () => {
 });
 
 describe('the card switch is off', () => {
-  it('is false in the TypeScript flags and in the Python mirror', () => {
-    expect(read('src/lib/feature-flags.ts')).toMatch(/shareCardImage: false,/);
-    expect(read('config/feature_flags.py')).toMatch(/"share_card_image": False,/);
+  it('is on in the TypeScript flags and in the Python mirror', () => {
+    expect(read('src/lib/feature-flags.ts')).toMatch(/shareCardImage: true,/);
+    expect(read('config/feature_flags.py')).toMatch(/"share_card_image": True,/);
   });
   it('the collection share component draws nothing unless the switch is on', () => {
     expect(read('src/components/share/CollectionShare.tsx')).toMatch(/!FEATURE_FLAGS\.shareCardImage\) return null;/);

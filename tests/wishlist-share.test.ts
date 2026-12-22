@@ -45,8 +45,8 @@ describe('link values', () => {
 describe('shared list page', () => {
   const src = read(PAGE);
 
-  it('is behind shareEnabled, which stays off', () => {
-    expect(FEATURE_FLAGS.shareEnabled).toBe(false);
+  it('is behind shareEnabled, which is on', () => {
+    expect(FEATURE_FLAGS.shareEnabled).toBe(true);
     expect(src).toMatch(/if \(!shareEnabled\(FEATURE_FLAGS\)\) notFound\(\)/);
   });
   it('uses a literal one-hour revalidate and reads no cookies or headers (G1)', () => {
