@@ -60,7 +60,7 @@ type SitemapSet = { set_number: string; name: string; updated_at: string; index_
 
 /** Every listed set, read a page at a time. Throws on any read error, so a partial list is never listed or stored. */
 async function readSitemapSets(): Promise<SitemapSet[]> {
-  const supabase = createServerClient({ revalidate: 0 });
+  const supabase = createServerClient({ revalidate: 86400 }); // the sitemap's own cadence, as its page read
   return readAllRows<SitemapSet>((from, to) =>
     supabase
       .from('sets')

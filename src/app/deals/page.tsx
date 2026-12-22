@@ -36,8 +36,8 @@ export const revalidate = 86400; // = READ_REVALIDATE_SECONDS (segment config mu
 // plus an MSRP x 1.35 "fallback" that called above-MRP prices deals.
 export default async function DealsPage() {
   const supabase = createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS });
-  // one shared KV copy (LIST_CLOCKS.deals, 4 h). The load reads with no data cache; a read error throws, nothing is stored.
-  const deals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: 0 })));
+  // one shared KV copy (LIST_CLOCKS.deals, 4 h). The load uses the price routes' data-cache lifetime; a read error throws, nothing is stored.
+  const deals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })));
 
   const setsById = new Map<string, any>();
   const ids = deals.map((d) => d.set_id);

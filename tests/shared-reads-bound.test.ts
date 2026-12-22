@@ -91,9 +91,9 @@ describe('the shared reads are in place (source checks)', () => {
     expect(s).not.toContain("'sets-page-all-store-prices'");
   });
 
-  it('the shared price copy loads with no data cache and throws through readAllRows', () => {
+  it('the shared price copy loads with the price routes data-cache lifetime and throws through readAllRows', () => {
     const s = read('src/lib/store-price-copy.ts');
-    expect(s).toContain('createServerClient({ revalidate: 0 })');
+    expect(s).toContain('createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })');
     expect(s).toContain('readAllRows<StorePriceCopyRow>');
     expect(s).toContain("cachedList('all-store-prices', LIST_CLOCKS.priceList, loadStorePriceRows)");
   });
@@ -106,7 +106,7 @@ describe('the shared reads are in place (source checks)', () => {
 
   it('deals is a shared copy on the 4 h clock', () => {
     const s = read('src/app/deals/page.tsx');
-    expect(s).toContain("cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: 0 })))");
+    expect(s).toContain("cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })))");
   });
 
   it('price drops: every read destructures and checks its error', () => {
