@@ -44,9 +44,7 @@ jobs:
           if [ "$EVENT" = "pull_request" ] && [ "${HEAD_REF#hotfix/}" != "$HEAD_REF" ]; then CODE=1; fi
           echo "changed code files: $CODE"
           if [ "$CODE" -gt 0 ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
-          # The two data checks read production data. A push to main and a pull request run each only when the change touches
-          # a file it checks (their scripts, the code they exercise, the schema and the packages). If git cannot list the
-          # pushed change, the schema check runs anyway.
+          # The two content checks read a saved sample on every run, so these outputs are no longer used to gate them.
           SCHEMA_RE='^(scripts/check-review-schema-integrity\.ts|scripts/ci/review-schema-core\.ts|scripts/ci/with-retry\.ts|src/lib/schemas\.ts|src/lib/get-secret\.ts|src/app/sets/\[slug\]/page\.tsx|supabase/migrations/.*|package(-lock)?\.json|\.github/workflows/ci\.yml)$'
           MENTION_RE='^(scripts/check-set-mention-links\.ts|scripts/ci/set-link-pattern\.ts|src/lib/utils\.ts|src/lib/get-secret\.ts|src/lib/link-set-mentions\.ts|src/lib/set-identity\.ts|src/lib/set-slug\.ts|src/lib/publish-draft\.ts|src/app/sets/\[slug\]/page\.tsx|supabase/migrations/.*|package(-lock)?\.json|\.github/workflows/ci\.yml)$'
           if [ "$EVENT" = "push" ]; then
@@ -79,9 +77,9 @@ jobs:
       # PostgREST stub (scripts/ci/supabase-stub.mjs), NOT production. Every
       # PR push used to prerender + render every static route against the
       # live database -- hundreds of API requests per run, each a ~2.5 KB
-      # Supabase gateway log line (log ingest is over the Free quota). Only
-      # the two content-integrity checks below read production, by design,
-      # with the real keys passed at step level.
+      # Supabase gateway log line (log ingest is over the Free quota). The
+      # two content-integrity checks below read a saved sample;
+      # the full production run is in content-checks-weekly.yml.
       NEXT_PUBLIC_SUPABASE_URL:       http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY:  ci-stub
       SUPABASE_SERVICE_ROLE_KEY:      ci-stub
@@ -105,21 +103,39 @@ jobs:
 
       - run: npm ci
 
+      # Both content checks read the saved sample on every pull request and push to main; no production key is passed.
+      # The full run against production is in content-checks-weekly.yml.
       - name: Review/aggregateRating schema integrity check (GSC-01)
-        if: needs.scope.outputs.schema == 'true'
         env:
-          NEXT_PUBLIC_SUPABASE_URL:      ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY:     ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CONTENT_CHECK_SAMPLE: scripts/ci/fixtures/content-check-sample.json
         run: npx tsx scripts/check-review-schema-integrity.ts
 
-      - name: Set-mention link integrity check (GEO-05b)
-        if: needs.scope.outputs.mention == 'true'
+      - name: Planted fault must fail the review schema check
         env:
-          NEXT_PUBLIC_SUPABASE_URL:      ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY:     ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CONTENT_CHECK_SAMPLE: scripts/ci/fixtures/content-check-planted-schema.json
+        run: |
+          set +e
+          OUT=$(npx tsx scripts/check-review-schema-integrity.ts 2>&1); RC=$?
+          echo "$OUT"
+          if [ "$RC" -eq 0 ]; then echo "::error::the planted review fault passed the check"; exit 1; fi
+          if ! echo "$OUT" | grep -q "integrity check FAILED"; then echo "::error::the check crashed instead of catching the fault"; exit 1; fi
+          echo "PASS: the planted review fault was caught"
+
+      - name: Set-mention link integrity check (GEO-05b)
+        env:
+          CONTENT_CHECK_SAMPLE: scripts/ci/fixtures/content-check-sample.json
         run: npx tsx scripts/check-set-mention-links.ts
+
+      - name: Planted fault must fail the set-mention link check
+        env:
+          CONTENT_CHECK_SAMPLE: scripts/ci/fixtures/content-check-planted-link.json
+        run: |
+          set +e
+          OUT=$(npx tsx scripts/check-set-mention-links.ts 2>&1); RC=$?
+          echo "$OUT"
+          if [ "$RC" -eq 0 ]; then echo "::error::the planted link fault passed the check"; exit 1; fi
+          if ! echo "$OUT" | grep -q "integrity check FAILED"; then echo "::error::the check crashed instead of catching the fault"; exit 1; fi
+          echo "PASS: the planted link fault was caught"
 
       - name: G15 extensions-schema exposure probe (FP3.0 #361)
         # CLAUDE.md G15: the hosted project's exposed-schema list is a
