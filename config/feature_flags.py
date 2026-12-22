@@ -25,7 +25,7 @@ FEATURE_FLAGS = {
     # src/lib/feature-flags.ts (accountsEnabled); keep both in sync by hand. Added 17 Oct 2026.
     "accounts_enabled": False,
     # Review policy page structure (queue item 14, 22 Oct 2026). Mirrors src/lib/feature-flags.ts (reviewPolicyPage).
-    "review_policy_page": False,
+    "review_policy_page": True,
     # Data deletion and age-rule page structure (queue item 4, 22 Oct 2026). Mirrors src/lib/feature-flags.ts.
     "data_deletion_page": False,
     "age_rule_page": False,
