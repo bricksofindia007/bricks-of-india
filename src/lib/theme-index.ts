@@ -8,6 +8,7 @@ import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { EXACT_NAME_MATCH, rawThemesFor } from '@/lib/themeMapping';
 import { fetchAllRows, mergeThemeRows } from '@/lib/theme-paging';
 import { cachedThemeIndex } from '@/lib/theme-index-cache';
+import { readStorePriceRows, type StorePriceCopyRow } from '@/lib/store-price-copy';
 
 export type ThemeIndexRow = { set_number: string; year: number | null; pieces: number | null };
 
@@ -17,8 +18,24 @@ export type ThemeIndex = {
   bestPrice: Record<string, number>;
 };
 
-// Sets per store_prices read: each set has a row per store, so a chunk of 100 stays well under the 1000-row cap.
-const PRICE_CHUNK = 100;
+/**
+ * Pure: the lowest in-stock price per set, from the shared price list, for the sets of one theme. Only shown stores count,
+ * only in-stock rows with a price count (the same rules as before the shared copy, 23 Dec 2026).
+ */
+export function bestPriceFor(
+  priceRows: readonly Pick<StorePriceCopyRow, 'set_id' | 'store_id' | 'price_inr' | 'in_stock'>[],
+  setNumbers: readonly string[],
+  enabled: ReadonlySet<string>,
+): Record<string, number> {
+  const wanted = new Set(setNumbers);
+  const bestPrice: Record<string, number> = {};
+  for (const p of keepEnabled(priceRows.filter((r) => wanted.has(r.set_id)), enabled)) {
+    if (!p.in_stock || !p.price_inr) continue;
+    const cur = bestPrice[p.set_id];
+    if (cur === undefined || p.price_inr < cur) bestPrice[p.set_id] = p.price_inr;
+  }
+  return bestPrice;
+}
 
 /** Read the theme's sets (name match plus mapped subthemes, merged) and their lowest in-stock prices. */
 export async function loadThemeIndex(themeName: string, slug: string): Promise<ThemeIndex> {
@@ -49,21 +66,8 @@ export async function loadThemeIndex(themeName: string, slug: string): Promise<T
 
   const rows = mergeThemeRows(byName, mappedRows);
 
-  const bestPrice: Record<string, number> = {};
-  const ids = rows.map((r) => r.set_number);
-  for (let i = 0; i < ids.length; i += PRICE_CHUNK) {
-    const chunk = ids.slice(i, i + PRICE_CHUNK);
-    const prices = await fetchAllRows<{ set_id: string; store_id: string; price_inr: number | null; in_stock: boolean }>((from, to) =>
-      supabase.from('store_prices').select('id, set_id, store_id, price_inr, in_stock')
-        .in('set_id', chunk)
-        .order('id', { ascending: true })
-        .range(from, to));
-    for (const p of keepEnabled(prices, enabled)) {
-      if (!p.in_stock || !p.price_inr) continue;
-      const cur = bestPrice[p.set_id];
-      if (cur === undefined || p.price_inr < cur) bestPrice[p.set_id] = p.price_inr;
-    }
-  }
+  // One shared copy of the whole price list (the one /sets uses), not one store_prices read per 100 sets.
+  const bestPrice = bestPriceFor(await readStorePriceRows(), rows.map((r) => r.set_number), enabled);
 
   return { rows, bestPrice };
 }
