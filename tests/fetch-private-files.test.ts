@@ -12,7 +12,7 @@ const GOOD_PIN = 'b'.repeat(40);
 function fetch(env: Record<string, string>, args: string[]) {
   const runner = mkdtempSync(join(tmpdir(), 'fetch-test-'));
   const res = spawnSync('bash', [SCRIPT, '--fetch', ...args], {
-    env: { PATH: process.env.PATH ?? '', RUNNER_TEMP: runner, ...env },
+    env: { PATH: process.env.PATH ?? '', RUNNER_TEMP: runner, ...env } as unknown as NodeJS.ProcessEnv,
     encoding: 'utf8',
   });
   return { res, out: join(runner, 'boi-jobs-files'), runner };
