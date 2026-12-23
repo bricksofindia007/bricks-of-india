@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import { sendAlertChecked } from '../scripts/lib/alert.mjs';
 
 // The checked sender throws when an alert did not go out, so a cause's state is stored only after a real send.
-const ENV = ['GITHUB_ACTIONS', 'FORCE_REAL_ALERTS', 'RESEND_API_KEY', 'BRIEF_EMAIL'] as const;
+const ENV = ['GITHUB_ACTIONS', 'FORCE_REAL_ALERTS', 'RESEND_API_KEY', 'BRIEF_EMAIL', 'GITHUB_REF'] as const;
 const saved: Record<string, string | undefined> = {};
 function env(vals: Partial<Record<(typeof ENV)[number], string>>) {
   for (const k of ENV) { saved[k] ??= process.env[k]; delete process.env[k]; }
-  Object.assign(process.env, vals);
+  // A run of main, so the main-only rule for alerts does not stop these sends.
+  Object.assign(process.env, { GITHUB_REF: 'refs/heads/main' }, vals);
 }
 
 afterEach(() => {

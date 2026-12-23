@@ -54,6 +54,12 @@ import { Resend } from 'resend';
 const key = (process.env.RESEND_API_KEY || '').replace(/^﻿/, '').trim();
 if (!key) { console.error('[workflow-failure-notify] RESEND_API_KEY not set'); process.exit(1); }
 
+import { alertMayGoOut } from './lib/alert-scope.mjs';
+if (!alertMayGoOut()) {
+  console.log(`[workflow-failure-notify] not sent: this run is not from main (ref ${process.env.GITHUB_REF})`);
+  process.exit(0);
+}
+
 const alertEmail = process.env.ALERT_EMAIL || process.env.BRIEF_EMAIL || 'abhinav@bricksofindia.com';
 const notifyType = process.env.NOTIFY_TYPE || 'failure';
 

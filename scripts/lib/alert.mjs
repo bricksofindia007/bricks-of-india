@@ -4,9 +4,12 @@
 // (BRIEF_EMAIL) and test-mode behaviour: real sends only inside GitHub Actions
 // or with FORCE_REAL_ALERTS=true.
 
+import { alertMayGoOut } from './alert-scope.mjs';
+
 const clean = (v) => (v ?? '').replace(/^\uFEFF/, '').trim();
 
 export async function sendAlert(subject, body) {
+  if (!alertMayGoOut()) { console.warn(`[alert not sent: this run is not from main] ${subject}`); return; }
   const RESEND_API_KEY = clean(process.env.RESEND_API_KEY);
   const BRIEF_EMAIL = clean(process.env.BRIEF_EMAIL);
   const IS_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
@@ -42,6 +45,7 @@ export async function sendAlert(subject, body) {
 // returns false; that is not a failure. Inside GitHub Actions, missing configuration and a non-OK reply from Resend throw.
 // sendAlert above is unchanged: its other callers keep logging and carrying on.
 export async function sendAlertChecked(subject, body) {
+  if (!alertMayGoOut()) { console.warn(`[alert not sent: this run is not from main] ${subject}`); return false; }
   const RESEND_API_KEY = clean(process.env.RESEND_API_KEY);
   const BRIEF_EMAIL = clean(process.env.BRIEF_EMAIL);
   const IS_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
