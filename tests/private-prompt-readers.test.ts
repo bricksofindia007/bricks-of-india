@@ -27,7 +27,8 @@ const readers = [
   { cwd: 'social-automation', mod: 'caption_writer', attr: 'SYSTEM_PROMPT', env: 'BOI_SOCIAL_PROMPT_PATH', starts: 'You are the content writer' },
 ];
 
-describe('prompts read from a private file when the variable is set', () => {
+// Each check starts Python and imports the video modules; allow for a loaded full-suite run.
+describe('prompts read from a private file when the variable is set', { timeout: 120000 }, () => {
   for (const r of readers) {
     it(`${r.mod}: unset uses today's text`, () => {
       const res = py(r.cwd, `import ${r.mod} as m; print(m.${r.attr})`, {});
@@ -48,7 +49,7 @@ describe('prompts read from a private file when the variable is set', () => {
   }
 });
 
-describe('thresholds read from a private file when the variable is set', () => {
+describe('thresholds read from a private file when the variable is set', { timeout: 120000 }, () => {
   it('gates opener threshold: unset 0.85; file 0.5 used; out of range stops', () => {
     expect(py('scripts/video', 'import gates; print(gates.OPENER_SIMILARITY_THRESHOLD)', {}).stdout.trim()).toBe('0.85');
     const ok = fileWith('opener.txt', '0.5');
