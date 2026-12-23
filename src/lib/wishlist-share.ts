@@ -30,9 +30,18 @@ export function wishlistSegment(setNumbers: readonly unknown[]): string {
   return cleanSetNumbers(setNumbers).join(SEPARATOR);
 }
 
-/** Pure: the set numbers in a path segment. Anything that is not a set number is dropped; the result is capped. */
+/**
+ * Pure: the set numbers in a path segment. The segment is decoded first, so a comma sent as %2C still separates the numbers.
+ * A bad encoding counts as no sets (never an error). Anything that is not a set number is dropped; the result is capped.
+ */
 export function parseWishlistSegment(segment: string): string[] {
-  return cleanSetNumbers(String(segment ?? '').split(SEPARATOR).map((s) => s.trim()));
+  let text: string;
+  try {
+    text = decodeURIComponent(String(segment ?? ''));
+  } catch {
+    return [];
+  }
+  return cleanSetNumbers(text.split(SEPARATOR).map((s) => s.trim()));
 }
 
 /** Pure: the shareable path for a guest wishlist, or null when no valid set number is given. */

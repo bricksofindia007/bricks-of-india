@@ -56,7 +56,7 @@ describe('shared list page', () => {
   });
   it('is noindex in its head, and its canonical is its own address', () => {
     expect(src).toMatch(/robots: \{ index: false, follow: true \}/);
-    expect(src).toMatch(/path: `\$\{WISHLIST_PATH\}\/\$\{sets\}`/);
+    expect(src).toMatch(/path: `\$\{WISHLIST_PATH\}\/\$\{parseWishlistSegment\(sets\)\.join\(','\)\}`/);
   });
   it('reads through the shared loader, which takes prices only from the approved reader (G3)', () => {
     expect(src).toMatch(/loadWishlistSets\(wanted\)/);
