@@ -55,7 +55,7 @@ export default async function MinifigHqPage() {
 
   // Fetch individual figures from cmf_figures (populated by
   // sync-cmf-figures.mjs, images backfilled from Brickset where available
-  // by sync-cmf-figure-images-brickset.mjs — see image_source column)
+  // (the brickset backfill script is retired; see image_source column)
   const { data: rawRows } = await supabase
     .from('cmf_figures')
     .select('figure_number, series_set_number, name, year, image_url, series_name, figure_index')
