@@ -39,4 +39,14 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           ROW_IDS: ${{ inputs.row_ids }}
           READ_ONLY: ${{ inputs.read_only }}
-        run: python rejudge_quiet_panic.py $([ "$READ_ONLY" = "true" ] && echo --read-only) $ROW_IDS
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Re-judge" <<'QUIET'
+          python rejudge_quiet_panic.py $([ "$READ_ONLY" = "true" ] && echo --read-only) $ROW_IDS
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

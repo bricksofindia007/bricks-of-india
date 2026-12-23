@@ -71,6 +71,7 @@ jobs:
           ORIGINAL_SCRIPT: ${{ inputs.original_script }}
           REJECTION_REASON: ${{ inputs.rejection_reason }}
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run script-gen" <<'QUIET'
           python - <<'PYEOF'
           import json
           import os
@@ -97,3 +98,11 @@ jobs:
           segments = generate_quiet_panic_script(candidate, revision_context=revision_context)
           print(json.dumps(segments, indent=2))
           PYEOF
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
