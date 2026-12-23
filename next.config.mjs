@@ -69,6 +69,12 @@ const nextConfig = {
         permanent: true,
       },
       ] : []),
+      // 23 Dec 2026 (fix 1157): the duplicate John Deere 42157 review of 14 Oct is unpublished; its address goes to the kept review.
+      {
+        source: '/reviews/lego-john-deere-948l-ii-skidder-42157-worth-19999-2',
+        destination: '/reviews/lego-john-deere-948l-ii-skidder-42157-worth-19999',
+        permanent: true,
+      },
       // 24 Oct 2026: /themes/series-16-minifigures is a collectible minifig series, so it goes to Minifig HQ.
       {
         source: '/themes/series-16-minifigures',
