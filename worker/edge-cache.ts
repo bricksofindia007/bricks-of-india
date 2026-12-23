@@ -77,7 +77,7 @@ const SET = /^\/sets(\/|$)/;
 // 'corrections' is not here: its list changes once a day at most, so it takes the default edge time (23 Dec 2026).
 const PUBLISH_FIRST_SEGMENT = new Set(['', 'news', 'reviews', 'guides', 'community', 'blog', 'opinion', 'deals', 'brickmas-bash']);
 /** The two list pages that read every row on each render (D-2026-12-07-01). Their article pages stay 'publish'. */
-const LIST_PAGE = /^\/(news|reviews)\/?$/;
+const LIST_PAGE = /^\/(news|reviews|upcoming-sets)\/?$/;
 
 export function routeClass(pathname: string): RouteClass {
   if (NEVER.test(pathname)) return { name: 'never', ttl: 0 };

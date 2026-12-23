@@ -77,6 +77,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/`, priority: 1.0 },
     { url: `${base}/sets`, priority: 0.9 },
     { url: `${base}/deals`, priority: 0.9 },
+    { url: `${base}/upcoming-sets`, priority: 0.8 },
     { url: `${base}/reviews`, priority: 0.8 },
     { url: `${base}/news`, priority: 0.8 },
     { url: `${base}/lab`, priority: 0.8 },

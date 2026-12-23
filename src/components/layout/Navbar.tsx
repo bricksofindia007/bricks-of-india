@@ -10,6 +10,7 @@ import { BRAND } from '@/lib/brand';
 
 const NAV_LINKS = [
   { href: '/sets',       label: 'Sets'       },
+  { href: '/upcoming-sets', label: 'Upcoming' },
   { href: '/themes',     label: 'Themes'     },
   { href: '/deals',      label: 'Deals'      },
   { href: '/reviews',    label: 'Reviews'    },
