@@ -57,13 +57,16 @@ describe('the price reads use it', () => {
     expect(page).not.toMatch(/unstable_cache\(async/);
     expect(page).not.toMatch(/renderPerRequestOnNoStorageBuild/);
   });
-  it('the sets list store-price read goes through storedCache; the default order skeleton stays cached', () => {
+  it('the sets list store-price read goes through the shared 4 h copy; the default order skeleton stays cached', () => {
     const list = read('src/app/sets/page.tsx');
-    expect(list).toMatch(/const getAllSetsStorePrices = storedCache\(/);
+    expect(list).toMatch(/const getAllSetsStorePrices = async/);
+    expect(list).toContain('await readStorePriceRows()');
     expect(list).toMatch(/const getSetsDefaultOrder = storedCache\(/);
   });
-  it('the lab price-drops read goes through storedCache', () => {
-    expect(read('src/app/lab/price-drops/page.tsx')).toMatch(/const getPriceDropsData = storedCache\(/);
+  it('the price drops current prices come from the shared price list; the computed drops are a 4 h shared copy', () => {
+    const s = read('src/app/lab/price-drops/page.tsx');
+    expect(s).toMatch(/await readStorePriceRows\(\)/);
+    expect(s).toMatch(/const getPriceDropsData = \(\) => cachedValue\('price-drops', LIST_CLOCKS\.priceDrops/);
   });
   it('the price pages carry the price window (the per-request rule is in the root layout, order 0710)', () => {
     for (const f of ['src/app/page.tsx', 'src/app/deals/page.tsx', 'src/app/lab/deals/page.tsx', 'src/app/reviews/[slug]/page.tsx']) {

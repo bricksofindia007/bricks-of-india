@@ -13,6 +13,7 @@ import { SET_PAGE_REVALIDATE_SECONDS, UNPRICED_SET_REVALIDATE_SECONDS, bestInSto
 import { storedCache } from '@/lib/no-storage-render';
 import { getSet } from '@/lib/rebrickable';
 import { formatPrice, whatsappShareUrl, socialCardImage, setMetaDescription } from '@/lib/utils';
+import { HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { MASCOTS } from '@/lib/brand';
 import { resolveThemeSlug } from '@/lib/themeMapping';
 import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge } from '@/components/ui/Badge';
@@ -161,7 +162,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       title: `${set.name} (${set.set_number}) Price in India 2026`,
       description: setMetaDescription(set.name),
       path: `/sets/${canonicalSetSlugFor(set)}`,
-      image: socialCardImage(set.image_url),
+      image: socialCardImage(set.image_url, HERO_FALLBACK_PICTURE),
       ogTitle: `${set.name} (${set.set_number}) — Best Price in India`,
       ogDescription: `Compare ${set.name} prices across Indian stores.`,
     }),

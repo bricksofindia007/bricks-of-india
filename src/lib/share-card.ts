@@ -1,6 +1,7 @@
-// Share card for a collection or a wishlist: the card image and its words. Pure: no browser, no network, no storage.
-// The card shows only the list name, the number of sets and the approved line. It never shows a set name, a
+// Share card for a collection or a wishlist, and for a tool: the card image and its words. Pure: no browser, no network,
+// no storage. The card shows only the list name, the number of sets and the approved line. It never shows a set name, a
 // rupee value, a price, a store or anything the visitor typed. The image is drawn in the visitor's own browser.
+// Layout follows the approved card design (23 Dec 2026). Every line of text wraps inside the card (no line is cut off).
 
 import { SHARE_TEXT } from '@/lib/share';
 
@@ -19,12 +20,33 @@ export const CARD_SIZES: Record<CardFormat, { width: number; height: number }> =
   story: { width: 1080, height: 1920 },
 };
 
+/** The mascot each card shows (public/mascots). */
+export const CARD_MASCOT: Record<CardKind, string> = {
+  collection: '/mascots/blue-fig-celebrate.png',
+  wishlist: '/mascots/blue-fig-shocked.png',
+  tool: '/mascots/blue-fig-pointing.png',
+};
+
+/**
+ * The part of each mascot picture that is the figure (source rectangle, in the picture's own pixels; measured 23 Dec 2026).
+ * The pictures have wide empty edges, so the card draws only this part.
+ */
+export const CARD_MASCOT_SOURCE: Record<CardKind, { sx: number; sy: number; sw: number; sh: number }> = {
+  wishlist: { sx: 1080, sy: 146, sw: 614, sh: 1331 },    // blue-fig-shocked, picture 2752 x 1536
+  collection: { sx: 1006, sy: 149, sw: 745, sh: 1326 },  // blue-fig-celebrate, picture 2752 x 1536
+  tool: { sx: 371, sy: 374, sw: 1262, sh: 1783 },        // blue-fig-pointing, picture 1792 x 2390
+};
+
+/** The wordmark on every card (the site name, as on the approved design). */
+export const CARD_WORDMARK = 'BRICKS OF INDIA';
+
 export type CardCopy = {
   kind: CardKind;
   heading: string;   // "My Collection", "My Wishlist", or a tool's public title
-  count: string;     // "12 sets" / "1 set"; empty for a tool card (no count line is drawn)
+  count: string;     // "12 sets" / "1 set"; empty for a tool card (no count pill is drawn)
   line: string;      // the approved share line for the card
   footer: string;    // the public site name only
+  mascot: string;    // the mascot's file path (CARD_MASCOT)
 };
 
 const HEADINGS: Record<ListKind, string> = {
@@ -41,6 +63,7 @@ export function cardCopy(kind: ListKind, count: number): CardCopy {
     count: n === 1 ? '1 set' : `${n} sets`,
     line: CARD_LINES[kind],
     footer: 'bricksofindia.com',
+    mascot: CARD_MASCOT[kind],
   };
 }
 
@@ -52,6 +75,7 @@ export function toolCardCopy(title: string): CardCopy {
     count: '',
     line: SHARE_TEXT.previewCaption,
     footer: 'bricksofindia.com',
+    mascot: CARD_MASCOT.tool,
   };
 }
 
@@ -61,25 +85,210 @@ export function cardFileName(kind: CardKind, format: CardFormat): string {
   return `${stem}-${format}.png`;
 }
 
-/** The minimal canvas surface the drawing needs. Lets the drawing be tested without a browser. */
-export type CardCanvas = Pick<CanvasRenderingContext2D, 'fillStyle' | 'font' | 'textAlign' | 'fillRect' | 'fillText'>;
+/** The drawing surface the card needs. Lets the drawing be tested without a browser (a real 2D context satisfies it). */
+export type CardCanvas = {
+  fillStyle: string | CanvasGradient | CanvasPattern;
+  strokeStyle: string | CanvasGradient | CanvasPattern;
+  font: string;
+  textAlign: CanvasTextAlign;
+  textBaseline: CanvasTextBaseline;
+  lineWidth: number;
+  lineJoin: CanvasLineJoin;
+  fillRect(x: number, y: number, w: number, h: number): void;
+  fillText(text: string, x: number, y: number): void;
+  strokeText(text: string, x: number, y: number): void;
+  measureText(text: string): { width: number };
+  beginPath(): void;
+  closePath(): void;
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  arcTo(x1: number, y1: number, x2: number, y2: number, r: number): void;
+  arc(x: number, y: number, r: number, start: number, end: number): void;
+  fill(): void;
+  drawImage(img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void;
+};
 
-/** Draws the card. Layout only: the words come from cardCopy(), so the drawing adds no text of its own. */
-export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCopy): void {
-  const { width, height } = CARD_SIZES[format];
-  const mid = height / 2;
-  ctx.fillStyle = '#fff7ed';
-  ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = '#1f2937';
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 96px sans-serif';
-  ctx.fillText(copy.heading, width / 2, mid - 120);
-  if (copy.count) {
-    ctx.font = '64px sans-serif';
-    ctx.fillText(copy.count, width / 2, mid);
+/** What the browser could load before drawing. Each part is null when it did not load: the card is drawn without it. */
+export type CardAssets = {
+  /** The Fredoka family name for the canvas font, or null (the card then uses the system sans-serif). */
+  family: string | null;
+  /** The mascot image, or null (the card is then drawn without a mascot). */
+  mascot: CanvasImageSource | null;
+  /** Not used for the drawing any more (the source rectangle is fixed per mascot); kept for callers. */
+  mascotSize?: { width: number; height: number } | null;
+};
+
+const PANEL_SIDE = 80;      // the white panel's margin from each card edge
+const PANEL_PAD = 56;       // inside the panel
+const PANEL_RADIUS = 48;
+const STRIP = 24;           // the saffron, white and green strips at top and bottom
+const BLUE = '#006CB7';
+const SAFFRON = '#FFC72C';
+const INK = '#1a2332';
+const RED = '#E3000B';
+const STRIP_COLOURS = ['#FF9933', '#FFFFFF', '#138808'];
+
+/** Pure: the font string for the canvas. Falls back to the system sans-serif. */
+export function fontString(weight: number, size: number, family: string | null): string {
+  return `${weight} ${size}px ${family ? `${family}, sans-serif` : 'sans-serif'}`;
+}
+
+function greedyWrap(ctx: Pick<CardCanvas, 'measureText'>, words: string[], maxWidth: number): string[] {
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth || !current) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+    }
   }
-  ctx.font = 'italic 56px sans-serif';
-  ctx.fillText(copy.line, width / 2, mid + 120);
-  ctx.font = '40px sans-serif';
-  ctx.fillText(copy.footer, width / 2, height - 80);
+  if (current) lines.push(current);
+  return lines;
+}
+
+/**
+ * Pure: break `text` into lines no wider than `maxWidth` (word wrap). A single word wider than the line is kept whole.
+ * When the last line would hold one word alone, the wrap is tried again at a slightly narrower width, so the lines come out
+ * even (23 Dec 2026). If no narrower width gives a last line of two words or more, the first wrap is kept.
+ */
+export function wrapLines(ctx: Pick<CardCanvas, 'measureText'>, text: string, maxWidth: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const first = greedyWrap(ctx, words, maxWidth);
+  const lastHasOneWord = (lines: string[]) => lines.length > 1 && !lines[lines.length - 1].includes(' ');
+  if (!lastHasOneWord(first)) return first;
+  for (const factor of [0.95, 0.9, 0.85, 0.8, 0.75]) {
+    const tried = greedyWrap(ctx, words, maxWidth * factor);
+    if (!lastHasOneWord(tried)) return tried;
+  }
+  return first;
+}
+
+/** Pure: the largest heading size (from 96 down to 64) that wraps a title into two lines or fewer. */
+export function headingSize(ctx: Pick<CardCanvas, 'measureText' | 'font'>, title: string, maxWidth: number, family: string | null): { size: number; lines: string[] } {
+  let best: { size: number; lines: string[] } | null = null;
+  for (const size of [96, 80, 64]) {
+    ctx.font = fontString(700, size, family);
+    const lines = wrapLines(ctx, title, maxWidth);
+    best = { size, lines };
+    if (lines.length <= 2) break;
+  }
+  return best as { size: number; lines: string[] };
+}
+
+function roundRectPath(ctx: CardCanvas, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+/** Draws the card. Layout only: the words come from cardCopy() / toolCardCopy() and the wordmark constant. */
+export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCopy, assets: CardAssets = { family: null, mascot: null }): void {
+  const { width: W, height: H } = CARD_SIZES[format];
+  const family = assets.family;
+  const panelX = PANEL_SIDE;
+  const panelW = W - PANEL_SIDE * 2;
+  const textW = panelW - PANEL_PAD * 2;
+
+  // Background, faint dots, and the strips.
+  ctx.fillStyle = BLUE;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  for (let y = 40; y < H; y += 60) for (let x = 40; x < W; x += 60) {
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const y of [0, H - STRIP]) {
+    for (let x = 0, i = 0; x < W; x += 120, i++) {
+      ctx.fillStyle = STRIP_COLOURS[i % STRIP_COLOURS.length];
+      ctx.fillRect(x, y, 120, STRIP);
+    }
+  }
+
+  // Wordmark, with its edge.
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = fontString(700, 64, family);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = INK;
+  ctx.strokeText(CARD_WORDMARK, W / 2, 130);
+  ctx.fillStyle = SAFFRON;
+  ctx.fillText(CARD_WORDMARK, W / 2, 130);
+
+  // Heading, count pill and line, measured first so the panel fits them.
+  const heading = headingSize(ctx, copy.heading, textW, family);
+  const headingLineH = heading.size * 1.1;
+  ctx.font = fontString(600, 52, family);
+  const lineLines = wrapLines(ctx, copy.line, textW);
+  const lineLineH = 64;
+  const pillH = 84;
+  const pillText = copy.count;
+  let pillW = 0;
+  if (pillText) {
+    ctx.font = fontString(600, 52, family);
+    pillW = ctx.measureText(pillText).width + 90;
+  }
+  const headingH = heading.lines.length * headingLineH;
+  const panelH = PANEL_PAD + headingH + (pillText ? 28 + pillH : 0) + 36 + lineLines.length * lineLineH + PANEL_PAD;
+  const panelY = 200;
+
+  // White panel.
+  ctx.fillStyle = '#ffffff';
+  roundRectPath(ctx, panelX, panelY, panelW, panelH, PANEL_RADIUS);
+  ctx.fill();
+
+  let y = panelY + PANEL_PAD;
+  ctx.fillStyle = INK;
+  ctx.font = fontString(700, heading.size, family);
+  for (const l of heading.lines) {
+    ctx.fillText(l, W / 2, y + headingLineH / 2);
+    y += headingLineH;
+  }
+  if (pillText) {
+    y += 28;
+    ctx.fillStyle = RED;
+    roundRectPath(ctx, W / 2 - pillW / 2, y, pillW, pillH, pillH / 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = fontString(600, 52, family);
+    ctx.fillText(pillText, W / 2, y + pillH / 2);
+    y += pillH;
+  }
+  y += 36;
+  ctx.fillStyle = INK;
+  ctx.font = fontString(600, 52, family);
+  for (const l of lineLines) {
+    ctx.fillText(l, W / 2, y + lineLineH / 2);
+    y += lineLineH;
+  }
+
+  // Mascot, in the space between the panel and the footer. Drawn only when it loaded and there is room.
+  const footerY = H - 96;
+  const top = panelY + panelH + 40;
+  const bottom = footerY - 50;
+  const avail = bottom - top;
+  if (assets.mascot && avail >= 120) {
+    const src = CARD_MASCOT_SOURCE[copy.kind];
+    const ratio = src.sw / src.sh;
+    // The story card has room for a tall figure; the square card keeps it smaller. Width never exceeds the panel.
+    let h = format === 'story' ? avail : Math.min(avail, 620);
+    if (h * ratio > panelW) h = panelW / ratio;
+    const w = h * ratio;
+    ctx.drawImage(assets.mascot, src.sx, src.sy, src.sw, src.sh, (W - w) / 2, top, w, h);
+  }
+
+  // Footer: the public site name only.
+  ctx.fillStyle = SAFFRON;
+  ctx.font = fontString(700, 48, family);
+  ctx.fillText(copy.footer, W / 2, footerY);
 }

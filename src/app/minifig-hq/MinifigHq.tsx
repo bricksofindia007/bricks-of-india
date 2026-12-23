@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { visitorPicture } from '@/lib/visitor-pictures';
 import type { SeriesData, FigureData } from './page';
 import { abhinav12Price } from '@/lib/abhinav12';
 
@@ -68,8 +69,8 @@ function FigureLightbox({ figure, onClose }: { figure: FigureData; onClose: () =
         </button>
 
         <div style={{ width: 220, height: 220, margin: '8px auto 16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {figure.image_url
-            ? <img src={figure.image_url} alt={figure.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+          {visitorPicture(figure.image_url)
+            ? <img src={visitorPicture(figure.image_url)!} alt={figure.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
             : <span style={{ fontSize: '4rem', lineHeight: 1 }}>🧍</span>}
         </div>
 
@@ -184,8 +185,8 @@ export function MinifigHq({ seriesList, storeLabels }: { seriesList: SeriesData[
           >
             {/* Image or placeholder */}
             <div style={{ width: 52, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              {fig.image_url
-                ? <img src={fig.image_url} alt={fig.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+              {visitorPicture(fig.image_url)
+                ? <img src={visitorPicture(fig.image_url)!} alt={fig.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                 : <span style={{ fontSize: '1.8rem', lineHeight: 1 }}>🧍</span>}
             </div>
 
