@@ -27,6 +27,7 @@ import { mkdirSync, writeFileSync, appendFileSync } from 'fs';
 import { createHash } from 'crypto';
 import { loadBaselines, checkPolicy, feedStats, planStoreWrite, planReconcile, approvalFromEnv, explainHold } from './lib/pre-write-stop.mjs';
 import { sendAlert } from './lib/alert.mjs';
+import { visitorStoreName } from './lib/store-display.mjs';
 import { createWriteStream } from 'fs';
 
 // B3 (P14 round 7): the public Actions log carries pass/fail and counts only. With
@@ -318,9 +319,9 @@ async function main() {
       if (plan.held) {
         heldStores.push(store.id);
         if (!DRY_RUN) {
-          const held = explainHold(store.name, plan.reasons, baseline.approve_key);
+          const held = explainHold(visitorStoreName(store.id, store.name), plan.reasons, baseline.approve_key);
           await sendAlert(held.subject,
-            [`Store: ${store.name} (${store.id}), feed ${store.domain}${store.path}`, `Run: ${process.env.GITHUB_SERVER_URL ?? ''}/${process.env.GITHUB_REPOSITORY ?? ''}/actions/runs/${process.env.GITHUB_RUN_ID ?? 'local'}`,
+            [`Store: ${visitorStoreName(store.id, store.name)}, feed ${store.domain}${store.path}`, `Run: ${process.env.GITHUB_SERVER_URL ?? ''}/${process.env.GITHUB_REPOSITORY ?? ''}/actions/runs/${process.env.GITHUB_RUN_ID ?? 'local'}`,
               '', `What happened: ${held.cause}`, `What to do: ${held.action}`, '', 'Technical detail (for the reviewer):', ...plan.reasons.map((r) => `  - ${r}`), `  - metrics: ${JSON.stringify(plan.metrics)}`].join('\n'));
         }
         summary.push({ store: store.name, fetched: allProducts.length, parsed: parsed.length, matched: allMatched.length, dupes: dupesRemoved, upserted: 0, history: 0, unmatched: unmatched.length, held: plan.reasons });
