@@ -117,6 +117,13 @@ describe('dates are compared with India\'s date', () => {
   it('today in India is the India calendar date', () => {
     expect(indiaToday(Date.parse('2026-12-22T20:00:00Z'))).toBe('2026-12-23');
   });
+  it('at 08:00 on 1 January in India, a 1 January US date is already out (New York is still 31 December)', () => {
+    const at = Date.parse('2027-01-01T02:30:00Z'); // 08:00 IST on 1 January
+    expect(indiaToday(at)).toBe('2027-01-01');
+    const g = buildUpcomingGroups([{ set_number: '11516', name: 'Cherry Blossom Branches', launch_date: '2027-01-01', source_url: 'https://x' }], [], {}, '2027-01-01', at);
+    expect(g[0].cards[0].state).toBe('out');
+    expect(g[0].cards[0].line).toBe('Out in the US since 1 January 2027. India is still waiting.');
+  });
 });
 
 describe('the forward, the empty and failed reads, and the page text', () => {
@@ -137,7 +144,25 @@ describe('the forward, the empty and failed reads, and the page text', () => {
   it('an empty or failed read: the loader throws inside the shared copy and shows no list', () => {
     expect(loader).toMatch(/if \(error\) throw new Error\(`upcoming: set_launches read failed/);
     expect(loader).toMatch(/if \(rows\.length === 0\) return EMPTY;/);
-    expect(loader).toMatch(/\} catch \(e\) \{\n\s*console\.error\('\[upcoming-sets\]'[^\n]*\n\s*return EMPTY;/);
+    expect(loader).toMatch(/\} catch \(e\) \{\n\s*console\.error\('\[upcoming-sets\]'[^\n]*\n\s*return \{ groups: \[\], failed: true \};/);
+  });
+  it('the failed read answers without caching: the page calls connection() only on a failed read', () => {
+    expect(page).toMatch(/if \(failed\) await connection\(\);/);
+    expect(page).toMatch(/import \{ connection \} from 'next\/server';/);
+    expect(read('src/lib/upcoming-sets-copy.ts')).toMatch(/failed: true/);
+  });
+  it('the line sits under the tagline in the dark header, smaller than the tagline', () => {
+    const header = page.slice(page.indexOf('bg-dark'), page.indexOf('max-w-site mx-auto px-4 py-10'));
+    expect(header).toContain('{UPCOMING_WORDS.line}');
+    expect(header.indexOf('UPCOMING_WORDS.tagline')).toBeLessThan(header.indexOf('UPCOMING_WORDS.line'));
+    expect(header).toMatch(/text-sm/);
+  });
+  it('public comments carry no decision numbers and no "calendar" in the migration', () => {
+    const files = ['src/lib/upcoming-sets.ts', 'src/lib/upcoming-sets-copy.ts', 'src/lib/set-launches.ts', 'src/app/upcoming-sets/page.tsx', 'supabase/migrations/20261222120000_set_launches.sql'];
+    for (const f of files) {
+      expect(read(f), f).not.toMatch(/D-2026-12-/);
+    }
+    expect(read('supabase/migrations/20261222120000_set_launches.sql')).not.toMatch(/calendar/i);
   });
   it('the heading, tagline, line, note, newsletter box and foot show even with no list', () => {
     expect(page).toMatch(/groups\.length > 0 &&/);

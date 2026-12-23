@@ -1,6 +1,6 @@
 -- boi:issue 1156
--- Launch dates for the upcoming sets page (D-2026-12-23-05). One row per set and region.
--- Row security is on and no client policy is added: the public calendar reads this table only through the server client,
+-- Launch dates for the upcoming sets page. One row per set and region.
+-- Row security is on and no client policy is added: the public page reads this table only through the server client,
 -- like the other public pages. The backup login may read it, with the same policy pattern as 20261219120000.
 -- A row needs a source link: source_url cannot be empty.
 -- Rollback: supabase/rollbacks/20261222120000_set_launches.rollback.sql

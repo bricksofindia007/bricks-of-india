@@ -1,4 +1,4 @@
-// The upcoming sets page: sets LEGO has announced for the US and that are not in India yet (D-2026-12-23-05).
+// The upcoming sets page: sets LEGO has announced for the US and that are not in India yet.
 // Pure helpers only: no database calls here, so they can be tested directly. The words are the owner's approved block.
 import { setPagePath } from '@/lib/wishlist-share';
 import { formatLaunchDate, indiaStatus, type TrackerPrice } from '@/lib/set-launches';
@@ -51,7 +51,7 @@ export type UpcomingCard = {
   state: UpcomingState;
   line: string;             // the state line, from the approved words
   joke: string | null;
-  usDate: string;           // the calendar date, for ordering
+  usDate: string;           // the US date, for ordering
 };
 
 export type UpcomingGroup = { month: string; label: string; cards: UpcomingCard[] };

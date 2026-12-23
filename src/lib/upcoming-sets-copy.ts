@@ -1,13 +1,13 @@
-// The upcoming sets list (D-2026-12-23-05), kept as one shared copy for 60 minutes (LIST_CLOCKS.upcomingSets).
+// The upcoming sets list, kept as one shared copy for 60 minutes (LIST_CLOCKS.upcomingSets).
 // Server only. A read error in any of the three tables throws, so nothing partial is stored and no list is shown.
 import { createServerClient } from '@/lib/supabase';
 import { cachedValue, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { buildUpcomingGroups, indiaToday, type UpcomingGroup, type UpcomingRow, type UpcomingSet } from '@/lib/upcoming-sets';
 import type { TrackerPrice } from '@/lib/set-launches';
 
-export type UpcomingCopy = { groups: UpcomingGroup[] };
+export type UpcomingCopy = { groups: UpcomingGroup[]; failed: boolean };
 
-const EMPTY: UpcomingCopy = { groups: [] };
+const EMPTY: UpcomingCopy = { groups: [], failed: false };
 
 async function loadFromDatabase(): Promise<UpcomingCopy> {
   const sb = createServerClient();
@@ -32,10 +32,13 @@ async function loadFromDatabase(): Promise<UpcomingCopy> {
   const sets = (setsRes.data ?? []) as UpcomingSet[];
   const prices: Record<string, TrackerPrice> = {};
   for (const p of (priceRes.data ?? []) as ({ set_id: string } & TrackerPrice)[]) prices[p.set_id] = p;
-  return { groups: buildUpcomingGroups(rows as UpcomingRow[], sets, prices, indiaToday()) };
+  return { groups: buildUpcomingGroups(rows as UpcomingRow[], sets, prices, indiaToday()), failed: false };
 }
 
-/** The list through its shared copy. Any read error is logged and shows no list; nothing is stored for it. */
+/**
+ * The list through its shared copy. A read error is logged, shows no list and is not stored. `failed` tells the page to
+ * answer without caching, so the edge does not keep an empty list for an hour.
+ */
 export async function loadUpcomingSets(): Promise<UpcomingCopy> {
   try {
     return await cachedValue<UpcomingCopy>('upcoming-sets', LIST_CLOCKS.upcomingSets, async () => ({
@@ -44,6 +47,6 @@ export async function loadUpcomingSets(): Promise<UpcomingCopy> {
     }));
   } catch (e) {
     console.error('[upcoming-sets]', (e as Error).message);
-    return EMPTY;
+    return { groups: [], failed: true };
   }
 }

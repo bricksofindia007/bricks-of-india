@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { MASCOTS } from '@/lib/brand';
@@ -45,7 +46,9 @@ function CardBody({ card }: { card: UpcomingCard }) {
 }
 
 export default async function UpcomingSetsPage() {
-  const { groups } = await loadUpcomingSets();
+  const { groups, failed } = await loadUpcomingSets();
+  // A failed read must not be kept by the edge for an hour: this render is dynamic, so it is answered with no-store.
+  if (failed) await connection();
   return (
     <div className="bg-white min-h-screen">
       <div className="bg-dark py-12 px-4">
@@ -53,13 +56,13 @@ export default async function UpcomingSetsPage() {
           <div className="flex-1">
             <h1 className="font-heading text-primary text-6xl mb-2">{UPCOMING_WORDS.heading}</h1>
             <p className="text-gray-300 font-body text-lg">{UPCOMING_WORDS.tagline}</p>
+            <p className="text-gray-400 font-body text-sm mt-3">{UPCOMING_WORDS.line}</p>
           </div>
           <Image src={MASCOTS.blue.phone} alt="Upcoming LEGO sets" width={160} height={160} className="object-contain shrink-0 hidden md:block" />
         </div>
       </div>
 
       <div className="max-w-site mx-auto px-4 py-10">
-        <p className="text-gray-600 font-body mb-6">{UPCOMING_WORDS.line}</p>
         <p className="bg-yellow-50 border border-yellow-300 rounded-xl p-4 mb-8 text-gray-700 font-body"><Note /></p>
 
         {groups.length > 0 && (
