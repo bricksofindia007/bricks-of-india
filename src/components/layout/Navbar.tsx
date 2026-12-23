@@ -103,7 +103,7 @@ export function Navbar() {
           <Wordmark size="md" />
 
           {/* Centre — horizontal nav (desktop only) */}
-          <nav className="hidden md:flex items-center gap-1 flex-1 justify-center">
+          <nav className="hidden md:flex items-center gap-0 xl:gap-1 flex-1 justify-center">
             {/* Regular links (Sets → News) */}
             {NAV_LINKS.map(({ href, label }) => {
               const active = pathname === href || (href !== '/' && pathname.startsWith(href));
@@ -116,7 +116,7 @@ export function Navbar() {
                     textDecoration: active ? `underline 2px var(--boi-red)` : 'none',
                     textUnderlineOffset: '3px',
                   }}
-                  className="px-3 py-1.5 rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4"
+                  className="px-2 xl:px-3 py-1.5 whitespace-nowrap rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4"
                 >
                   {label}
                 </Link>
@@ -213,7 +213,7 @@ export function Navbar() {
                     textDecoration: active ? `underline 2px var(--boi-red)` : 'none',
                     textUnderlineOffset: '3px',
                   }}
-                  className="px-3 py-1.5 rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4"
+                  className="px-2 xl:px-3 py-1.5 whitespace-nowrap rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4"
                 >
                   About
                 </Link>
