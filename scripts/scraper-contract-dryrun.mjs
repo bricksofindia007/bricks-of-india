@@ -17,6 +17,9 @@ import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { getSecret } from '../src/lib/get-secret';
 import { pacedFetcher, checkPolicy, validateListing, newRunSummary, tally, BOT_UA } from './lib/scraper-contract.mjs';
+import { approvedPolicy } from './lib/approved-policy.mjs';
+import { fileURLToPath } from 'node:url';
+const approvedBaselines = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'lib', 'store-baselines.json'), 'utf8'));
 import { resolveIdentity, isMoreCanonical } from './lib/identity-ladder.mjs';
 import { evaluateBreaker } from './lib/circuit-breaker.mjs';
 import { modelSummary, summaryCounts } from './lib/price-summary-model.mjs';
@@ -115,7 +118,7 @@ function pickVariant(product) {
     const cfg = store.scraper_config ?? {};
     const get = pacedFetcher();
     const summary = newRunSummary(store.id);
-    summary.policy = await checkPolicy(cfg.domain, { robots_sha256: cfg.robots_sha256 ?? null, agents_sha256: cfg.agents_sha256 ?? null }, get);
+    summary.policy = await checkPolicy(cfg.domain, approvedPolicy(approvedBaselines, store.id), get);
     // FP5.9 (#460): a per-store scrape run caches only that store's feed; skip the others.
     if (CACHE && !fs.existsSync(path.join(CACHE, `feed-${store.id}.json`))) { lines.push(`### ${store.name}`, '- not scraped in this run (store filter); skipped', ''); continue; }
     const products = CACHE ? JSON.parse(fs.readFileSync(path.join(CACHE, `feed-${store.id}.json`), 'utf8')) : await fetchFeed(get, cfg.domain, cfg.path);
