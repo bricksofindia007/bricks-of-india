@@ -27,6 +27,16 @@ export const CARD_MASCOT: Record<CardKind, string> = {
   tool: '/mascots/blue-fig-pointing.png',
 };
 
+/**
+ * The part of each mascot picture that is the figure (source rectangle, in the picture's own pixels; measured 23 Dec 2026).
+ * The pictures have wide empty edges, so the card draws only this part.
+ */
+export const CARD_MASCOT_SOURCE: Record<CardKind, { sx: number; sy: number; sw: number; sh: number }> = {
+  wishlist: { sx: 1080, sy: 146, sw: 614, sh: 1331 },    // blue-fig-shocked, picture 2752 x 1536
+  collection: { sx: 1006, sy: 149, sw: 745, sh: 1326 },  // blue-fig-celebrate, picture 2752 x 1536
+  tool: { sx: 371, sy: 374, sw: 1262, sh: 1783 },        // blue-fig-pointing, picture 1792 x 2390
+};
+
 /** The wordmark on every card (the site name, as on the approved design). */
 export const CARD_WORDMARK = 'BRICKS OF INDIA';
 
@@ -95,7 +105,7 @@ export type CardCanvas = {
   arcTo(x1: number, y1: number, x2: number, y2: number, r: number): void;
   arc(x: number, y: number, r: number, start: number, end: number): void;
   fill(): void;
-  drawImage(img: CanvasImageSource, x: number, y: number, w: number, h: number): void;
+  drawImage(img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void;
 };
 
 /** What the browser could load before drawing. Each part is null when it did not load: the card is drawn without it. */
@@ -104,7 +114,7 @@ export type CardAssets = {
   family: string | null;
   /** The mascot image, or null (the card is then drawn without a mascot). */
   mascot: CanvasImageSource | null;
-  /** The mascot's natural size, when known. */
+  /** Not used for the drawing any more (the source rectangle is fixed per mascot); kept for callers. */
   mascotSize?: { width: number; height: number } | null;
 };
 
@@ -123,9 +133,7 @@ export function fontString(weight: number, size: number, family: string | null):
   return `${weight} ${size}px ${family ? `${family}, sans-serif` : 'sans-serif'}`;
 }
 
-/** Pure: break `text` into lines no wider than `maxWidth` (word wrap). A single word wider than the line is kept whole. */
-export function wrapLines(ctx: Pick<CardCanvas, 'measureText'>, text: string, maxWidth: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
+function greedyWrap(ctx: Pick<CardCanvas, 'measureText'>, words: string[], maxWidth: number): string[] {
   const lines: string[] = [];
   let current = '';
   for (const word of words) {
@@ -139,6 +147,23 @@ export function wrapLines(ctx: Pick<CardCanvas, 'measureText'>, text: string, ma
   }
   if (current) lines.push(current);
   return lines;
+}
+
+/**
+ * Pure: break `text` into lines no wider than `maxWidth` (word wrap). A single word wider than the line is kept whole.
+ * When the last line would hold one word alone, the wrap is tried again at a slightly narrower width, so the lines come out
+ * even (23 Dec 2026). If no narrower width gives a last line of two words or more, the first wrap is kept.
+ */
+export function wrapLines(ctx: Pick<CardCanvas, 'measureText'>, text: string, maxWidth: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const first = greedyWrap(ctx, words, maxWidth);
+  const lastHasOneWord = (lines: string[]) => lines.length > 1 && !lines[lines.length - 1].includes(' ');
+  if (!lastHasOneWord(first)) return first;
+  for (const factor of [0.95, 0.9, 0.85, 0.8, 0.75]) {
+    const tried = greedyWrap(ctx, words, maxWidth * factor);
+    if (!lastHasOneWord(tried)) return tried;
+  }
+  return first;
 }
 
 /** Pure: the largest heading size (from 96 down to 64) that wraps a title into two lines or fewer. */
@@ -253,13 +278,13 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
   const bottom = footerY - 50;
   const avail = bottom - top;
   if (assets.mascot && avail >= 120) {
-    const nat = assets.mascotSize ?? { width: 1, height: 1 };
-    const ratio = nat.width / nat.height;
-    // The story card has room for a tall mascot; the square card keeps it smaller. Width never exceeds the panel.
+    const src = CARD_MASCOT_SOURCE[copy.kind];
+    const ratio = src.sw / src.sh;
+    // The story card has room for a tall figure; the square card keeps it smaller. Width never exceeds the panel.
     let h = format === 'story' ? avail : Math.min(avail, 620);
     if (h * ratio > panelW) h = panelW / ratio;
     const w = h * ratio;
-    ctx.drawImage(assets.mascot, (W - w) / 2, top, w, h);
+    ctx.drawImage(assets.mascot, src.sx, src.sy, src.sw, src.sh, (W - w) / 2, top, w, h);
   }
 
   // Footer: the public site name only.

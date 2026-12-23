@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cardCopy, cardFileName, drawShareCard, toolCardCopy, wrapLines, CARD_SIZES } from '../src/lib/share-card';
+import { cardCopy, cardFileName, drawShareCard, toolCardCopy, wrapLines, CARD_SIZES, CARD_MASCOT_SOURCE } from '../src/lib/share-card';
 import { SHARE_TEXT } from '../src/lib/share';
 import { recorder, type Rec } from './support/card-canvas';
 
@@ -107,5 +107,47 @@ describe('the component is gated by the share flag', () => {
     const py = readFileSync(join(root, 'config/feature_flags.py'), 'utf8');
     expect(ts).toMatch(/shareEnabled: true,/);
     expect(py).toMatch(/"share_enabled": True,/);
+  });
+});
+
+describe('finishing the card (23 Dec 2026)', () => {
+  const PICTURE = { wishlist: [2752, 1536], collection: [2752, 1536], tool: [1792, 2390] } as const;
+
+  it('each mascot draws only its own figure: the source rectangle is inside the picture and matches the measured figure', () => {
+    for (const kind of ['wishlist', 'collection', 'tool'] as const) {
+      const ctx = recorder();
+      drawShareCard(ctx, 'story', kind === 'tool' ? toolCardCopy('Minifig HQ') : cardCopy(kind, 3), { family: null, mascot: {} as CanvasImageSource });
+      expect(ctx.crops).toHaveLength(1);
+      const c = ctx.crops[0];
+      expect(c).toEqual(CARD_MASCOT_SOURCE[kind]);
+      const [pw, ph] = PICTURE[kind];
+      expect(c.sx + c.sw).toBeLessThanOrEqual(pw);
+      expect(c.sy + c.sh).toBeLessThanOrEqual(ph);
+    }
+  });
+
+  it('the wishlist joke does not leave "it." alone on its last line', () => {
+    const ctx = recorder();
+    ctx.font = '600 52px sans-serif';
+    const lines = wrapLines(ctx, cardCopy('wishlist', 1).line, 1080 - 160 - 112);
+    expect(lines[lines.length - 1].split(' ').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the collection line does not leave "excuses." alone on its last line', () => {
+    const ctx = recorder();
+    ctx.font = '600 52px sans-serif';
+    const lines = wrapLines(ctx, cardCopy('collection', 1).line, 1080 - 160 - 112);
+    expect(lines[lines.length - 1].split(' ').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a long tool title, as drawn (heading size chosen by the card), does not leave one word alone on its last line', () => {
+    for (const format of ['square', 'story'] as const) {
+      const ctx = recorder();
+      drawShareCard(ctx, format, toolCardCopy('Which LEGO Set Are You? — A Quiz With Opinions'));
+      const heading = ctx.texts.filter((t) => t.font.includes('700') && t.text !== 'BRICKS OF INDIA' && t.text !== 'bricksofindia.com');
+      expect(heading.length).toBeGreaterThan(1);
+      const last = heading[heading.length - 1].text;
+      expect(last.split(' ').length, `${format}: "${last}"`).toBeGreaterThanOrEqual(2);
+    }
   });
 });
