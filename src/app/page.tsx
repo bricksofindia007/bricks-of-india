@@ -46,7 +46,7 @@ async function getHomepageData() {
   // exact source and filters /deals renders (set_price_summary.deal_tier:
   // in stock, fresh, >= 10% below the anchor). On a read error the
   // count is null and the stat is hidden; never a hardcoded fallback number.
-  // The same shared deals copy as /deals (A-6 item 2): the home page does not read the whole list on every build.
+  // The same shared deals copy as /deals: the home page does not read the whole list on every build.
   const allDeals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS }))).catch((e) => { console.error('[home] deals read failed:', e?.message ?? e); return null; });
   const dealCount = allDeals ? allDeals.length : null;
   const topDeals = (allDeals ?? []).slice(0, 8);

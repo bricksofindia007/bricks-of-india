@@ -3,22 +3,11 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cardCopy, cardFileName, drawShareCard, CARD_SIZES, type CardCanvas } from '../src/lib/share-card';
+import { cardCopy, cardFileName, drawShareCard, toolCardCopy, wrapLines, CARD_SIZES } from '../src/lib/share-card';
 import { SHARE_TEXT } from '../src/lib/share';
+import { recorder, type Rec } from './support/card-canvas';
 
 const root = join(__dirname, '..');
-
-function recorder(): CardCanvas & { texts: string[] } {
-  const texts: string[] = [];
-  return {
-    fillStyle: '',
-    font: '',
-    textAlign: 'start',
-    fillRect() {},
-    fillText(t: string) { texts.push(t); },
-    texts,
-  };
-}
 
 describe('card words', () => {
   it('uses the approved collection share line exactly', () => {
@@ -47,10 +36,50 @@ describe('card words', () => {
 });
 
 describe('drawing', () => {
-  it('draws only the card words, in the approved size', () => {
+  it('draws only the card words (and the wordmark), in the approved size', () => {
     const ctx = recorder();
     drawShareCard(ctx, 'story', cardCopy('wishlist', 5));
-    expect(ctx.texts).toEqual(['My Wishlist', '5 sets', "My LEGO wishlist. What my bank account doesn't know won't hurt it.", 'bricksofindia.com']);
+    const drawn = ctx.texts.map((t) => t.text);
+    expect(drawn[0]).toBe('BRICKS OF INDIA');
+    expect(drawn[1]).toBe('My Wishlist');
+    expect(drawn[2]).toBe('5 sets');
+    expect(drawn.slice(3, -1).join(' ')).toBe("My LEGO wishlist. What my bank account doesn't know won't hurt it.");
+    expect(drawn[drawn.length - 1]).toBe('bricksofindia.com');
+  });
+  it('no drawn line is wider than the card, in both sizes, for every kind of card', () => {
+    const titles = ['Minifig HQ', 'The very long title of a Lab tool that goes on and on and on past any sensible width for a card'];
+    const cards = [cardCopy('collection', 1), cardCopy('wishlist', 1234), toolCardCopy(titles[0]), toolCardCopy(titles[1])];
+    for (const format of ['square', 'story'] as const) {
+      for (const card of cards) {
+        const ctx = recorder();
+        drawShareCard(ctx, format, card);
+        for (const t of ctx.texts) expect(t.width, `${format}: ${t.text}`).toBeLessThanOrEqual(CARD_SIZES[format].width);
+        for (const t of ctx.texts) expect(t.width, `${format}: ${t.text}`).toBeLessThanOrEqual(CARD_SIZES[format].width - 160 - 112);
+      }
+    }
+  });
+  it('a long tool title wraps: every line stays inside the panel', () => {
+    const ctx = recorder();
+    drawShareCard(ctx, 'square', toolCardCopy('The very long title of a Lab tool that goes on and on and on past any sensible width for a card'));
+    const headingLines = ctx.texts.filter((t) => t.font.includes('700'));
+    expect(headingLines.length).toBeGreaterThan(1);
+    for (const t of headingLines) expect(t.width).toBeLessThanOrEqual(1080 - 160 - 112);
+  });
+  it('the joke wraps to several lines instead of running off the card', () => {
+    const ctx = recorder();
+    ctx.font = '600 52px sans-serif';
+    const lines = wrapLines(ctx, cardCopy('wishlist', 1).line, 1080 - 160 - 112);
+    expect(lines.length).toBeGreaterThan(1);
+    for (const l of lines) expect(ctx.measureText(l).width).toBeLessThanOrEqual(1080 - 160 - 112);
+  });
+  it('the mascot is drawn when it loaded, and the card is still drawn when it did not', () => {
+    const withMascot = recorder();
+    drawShareCard(withMascot, 'square', cardCopy('wishlist', 3), { family: null, mascot: {} as CanvasImageSource, mascotSize: { width: 2752, height: 1536 } });
+    expect(withMascot.images).toBe(1);
+    const without = recorder();
+    drawShareCard(without, 'square', cardCopy('wishlist', 3), { family: null, mascot: null });
+    expect(without.images).toBe(0);
+    expect(without.texts.map((t) => t.text)).toContain('My Wishlist');
   });
   it('story format is 1080 by 1920; square is 1080 by 1080', () => {
     expect(CARD_SIZES.story).toEqual({ width: 1080, height: 1920 });

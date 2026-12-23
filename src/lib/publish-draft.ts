@@ -545,7 +545,7 @@ export async function resolveYouTubeHeroImage(
 // path skips this. This replaces both the old hard-fail-on-broken-image
 // behavior (actions.ts Gate 4) and the old silent-omit-from-insert behavior
 // (both files, when heroImage ended up null/falsy at insert time).
-// "About one set" for a news article (A-6 item 3, 23 Dec 2026): exactly one set number in the TITLES (the draft's title and
+// "About one set" for a news article (23 Dec 2026): exactly one set number in the TITLES (the draft's title and
 // the source title), years (1900s, 2000s) and NCC-1701 ignored. Two set numbers, or a number only in the text, means no set.
 const NON_SET_TITLE_NUMBERS = new Set(['1701']);
 export function singleTitleSetNumber(draftTitle: string | null, sourceTitle: string | null): string | null {
