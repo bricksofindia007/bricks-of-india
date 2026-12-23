@@ -30,7 +30,7 @@ describe('run-quiet in workflows', () => {
       const text = fs.readFileSync(path.join(ROOT, '.github/workflows', name), 'utf8');
       const doc = parse(text);
       const hash = createHash('sha256').update(stripped(doc)).digest('hex');
-      expect(hash).toBe(baseline[name]);
+      expect(hash, `${name} differs from the baseline, which records main's workflow structure. If main changed this file after this branch's base, the branch is behind main: merge main into the branch and run the checks again. If main did not change it, a workflow changed outside its run text.`).toBe(baseline[name]);
       // no wrapper text outside a step's run value
       expect(stripped(doc)).not.toContain('run-quiet');
     });
@@ -47,6 +47,16 @@ describe('run-quiet in workflows', () => {
       }
     });
   }
+  it('the branch holds current main when origin/main is known here', () => {
+    const { execFileSync } = require('node:child_process');
+    let known = true;
+    try { execFileSync('git', ['rev-parse', '--verify', '-q', 'origin/main'], { cwd: ROOT, stdio: 'ignore' }); } catch { known = false; }
+    if (!known) return;
+    let ancestor = true;
+    try { execFileSync('git', ['merge-base', '--is-ancestor', 'origin/main', 'HEAD'], { cwd: ROOT, stdio: 'ignore' }); } catch { ancestor = false; }
+    expect(ancestor, 'origin/main has moved past this branch: merge main into the branch, then run the checks again').toBe(true);
+  });
+
   it('the two jobs left as on main carry no wrapper', () => {
     for (const name of ['ig-token-refresh.yml', 'youtube-token-check.yml']) {
       expect(fs.readFileSync(path.join(ROOT, '.github/workflows', name), 'utf8')).not.toContain('run-quiet');
