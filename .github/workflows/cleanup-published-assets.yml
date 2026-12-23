@@ -50,8 +50,17 @@ jobs:
         # respects its own dry_run input (defaults false, i.e. live, since
         # this is now the routine, proven path -- set true for a preview).
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run cleanup-published-assets.js" <<'QUIET'
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
             node cleanup-published-assets.js --dry-run
           else
             node cleanup-published-assets.js
           fi
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

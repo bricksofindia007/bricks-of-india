@@ -1,0 +1,55 @@
+// The wrapper sits only inside a step's run text. Everything outside the run text is the same as it was on the
+// base the baseline was taken from (tests/fixtures/run-quiet-workflow-baseline.json, one hash per file).
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { parse } from 'yaml';
+
+const ROOT = path.resolve(__dirname, '..');
+const baseline: Record<string, string> = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'tests/fixtures/run-quiet-workflow-baseline.json'), 'utf8'),
+);
+const isStore = (s: any) => typeof s.run === 'string' && s.run.includes('run-quiet-store.sh');
+const isWrapped = (s: any) => typeof s.run === 'string' && s.run.includes('run-quiet.sh"');
+
+function stripped(doc: any): string {
+  const copy = JSON.parse(JSON.stringify(doc));
+  for (const job of Object.values<any>(copy.jobs ?? {})) {
+    if (Array.isArray(job.steps)) {
+      job.steps = job.steps.filter((s: any) => !isStore(s));
+      for (const s of job.steps) if (s.run !== undefined) s.run = null;
+    }
+  }
+  return JSON.stringify(copy);
+}
+
+describe('run-quiet in workflows', () => {
+  for (const name of Object.keys(baseline)) {
+    it(`${name}: wrapper only inside step run text, everything else as on the baseline`, () => {
+      const text = fs.readFileSync(path.join(ROOT, '.github/workflows', name), 'utf8');
+      const doc = parse(text);
+      const hash = createHash('sha256').update(stripped(doc)).digest('hex');
+      expect(hash).toBe(baseline[name]);
+      // no wrapper text outside a step's run value
+      expect(stripped(doc)).not.toContain('run-quiet');
+    });
+    it(`${name}: every job with a wrapped step ends with the store step`, () => {
+      const doc = parse(fs.readFileSync(path.join(ROOT, '.github/workflows', name), 'utf8'));
+      for (const [jobName, job] of Object.entries<any>(doc.jobs ?? {})) {
+        const steps: any[] = job.steps ?? [];
+        if (!steps.some(isWrapped)) continue;
+        const last = steps[steps.length - 1];
+        expect(isStore(last), `${name} ${jobName}`).toBe(true);
+        expect(last.if, `${name} ${jobName}`).toBe('always()');
+        expect(last['continue-on-error'], `${name} ${jobName}`).toBe(true);
+        expect(last.env?.BOI_OPS_TOKEN, `${name} ${jobName}`).toBe('${{ secrets.BOI_OPS_TOKEN }}');
+      }
+    });
+  }
+  it('the two jobs left as on main carry no wrapper', () => {
+    for (const name of ['ig-token-refresh.yml', 'youtube-token-check.yml']) {
+      expect(fs.readFileSync(path.join(ROOT, '.github/workflows', name), 'utf8')).not.toContain('run-quiet');
+    }
+  });
+});
