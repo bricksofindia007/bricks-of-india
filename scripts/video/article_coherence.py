@@ -28,6 +28,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(__file__))
+from article_prompt import load_prompt as read_prompt  # noqa: E402
 from coherence_judge import judge_coherence  # noqa: E402
 from secrets_util import get_secret  # noqa: E402
 
@@ -44,6 +45,11 @@ ARTICLE_JUDGE_PROMPT = (
     "\n\nREVIEW:\n"
 )
 MAX_OUTPUT_TOKENS = 300
+
+def load_prompt() -> str:
+    # The private copy is used only when its path is set; unset means the built-in text (see article_prompt.py).
+    return read_prompt(ARTICLE_JUDGE_PROMPT)
+
 CHARS_PER_TOKEN = 3.5  # conservative (over-estimates tokens for English prose)
 TPM_SHARE = 4000       # tokens/minute this job allows itself (half the free tier's ~8k TPM)
 
@@ -79,6 +85,7 @@ def fetch_reviews(url: str, key: str) -> list[dict]:
 
 
 def main() -> int:
+    PROMPT = load_prompt()
     url, key = get_secret('SUPABASE_URL'), get_secret('SUPABASE_SERVICE_ROLE_KEY')
     offset = int(get_secret('ARTICLE_JUDGE_OFFSET', '0') or 0)
     limit = int(get_secret('ARTICLE_JUDGE_LIMIT', '1000') or 1000)
@@ -92,7 +99,7 @@ def main() -> int:
     results, stopped = [], None
     used = 0
     for r, t in zip(reviews[:fits], texts[:fits]):
-        res = judge_coherence(t, prompt=ARTICLE_JUDGE_PROMPT, max_tokens=MAX_OUTPUT_TOKENS, timeout=45)
+        res = judge_coherence(t, prompt=PROMPT, max_tokens=MAX_OUTPUT_TOKENS, timeout=45)
         used += estimate_tokens(t)
         results.append({'slug': r['slug'], 'pass': res['pass'], 'held': res.get('held', False), 'detail': res['detail']})
         if res.get('held'):
