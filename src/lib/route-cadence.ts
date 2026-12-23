@@ -25,7 +25,8 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/_not-found': STATIC,
   '/about': STATIC,
   '/bot': STATIC,
-  '/calendar': STATIC,
+  // The calendar refreshes by itself every hour (its export is a literal 3600, as the sale page's list reads are).
+  '/calendar': 3600,
   '/contact': STATIC,
   '/lab': STATIC,
   '/lab/biryani-index': STATIC,
