@@ -40,6 +40,8 @@ class Facts:
     posted: list = field(default_factory=list)       # rows with a post time in [slot start, window end]
     blocked: list = field(default_factory=list)      # {row_number, set_title, status, reason, approved_at}
     pending: list = field(default_factory=list)      # {row_number, set_title, status}
+    # Social only: whether weekly posting is on (False = on hold, so no alert for the social slot). None = not read: on.
+    posting_on: bool | None = None
 
 
 @dataclass
@@ -136,6 +138,14 @@ def _counts_for_slot(row: dict, due: datetime) -> bool:
     return approved is None or approved <= due
 
 
+def posting_on_from_workflow(read) -> bool:
+    """Same rule as scripts/lib/social-alerts.mjs postingOnFromWorkflow: posting is off only for a read that worked and
+    says the workflow is not active. A failed read, or a read with no state, leaves posting on, so the alert still fires."""
+    if not read or read.get('ok') is not True or not isinstance(read.get('state'), str):
+        return True
+    return read['state'] == 'active'
+
+
 def decide(key: str, slot_start: datetime, now_utc: datetime, facts: Facts) -> Alert | None:
     """Return the alert for this slot, or None when a post went live or the wait has not passed."""
     spec = SLOTS[key]
@@ -144,6 +154,9 @@ def decide(key: str, slot_start: datetime, now_utc: datetime, facts: Facts) -> A
     if now_ist < due:
         return None
     if facts.posted:
+        return None
+    # Posting on hold (the social workflow is switched off): the weekly social slot stays quiet (A-7, 23 Dec 2026).
+    if key == 'SOCIAL' and facts.posting_on is False:
         return None
 
     hours_since = (now_ist - slot_start).total_seconds() / 3600
