@@ -42,6 +42,7 @@
  */
 
 require('dotenv').config({ path: '.env.local' });
+const fs = require('fs');
 const { createClient } = require('@supabase/supabase-js');
 const { isFillerPattern } = require('./filler-patterns');
 const { buyerRelevance, newRelevanceContext, ADVENT_RE, WEEK_MS } = require('./buyer-relevance');
@@ -68,7 +69,14 @@ const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSes
 // ── Scoring ───────────────────────────────────────────────────────────────────
 
 const TIER_SCORE = { 1: 5, 2: 4, 3: 3, 4: 2, 5: 1 };
-const QUALIFY_THRESHOLD = 4;
+// BOI_QUALIFY_THRESHOLD_FILE, when set, is a JSON file {"qualify_threshold": N}. A set file that cannot be read or is not a whole number from 1 to 10 stops the run.
+const QUALIFY_THRESHOLD = (() => {
+  const f = process.env.BOI_QUALIFY_THRESHOLD_FILE;
+  if (!f) return 4;
+  const v = JSON.parse(fs.readFileSync(f, 'utf8')).qualify_threshold;
+  if (!Number.isInteger(v) || v < 1 || v > 10) throw new Error('threshold file not valid; stopped');
+  return v;
+})();
 const NOW_MS = Date.now();
 const DAY_MS = 86_400_000;
 

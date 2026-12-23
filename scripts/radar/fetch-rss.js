@@ -23,7 +23,8 @@ const { createClient } = require('@supabase/supabase-js');
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const UA           = 'BricksOfIndia-RadarBot/1.0 (+https://bricksofindia.com)';
-const SOURCES_PATH = path.join(__dirname, '../../config/sources.json');
+// BOI_SOURCES_PATH, when set, names the private source list. A set path that cannot be read stops the run: there is no fallback to an empty list.
+const SOURCES_PATH = process.env.BOI_SOURCES_PATH || path.join(__dirname, '../../config/sources.json');
 
 // ── Env validation ────────────────────────────────────────────────────────────
 const SUPABASE_URL         = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -508,6 +509,7 @@ async function processSource(source, tier) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 async function main() {
   const t0          = Date.now();
+  if (process.env.BOI_SOURCES_PATH && !fs.existsSync(SOURCES_PATH)) throw new Error('source list not readable; stopped');
   const sourcesData = JSON.parse(fs.readFileSync(SOURCES_PATH, 'utf8'));
 
   const allSources = [
