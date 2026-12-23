@@ -68,7 +68,9 @@ const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSes
 // ── Scoring ───────────────────────────────────────────────────────────────────
 
 const TIER_SCORE = { 1: 5, 2: 4, 3: 3, 4: 2, 5: 1 };
-const QUALIFY_THRESHOLD = 4;
+const { loadQualifyThreshold, privateMode } = require('./private-values.js');
+const PRIVATE = privateMode();
+const QUALIFY_THRESHOLD = loadQualifyThreshold();
 const NOW_MS = Date.now();
 const DAY_MS = 86_400_000;
 
@@ -216,7 +218,7 @@ async function writeDrafts(drafts) {
     if (format === null) {
       countCommunity++;
       if (VERBOSE) {
-        console.log(`  [SKIP:community] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
+        if (!PRIVATE) console.log(`  [SKIP:community] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
       }
       continue;
     }
@@ -226,7 +228,7 @@ async function writeDrafts(drafts) {
     if (pts < QUALIFY_THRESHOLD) {
       countBelowThreshold++;
       if (VERBOSE) {
-        console.log(`  [SKIP:score=${pts}] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
+        if (!PRIVATE) console.log(`  [SKIP:score=${pts}] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
       }
       continue;
     }
@@ -243,7 +245,7 @@ async function writeDrafts(drafts) {
         discard_reason      : 'filler_pattern_skipped: title matches Brickset "Random <type> of the (day|week)" recurring filler pattern.',
       });
       if (VERBOSE || DRY_RUN) {
-        console.log(`  [SKIP:filler] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
+        if (!PRIVATE) console.log(`  [SKIP:filler] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
       }
       continue;
     }
@@ -261,7 +263,7 @@ async function writeDrafts(drafts) {
         discard_reason      : `buyer_relevance_skipped: ${relevance.reason}`,
       });
       if (VERBOSE || DRY_RUN) {
-        console.log(`  [SKIP:relevance] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}" -- ${relevance.reason}`);
+        if (!PRIVATE) console.log(`  [SKIP:relevance] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}" -- ${relevance.reason}`);
       }
       continue;
     }
@@ -288,7 +290,7 @@ async function writeDrafts(drafts) {
 
     if (DRY_RUN || VERBOSE) {
       const routeLabel = autoApprove ? 'AUTO-APPROVED' : 'QUEUE(needs approval)';
-      console.log(`  [${routeLabel} format=${format} score=${pts}] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
+      if (!PRIVATE) console.log(`  [${routeLabel} format=${format} score=${pts}] T${sig.source_tier} ${sig.source_name} | "${sig.title.slice(0, 70)}"`);
     }
 
     drafts.push({

@@ -32,6 +32,9 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       REBRICKABLE_API_KEY: ${{ secrets.REBRICKABLE_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # Settings come from a private copy.
+      BOI_SOURCES_PATH: ${{ runner.temp }}/boi-jobs-files/radar/sources.json
+      BOI_QUALIFY_THRESHOLD_PATH: ${{ runner.temp }}/boi-jobs-files/radar/qualify-threshold.txt
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -44,6 +47,14 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Fetch the private radar settings (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private radar settings" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 6e68679133e80604647a55b8468ce98098b80413 radar/sources.json radar/qualify-threshold.txt
+          QUIET
 
       - name: RADAR-01 — fetch signals
         run: |

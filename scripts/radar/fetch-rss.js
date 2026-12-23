@@ -24,6 +24,10 @@ const { createClient } = require('@supabase/supabase-js');
 // ── Constants ─────────────────────────────────────────────────────────────────
 const UA           = 'BricksOfIndia-RadarBot/1.0 (+https://bricksofindia.com)';
 const SOURCES_PATH = path.join(__dirname, '../../config/sources.json');
+const { loadSources, privateMode } = require('./private-values.js');
+const PRIVATE = privateMode();
+// In private mode no source name is printed: a tier label only (the list is private).
+const label = (s) => (PRIVATE ? `tier ${s.tier} source` : s.name);
 
 // ── Env validation ────────────────────────────────────────────────────────────
 const SUPABASE_URL         = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -132,7 +136,7 @@ function logSignal(signal) {
     : 'no-date';
   const extId = signal.external_id ? ` ext=${signal.external_id}` : '';
   console.log(
-    `  → title="${signal.title.slice(0, 65)}"` +
+    `  → ${PRIVATE ? 'item' : 'title="' + signal.title.slice(0, 65) + '"'}` +
     ` | ${pub}${extId}` +
     ` | url_hash:${signal.url_hash.slice(0, 8)}` +
     ` | body=${signal.body ? signal.body.length + 'ch' : 'null'}`
@@ -292,7 +296,7 @@ async function handleLEGONewSets(source) {
   });
 
   if (items.length === 0) {
-    console.log(`  [${source.name}] Warning: 0 product links found — likely SPA-rendered content (expected)`);
+    console.log(`  [${label(source)}] Warning: 0 product links found — likely SPA-rendered content (expected)`);
   }
 
   const signals = items.map(item => buildSignal({
@@ -313,7 +317,7 @@ async function handleLEGONewSets(source) {
 async function handleReddit(source) {
   const res = await fetch(source.url, { headers: { 'User-Agent': UA } });
   if (res.status === 403) {
-    console.log(`  [${source.name}] HTTP 403 — Reddit blocking automated requests, skipping`);
+    console.log(`  [${label(source)}] HTTP 403 — Reddit blocking automated requests, skipping`);
     return { fetched: 0, signals: [], skipped: true };
   }
   if (!res.ok) throw new Error(`Reddit HTTP ${res.status}`);
@@ -431,7 +435,7 @@ async function handleTier5Scrape(source) {
   });
 
   if (items.length === 0) {
-    console.log(`  [${source.name}] Warning: 0 article links found on page`);
+    console.log(`  [${label(source)}] Warning: 0 article links found on page`);
   }
 
   const signals = items.map(item => buildSignal({
@@ -474,7 +478,7 @@ async function processSource(source, tier) {
 
   } catch (err) {
     stats.errors = 1;
-    console.log(`  [${source.name}] ERROR: ${err.message}`);
+    console.log(`  [${label(source)}] ERROR: ${err.message}`);
   }
 
   // Write or dry-run log
@@ -487,7 +491,7 @@ async function processSource(source, tier) {
         stats.written = signals.length;
       } catch (err) {
         stats.errors += 1;
-        console.log(`  [${source.name}] WRITE ERROR: ${err.message}`);
+        console.log(`  [${label(source)}] WRITE ERROR: ${err.message}`);
       }
     }
   }
@@ -498,7 +502,7 @@ async function processSource(source, tier) {
     source.method || 'rss';
 
   console.log(
-    `[${source.name}] tier=${tier} type=${typeLabel}` +
+    `[${label(source)}] tier=${tier} type=${typeLabel}` +
     ` fetched=${stats.fetched} normalized=${stats.normalized}` +
     ` written=${stats.written} skipped=${stats.skipped} errors=${stats.errors}`
   );
@@ -508,7 +512,7 @@ async function processSource(source, tier) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 async function main() {
   const t0          = Date.now();
-  const sourcesData = JSON.parse(fs.readFileSync(SOURCES_PATH, 'utf8'));
+  const { data: sourcesData } = loadSources(SOURCES_PATH);
 
   const allSources = [
     ...sourcesData.tier_1_editorial.map(s  => ({ ...s, tier: 1 })),
@@ -538,7 +542,7 @@ async function main() {
   for (const source of toProcess) {
     // Skip sources explicitly disabled in config (enabled === false)
     if (source.enabled === false) {
-      console.log(`[${source.name}] tier=${source.tier} SKIPPED (disabled in config)`);
+      console.log(`[${label(source)}] tier=${source.tier} SKIPPED (disabled in config)`);
       continue;
     }
     const s  = await processSource(source, source.tier);
