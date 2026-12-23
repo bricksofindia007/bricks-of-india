@@ -11,10 +11,8 @@ const GOOD_PIN = 'a'.repeat(40);
 
 function run(env: Record<string, string>, pin = GOOD_PIN, entry = 'scripts/store-age-check.mjs') {
   const runner = mkdtempSync(join(tmpdir(), 'start-test-'));
-  const res = spawnSync('bash', [SCRIPT, pin, entry], {
-    env: { PATH: process.env.PATH ?? '', RUNNER_TEMP: runner, ...env },
-    encoding: 'utf8',
-  });
+  const childEnv = { PATH: process.env.PATH ?? '', RUNNER_TEMP: runner, ...env } as unknown as NodeJS.ProcessEnv;
+  const res = spawnSync('bash', [SCRIPT, pin, entry], { env: childEnv, encoding: 'utf8' as const });
   return { res, runner };
 }
 
