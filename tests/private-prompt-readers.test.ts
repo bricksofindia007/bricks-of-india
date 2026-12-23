@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path, { join } from 'node:path';
 
@@ -55,22 +55,28 @@ describe('prompts read from a private file when the variable is set', { timeout:
 });
 
 describe('thresholds read from a private file when the variable is set', { timeout: 120000 }, () => {
-  it('gates opener threshold: unset 0.85; file 0.5 used; out of range stops', () => {
-    expect(py('scripts/video', 'import gates; print(gates.OPENER_SIMILARITY_THRESHOLD)', {}).stdout.trim()).toBe('0.85');
+  // gates.py and rework_quiet_panic.py import packages the CI runner does not install, so their own imports are not run here.
+  // Instead: each reader must make exactly this call (text check), and the shared reader gives the same result for that call.
+  it('gates opener threshold: reader makes the call; unset 0.85; file 0.5 used; out of range stops', () => {
+    expect(readFileSync(join(ROOT, 'scripts/video/gates.py'), 'utf8')).toContain("_load_number_gt('BOI_OPENER_THRESHOLD_PATH', 0.85, 0.0, 1.0)");
+    const code = "from private_values import load_number as n; print(n('BOI_OPENER_THRESHOLD_PATH', 0.85, 0.0, 1.0))";
+    expect(py('scripts/video', code, {}).stdout.trim()).toBe('0.85');
     const ok = fileWith('opener.txt', '0.5');
-    expect(py('scripts/video', 'import gates; print(gates.OPENER_SIMILARITY_THRESHOLD)', { BOI_OPENER_THRESHOLD_PATH: ok }).stdout.trim()).toBe('0.5');
+    expect(py('scripts/video', code, { BOI_OPENER_THRESHOLD_PATH: ok }).stdout.trim()).toBe('0.5');
     const bad = fileWith('opener-bad.txt', '7');
-    const res = py('scripts/video', 'import gates', { BOI_OPENER_THRESHOLD_PATH: bad });
+    const res = py('scripts/video', code, { BOI_OPENER_THRESHOLD_PATH: bad });
     expect(res.status).not.toBe(0);
     expect(res.stderr).toContain('out of range; stopped');
   });
 
-  it('rework escalation threshold: unset 2; file 3 used; not a whole number stops', () => {
-    expect(py('scripts/video', 'import rework_quiet_panic as r; print(r.ESCALATION_THRESHOLD)', {}).stdout.trim()).toBe('2');
+  it('rework escalation threshold: reader makes the call; unset 2; file 3 used; not a whole number stops', () => {
+    expect(readFileSync(join(ROOT, 'scripts/video/rework_quiet_panic.py'), 'utf8')).toContain("_load_number_rq('BOI_ESCALATION_THRESHOLD_PATH', 2, 1, 10, kind=int)");
+    const code = "from private_values import load_number as n; print(n('BOI_ESCALATION_THRESHOLD_PATH', 2, 1, 10, kind=int))";
+    expect(py('scripts/video', code, {}).stdout.trim()).toBe('2');
     const ok = fileWith('esc.txt', '3');
-    expect(py('scripts/video', 'import rework_quiet_panic as r; print(r.ESCALATION_THRESHOLD)', { BOI_ESCALATION_THRESHOLD_PATH: ok }).stdout.trim()).toBe('3');
+    expect(py('scripts/video', code, { BOI_ESCALATION_THRESHOLD_PATH: ok }).stdout.trim()).toBe('3');
     const bad = fileWith('esc-bad.txt', '2.5');
-    const res = py('scripts/video', 'import rework_quiet_panic', { BOI_ESCALATION_THRESHOLD_PATH: bad });
+    const res = py('scripts/video', code, { BOI_ESCALATION_THRESHOLD_PATH: bad });
     expect(res.status).not.toBe(0);
     expect(res.stderr).toContain('not a readable number; stopped');
   });
