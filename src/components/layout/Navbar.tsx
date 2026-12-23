@@ -17,9 +17,9 @@ const NAV_LINKS = [
   { href: '/news',       label: 'News'       },
   { href: '/guides',     label: 'Guides'     },
   { href: '/minifig-hq', label: 'Minifig HQ' },
- // '/shareables' temporarily removed (2026-08-08) -- page content isn't
- // ready yet (see src/app/shareables/page.tsx's SHAREABLES_LIVE flag).
- // Re-add this entry when that flag flips back to true.
+  // '/shareables' temporarily removed (2026-08-08) -- page content isn't
+  // ready yet (see src/app/shareables/page.tsx's SHAREABLES_LIVE flag).
+  // Re-add this entry when that flag flips back to true.
 ];
 
 /** Wordmark lockup — shared by desktop header and mobile drawer */

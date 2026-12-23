@@ -22,7 +22,7 @@ import { readStorePriceRows } from '@/lib/store-price-copy';
 // 24h chosen from real evidence, not copied from /deals's 6h by
 // assumption: content that actually changes this sitemap's set of URLs
 // updates on a WEEKLY cadence, not continuously --
-//.github/workflows/sync-catalogue.yml (new sets) runs Sunday 02:00 UTC,
+// .github/workflows/sync-catalogue.yml (new sets) runs Sunday 02:00 UTC,
 // generate-guide-weekly.yml (new guides) runs Thursday 04:20 UTC. Queried
 // live: real growth.sets insert timestamps land in weekly bursts exactly
 // matching the Sunday sync (2026-08-09, -08-02, -07-26, -07-19, all ~7
@@ -32,7 +32,7 @@ import { readStorePriceRows } from '@/lib/store-price-copy';
 // underlying data ever actually changes.
 export const revalidate = 86400;
 // Supabase reads here expire DAILY via per-read `next.revalidate` (86400,
-// matching the segment revalidate above; operator 026-09-26 --
+// matching the segment revalidate above; operator decision 2026-09-26 --
 // only the price/content routes go hourly),
 // NOT fetchCache='default-cache', which cached them until the next deploy.
 
@@ -40,7 +40,7 @@ type Db = ReturnType<typeof createServerClient>;
 
 /** Keeps only sets with a store price above zero (E6). Reads the prices in pages. Used only when sitemapPricedOnly is on. */
 export async function pricedOnly<T extends { set_number: string }>(supabase: Db, sets: T[]): Promise<T[]> {
- // the priced sets come from the shared price list (store_prices, one copy; a read error throws, nothing is listed).
+  // the priced sets come from the shared price list (store_prices, one copy; a read error throws, nothing is listed).
   void supabase;
   const pricedSets = new Set<string>();
   const enabled = await requireEnabledStoreIds();
@@ -70,10 +70,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createServerClient({ revalidate: 86400 });
 
   const staticPages = [
- // Brick-Mas Bash: listed only while its switch is on.
+    // Brick-Mas Bash (D-2026-12-20-05): listed only while its switch is on.
     ...(FEATURE_FLAGS.brickmasBashPage ? [{ url: `${base}/brickmas-bash`, priority: 0.8 }] : []),
- // A7 (1 Oct 2026): the homepage exactly as Google inspects it ("https://bricksofindia.com/"),
- // which Search Console reported as having no referring sitemap.
+    // A7 (1 Oct 2026): the homepage exactly as Google inspects it ("https://bricksofindia.com/"),
+    // which Search Console reported as having no referring sitemap.
     { url: `${base}/`, priority: 1.0 },
     { url: `${base}/sets`, priority: 0.9 },
     { url: `${base}/deals`, priority: 0.9 },
@@ -109,30 +109,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: p.priority,
   }));
 
- // Dynamic set pages — paginate to bypass PostgREST 1000-row cap.
- // GSC-01 Part A: Tier 3 (noindex candidates -- merch/parts/exclusives,
- // not real LEGO sets) is excluded from the sitemap entirely rather than
- // included with a low priority -- a noindexed page listed in a sitemap
- // sends Google a mixed signal. Tier 1 (recent + priced + core-retail
- // theme) gets priority 0.8, matching this file's existing top-level
- // section priority; Tier 2 (everything else that isn't excluded) gets
- // 0.5 -- lower than Tier 1 but still above the lowest static pages
- // (/legal/* at 0.3), since Tier 2 still includes plenty of real,
- // legitimately older sets.
- //
- // noindex_override (2026-08-29): same "don't list a noindexed page"
- // reasoning as the tier3 exclusion above, for the separate tier2/
- // year<2020/zero-price-history-ever cutoff -- see
- // src/app/sets/[slug]/page.tsx's generateMetadata for the matching
- // robots-meta side of this, and migration
- // 20260829010000_tier2_stale_noindex_override.sql for why this is its
- // own column rather than a index_tier='tier3' reclassification.
- // the set list is one shared KV copy, refreshed every 24 h (LIST_CLOCKS.sitemapSets). A failed read throws.
+  // Dynamic set pages — paginate to bypass PostgREST 1000-row cap.
+  // GSC-01 Part A: Tier 3 (noindex candidates -- merch/parts/exclusives,
+  // not real LEGO sets) is excluded from the sitemap entirely rather than
+  // included with a low priority -- a noindexed page listed in a sitemap
+  // sends Google a mixed signal. Tier 1 (recent + priced + core-retail
+  // theme) gets priority 0.8, matching this file's existing top-level
+  // section priority; Tier 2 (everything else that isn't excluded) gets
+  // 0.5 -- lower than Tier 1 but still above the lowest static pages
+  // (/legal/* at 0.3), since Tier 2 still includes plenty of real,
+  // legitimately older sets.
+  //
+  // noindex_override (2026-08-29): same "don't list a noindexed page"
+  // reasoning as the tier3 exclusion above, for the separate tier2/
+  // year<2020/zero-price-history-ever cutoff -- see
+  // src/app/sets/[slug]/page.tsx's generateMetadata for the matching
+  // robots-meta side of this, and migration
+  // 20260829010000_tier2_stale_noindex_override.sql for why this is its
+  // own column rather than a index_tier='tier3' reclassification.
+  // the set list is one shared KV copy, refreshed every 24 h (LIST_CLOCKS.sitemapSets). A failed read throws.
   const allSets = await cachedList('sitemap-sets', LIST_CLOCKS.sitemapSets, readSitemapSets);
- // E6, behind FEATURE_FLAGS.unpricedSetsHidden (off): when on, only sets with a store price above zero are listed.
- // When off (live behaviour) every set is listed and the prices are not read.
+  // E6, behind FEATURE_FLAGS.unpricedSetsHidden (off): when on, only sets with a store price above zero are listed.
+  // When off (live behaviour) every set is listed and the prices are not read.
   const listed = FEATURE_FLAGS.unpricedSetsHidden ? await pricedOnly(supabase, allSets) : allSets;
- // A1: set numbers containing "-" resolve to their own page again (src/lib/set-slug.ts), so all are listed.
+  // A1: set numbers containing "-" resolve to their own page again (src/lib/set-slug.ts), so all are listed.
   const setPages = listed.map((s) => ({
     url: `${base}/sets/${s.set_number}-${slugify(s.name)}`,
     lastModified: new Date(s.updated_at),
@@ -140,18 +140,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: s.index_tier === 'tier1' ? 0.8 : 0.5,
   }));
 
- // blog_posts is now dormant (Nav & Content Overhaul, 2026-08-09) — every
- // row was copied into guides or news_articles, and /blog + /opinion now
- // 301 to their new homes. Deliberately NOT sitemapped from here anymore:
- // listing a URL that permanently redirects is the exact "Page with
- // redirect" GSC issue this project already fixed once (see §GSC-02). The
- // migrated content is sitemapped below via guidePages/newsPages instead.
+  // blog_posts is now dormant (Nav & Content Overhaul, 2026-08-09) — every
+  // row was copied into guides or news_articles, and /blog + /opinion now
+  // 301 to their new homes. Deliberately NOT sitemapped from here anymore:
+  // listing a URL that permanently redirects is the exact "Page with
+  // redirect" GSC issue this project already fixed once (see §GSC-02). The
+  // migrated content is sitemapped below via guidePages/newsPages instead.
 
- // #446: published rows only -- this client is the service role (bypasses RLS), so filter here the
- // same way anon's "published read" policy does, or a future-dated row would be sitemapped and 404.
+  // #446: published rows only -- this client is the service role (bypasses RLS), so filter here the
+  // same way anon's "published read" policy does, or a future-dated row would be sitemapped and 404.
   const publishedBy = new Date().toISOString();
 
- // News articles
+  // News articles
   const { data: news } = await supabase.from('news_articles').select('slug, published_at')
     .not('published_at', 'is', null).lte('published_at', publishedBy);
   const newsPages = (news || []).map((n: any) => ({
@@ -161,7 +161,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
- // Reviews
+  // Reviews
   const { data: reviews } = await supabase.from('reviews').select('slug, published_at')
     .not('published_at', 'is', null).lte('published_at', publishedBy);
   const reviewPages = (reviews || []).map((r: any) => ({
@@ -171,7 +171,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
- // Guides
+  // Guides
   const { data: guides } = await supabase.from('guides').select('slug, updated_at')
     .not('published_at', 'is', null).lte('published_at', publishedBy);
   const guidePages = (guides || []).map((g: any) => ({
@@ -181,11 +181,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
- // Opinion no longer has a dedicated section or listing page — pieces
- // publish into news_articles (category='Opinion') and are already
- // included via newsPages above.
+  // Opinion no longer has a dedicated section or listing page — pieces
+  // publish into news_articles (category='Opinion') and are already
+  // included via newsPages above.
 
- // Community spotlights
+  // Community spotlights
   const { data: spotlights } = await supabase
     .from('community_spotlights')
     .select('slug, published_at')

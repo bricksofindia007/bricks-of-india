@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 
 /** @type {import('next').NextConfig} */
-// Switch for the two duplicate-review redirects. Off until the owner signs them off (G16). Read here because
+// Switch for the two duplicate-review redirects (order 0870). Off until the owner signs them off (G16). Read here because
 // this file cannot import the TypeScript flags.
 const REVIEW_DUPLICATE_REDIRECTS =
   JSON.parse(fs.readFileSync(new URL('./config/review-redirect-switch.json', import.meta.url), 'utf8')).review_duplicate_redirects === true;
@@ -9,28 +9,28 @@ const REVIEW_DUPLICATE_REDIRECTS =
 // native git integration deploys independently of deploy.yml's netlify-cli
 // step.
 const nextConfig = {
- // No X-Powered-By header (3 Oct 2026): it only advertises the framework.
+  // No X-Powered-By header (3 Oct 2026): it only advertises the framework.
   poweredByHeader: false,
- // J-N1 (20 Dec 2026): on the no-storage build every route renders per request (layout.tsx calls unstable_noStore). Next then
- // streams the page's <title> and meta tags into the body after </head> for any browser-like user agent. Matching every user
- // agent here makes Next send the metadata inside the head, as it does on the static build. Page text is not changed.
+  // J-N1 (20 Dec 2026): on the no-storage build every route renders per request (layout.tsx calls unstable_noStore). Next then
+  // streams the page's <title> and meta tags into the body after </head> for any browser-like user agent. Matching every user
+  // agent here makes Next send the metadata inside the head, as it does on the static build. Page text is not changed.
   htmlLimitedBots: '.*',
   async redirects() {
     return [
- // The release calendar is now the upcoming sets page. Permanent: 308.
+      // The release calendar is now the upcoming sets page. Permanent: 308.
       { source: '/calendar', destination: '/upcoming-sets', permanent: true },
- // Old query-string theme addresses (?page=, ?sort=) redirect in src/middleware.ts, which drops the query.
- // #213 (Wave 1 PR-H, 2026-09-26): the heat map is hidden pending a
- // rebuild -- its figures were hardcoded, not live Trends data.
- // Temporary (307), not permanent: the URL comes back after the rebuild.
- // Page source kept, unrouted, at src/unrouted/lab-heat-map/.
+      // Old query-string theme addresses (?page=, ?sort=) redirect in src/middleware.ts, which drops the query.
+      // #213 (Wave 1 PR-H, 2026-09-26): the heat map is hidden pending a
+      // rebuild -- its figures were hardcoded, not live Trends data.
+      // Temporary (307), not permanent: the URL comes back after the rebuild.
+      // Page source kept, unrouted, at src/unrouted/lab-heat-map/.
       {
         source: '/lab/heat-map',
         destination: '/lab',
         permanent: false,
       },
- //, (later than: /shareables and every path under it redirect permanently to /lab
- // (308). The page file stays at src/app/shareables/page.tsx and is unreachable while this redirect is in place.
+      // Decision (c), order 1846 (later than decision 7): /shareables and every path under it redirect permanently to /lab
+      // (308). The page file stays at src/app/shareables/page.tsx and is unreachable while this redirect is in place.
       {
         source: '/shareables',
         destination: '/lab',
@@ -46,17 +46,17 @@ const nextConfig = {
         destination: '/compare',
         permanent: true,
       },
- // #422 (G16 merge of a true duplicate, signed off by Abhinav): the 22 Sep
- // 40900 reveal and the 28 Sep one are the same news; the 28 Sep page
- // survives (corrected) and the 22 Sep URL 308s to it. This must be live
- // BEFORE supabase/data-fixes/422-40900-merge.sql removes the old row.
+      // #422 (G16 merge of a true duplicate, signed off by Abhinav): the 22 Sep
+      // 40900 reveal and the 28 Sep one are the same news; the 28 Sep page
+      // survives (corrected) and the 22 Sep URL 308s to it. This must be live
+      // BEFORE supabase/data-fixes/422-40900-merge.sql removes the old row.
       {
         source: '/news/lego-40900-scary-haunted-tree-gwp-revealed-halloween-2026',
         destination: '/news/lego-creator-40900-scary-haunted-tree-revealed-as-new-gift-w',
         permanent: true,
       },
- // 24 Oct 2026: a duplicate review of the same set. The page with the stronger content is the one kept (owner's
- // provisional choice). Shipped only after the impressions check (owner).
+      // 24 Oct 2026: a duplicate review of the same set. The page with the stronger content is the one kept (owner's
+      // provisional choice). Shipped only after the impressions check (owner).
       ...(REVIEW_DUPLICATE_REDIRECTS ? [
       {
         source: '/reviews/lego-sagrada-famlia-21065-worth-76400-2',
@@ -69,13 +69,13 @@ const nextConfig = {
         permanent: true,
       },
       ] : []),
- // Duplicate John Deere 42157 review: the later copy is unpublished and its address goes to the kept review.
+      // The duplicate John Deere 42157 review of 14 Oct is unpublished; its address goes to the kept review.
       {
         source: '/reviews/lego-john-deere-948l-ii-skidder-42157-worth-19999-2',
         destination: '/reviews/lego-john-deere-948l-ii-skidder-42157-worth-19999',
         permanent: true,
       },
- // Duplicate review pairs: the review below is unpublished and its address forwards to the review it pairs with.
+      // Five duplicate review pairs. Each copy below is unpublished and forwards to the kept review.
       {
         source: '/reviews/lego-tower-bridge-21067-worth-10300',
         destination: '/reviews/lego-architecture-tower-bridge-21067-worth-29999',
@@ -101,14 +101,14 @@ const nextConfig = {
         destination: '/reviews/lego-heartlake-city-grand-hotel-42704-worth-15999',
         permanent: true,
       },
- // 24 Oct 2026: /themes/series-16-minifigures is a collectible minifig series, so it goes to Minifig HQ.
+      // 24 Oct 2026: /themes/series-16-minifigures is a collectible minifig series, so it goes to Minifig HQ.
       {
         source: '/themes/series-16-minifigures',
         destination: '/minifig-hq',
         permanent: true,
       },
- // 3 Oct 2026: two removed articles about set 5986 that Google still lists
- // as 404. No article replaces them, so they go to the set's own page.
+      // 3 Oct 2026: two removed articles about set 5986 that Google still lists
+      // as 404. No article replaces them, so they go to the set's own page.
       {
         source: '/news/lego-amazon-ancient-ruins-5986-nostalgia-trip-or-wallet-drai',
         destination: '/sets/5986',
@@ -119,24 +119,24 @@ const nextConfig = {
         destination: '/sets/5986',
         permanent: true,
       },
- // Nav & Content Overhaul, 2026-08-09 -- Blog/Opinion retired as
- // standalone sections; blog_posts rows migrated into guides (non-
- // Opinion categories) and news_articles (Opinion, category='Opinion').
- // Old page components deliberately left in place, unrouted, as a
- // rollback path (see CLAUDE.md-documented past-migration convention)
- // -- these redirects are what actually makes them unreachable.
- //
- // BUG FOUND + FIXED 2026-08-25 (BOI Fix Brief issue #75): the blanket
- // /blog/:slug -> /guides/:slug rule below never accounted for the
- // Opinion carve-out this same comment describes -- it sent all 12
- // real Opinion-category /blog/ URLs to a /guides/:slug destination
- // that was never created for them (they migrated to news_articles,
- // not guides). Confirmed live: /blog/lego-investment-india-2026 was
- // serving 308 -> /guides/lego-investment-india-2026 -> 404, a
- // redirect chain to a dead page, for all 12 since the 2026-08-09
- // migration. Next.js matches redirects in array order and stops at
- // the first match, so these 12 explicit overrides must stay ordered
- // before the generic /blog/:slug rule immediately below.
+      // Nav & Content Overhaul, 2026-08-09 -- Blog/Opinion retired as
+      // standalone sections; blog_posts rows migrated into guides (non-
+      // Opinion categories) and news_articles (Opinion, category='Opinion').
+      // Old page components deliberately left in place, unrouted, as a
+      // rollback path (see CLAUDE.md-documented past-migration convention)
+      // -- these redirects are what actually makes them unreachable.
+      //
+      // BUG FOUND + FIXED 2026-08-25 (BOI Fix Brief issue #75): the blanket
+      // /blog/:slug -> /guides/:slug rule below never accounted for the
+      // Opinion carve-out this same comment describes -- it sent all 12
+      // real Opinion-category /blog/ URLs to a /guides/:slug destination
+      // that was never created for them (they migrated to news_articles,
+      // not guides). Confirmed live: /blog/lego-investment-india-2026 was
+      // serving 308 -> /guides/lego-investment-india-2026 -> 404, a
+      // redirect chain to a dead page, for all 12 since the 2026-08-09
+      // migration. Next.js matches redirects in array order and stops at
+      // the first match, so these 12 explicit overrides must stay ordered
+      // before the generic /blog/:slug rule immediately below.
       {
         source: '/blog/afols-with-kids-sharing-bricks-sharing-pain',
         destination: '/news/afols-with-kids-sharing-bricks-sharing-pain',
@@ -212,11 +212,11 @@ const nextConfig = {
         destination: '/news',
         permanent: true,
       },
- // BOI Fix Brief issue #77 (2026-08-26) -- duplicate-review cleanup.
- // Two set/set pairs each had two live reviews; the weaker one of
- // each pair was removed from the `reviews` table (see fix log) and
- // needs a real redirect, not a dangling 404, since both had been
- // live and indexed for days-to-weeks before removal.
+      // BOI Fix Brief issue #77 (2026-08-26) -- duplicate-review cleanup.
+      // Two set/set pairs each had two live reviews; the weaker one of
+      // each pair was removed from the `reviews` table (see fix log) and
+      // needs a real redirect, not a dangling 404, since both had been
+      // live and indexed for days-to-weeks before removal.
       {
         source: '/reviews/lego-collectible-minifigures-71053-shrek-series-smash-mouth-',
         destination: '/reviews/lego-shrek-collectable-minifigures-71053-a-fairy-tale-worth-',
@@ -232,20 +232,20 @@ const nextConfig = {
         destination: '/sets',
         permanent: true,
       },
- // Minifig HQ rebuild, 2026-08-11 -- CMF Tracker promoted from a
- // /lab tool to its own top-nav page. Old page component
- // deliberately left in place at src/app/lab/cmf-tracker/, unrouted
- // (this redirect takes priority over the route match) -- same
- // rollback-path convention as the Blog/Opinion retirement above.
+      // Minifig HQ rebuild, 2026-08-11 -- CMF Tracker promoted from a
+      // /lab tool to its own top-nav page. Old page component
+      // deliberately left in place at src/app/lab/cmf-tracker/, unrouted
+      // (this redirect takes priority over the route match) -- same
+      // rollback-path convention as the Blog/Opinion retirement above.
       {
         source: '/lab/cmf-tracker',
         destination: '/minifig-hq',
         permanent: true,
       },
- // Duplicate-article cleanup, 2026-07-08 (VERDICT-RULE-01 / duplicate_title
- // backlog) -- these 5 news_articles rows were deleted as duplicates.
- // Selection rule: real image beats fallback image regardless of slug
- // naming; if tied, earliest published_at wins.
+      // Duplicate-article cleanup, 2026-07-08 (VERDICT-RULE-01 / duplicate_title
+      // backlog) -- these 5 news_articles rows were deleted as duplicates.
+      // Selection rule: real image beats fallback image regardless of slug
+      // naming; if tied, earliest published_at wins.
       {
         source: '/news/lego-darth-vader-bust-75439-worth-5499',
         destination: '/news/lego-darth-vader-bust-75439-worth-5499-2',
@@ -291,11 +291,11 @@ const nextConfig = {
         destination: '/news/lego-sega-genesis-mini-console-3500-or-a-wallet-meltdown',
         permanent: true,
       },
- // §2b duplicate-article cleanup, 2026-07-09 -- 6 more groups found via
- // publish-date + content comparison (not just shared image), same
- // selection rule as above. Plus one missing redirect for a duplicate
- // resolved in an earlier session but never given a redirect (Ideas
- // 21365 -- confirmed 404ing until this entry).
+      // §2b duplicate-article cleanup, 2026-07-09 -- 6 more groups found via
+      // publish-date + content comparison (not just shared image), same
+      // selection rule as above. Plus one missing redirect for a duplicate
+      // resolved in an earlier session but never given a redirect (Ideas
+      // 21365 -- confirmed 404ing until this entry).
       {
         source: '/news/lego-ideas-21365-love-birds-seeing-the-birds-for-the-tree-wo',
         destination: '/news/lego-ideas-21365-love-birds-cute-but-does-it-make-sense-for-',
@@ -326,15 +326,15 @@ const nextConfig = {
         destination: '/news/big-bike-energy-lego-set-11380-road-bike-rolls-in',
         permanent: true,
       },
- // Found 2026-07-09 during a user-requested re-verification: the
- // original §2b search only ever matched slugs containing "11380",
- // so this 5th Road Bike article (no "11380" in its slug, set_number
- // never linked) was missed entirely and never evaluated. It's a
- // genuine duplicate of the-lego-road-bike-11380-worth-your-emi-in-
- // india -- both are pre-launch teasers for set 11380, published 10
- // minutes apart on 2026-05-09. Wrong image (Brickset's auto-generated
- // article-OG-image proxy, not a real product photo) beats the
- // survivor's real Rebrickable product image regardless of timing.
+      // Found 2026-07-09 during a user-requested re-verification: the
+      // original §2b search only ever matched slugs containing "11380",
+      // so this 5th Road Bike article (no "11380" in its slug, set_number
+      // never linked) was missed entirely and never evaluated. It's a
+      // genuine duplicate of the-lego-road-bike-11380-worth-your-emi-in-
+      // india -- both are pre-launch teasers for set 11380, published 10
+      // minutes apart on 2026-05-09. Wrong image (Brickset's auto-generated
+      // article-OG-image proxy, not a real product photo) beats the
+      // survivor's real Rebrickable product image regardless of timing.
       {
         source: '/news/lego-icons-road-bike-rolls-into-india-a-17500-test-of-patien',
         destination: '/news/the-lego-road-bike-11380-worth-your-emi-in-india',
@@ -345,23 +345,23 @@ const nextConfig = {
         destination: '/news/bossks-houndstooth-from-jabbas-sailbarge-set-75397-gets-a-cr',
         permanent: true,
       },
- // Issue #128, 2026-09-18: live slug collision between reviews and
- // news_articles -- both /reviews/lego-the-endurance-10335-worth-22899
- // and /news/lego-the-endurance-10335-worth-22899 were serving real,
- // distinct, self-canonicalizing 200s for the same set. Reviews kept
- // as authoritative (structured verdict/rating, the site's dedicated
- // buying-ontent type); news_articles row left dormant, not
- // deleted, per this file's own established rollback convention.
+      // Issue #128, 2026-09-18: live slug collision between reviews and
+      // news_articles -- both /reviews/lego-the-endurance-10335-worth-22899
+      // and /news/lego-the-endurance-10335-worth-22899 were serving real,
+      // distinct, self-canonicalizing 200s for the same set. Reviews kept
+      // as authoritative (structured verdict/rating, the site's dedicated
+      // buying-decision content type); news_articles row left dormant, not
+      // deleted, per this file's own established rollback convention.
       {
         source: '/news/lego-the-endurance-10335-worth-22899',
         destination: '/reviews/lego-the-endurance-10335-worth-22899',
         permanent: true,
       },
- // Wave 1, 2026-09-26: two sets each had an old RADAR review that
- // said IMPORT ONLY and a newer retailer-sourced review (WAIT, in stock).
- // The newer review is authoritative; the old rows were exported to
- // boi-db-backups/2026-09-26-item9/ and deleted after this redirect
- // deployed (same procedure as #169).
+      // Wave 1 item 9, 2026-09-26: two sets each had an old RADAR review that
+      // said IMPORT ONLY and a newer retailer-sourced review (WAIT, in stock).
+      // The newer review is authoritative; the old rows were exported to
+      // boi-db-backups/2026-09-26-item9/ and deleted after this redirect
+      // deployed (same procedure as #169).
       {
         source: '/reviews/lego-jaguar-e-type-11381-worth-19200',
         destination: '/reviews/lego-jaguar-e-type-11381-worth-21400',
@@ -389,28 +389,28 @@ const nextConfig = {
     ],
   },
   async headers() {
- // Revalidate audit (P10, scripts/ci/revalidate-audit.mjs): with
- // REVALIDATE_AUDIT=1 the fixed Cache-Control hints below are dropped, so a
- // response carries Next's own s-maxage = the route's EFFECTIVE revalidate
- // (the lowest of its segment config and every data read in the render).
- // Never set in production.
+    // Revalidate audit (P10, scripts/ci/revalidate-audit.mjs): with
+    // REVALIDATE_AUDIT=1 the fixed Cache-Control hints below are dropped, so a
+    // response carries Next's own s-maxage = the route's EFFECTIVE revalidate
+    // (the lowest of its segment config and every data read in the render).
+    // Never set in production.
     const audit = process.env.REVALIDATE_AUDIT === '1';
     const rules = [
- // Security headers — all routes
+      // Security headers — all routes
       {
         source: '/(.*)',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-XSS-Protection', value: '1; mode=block' },
- // HTTPS for one year. No includeSubDomains or preload until every subdomain is confirmed
- // HTTPS (preload is hard to undo). No full URLs leaked to other sites; browser features the
- // site never uses switched off.
+          // HTTPS for one year. No includeSubDomains or preload until every subdomain is confirmed
+          // HTTPS (preload is hard to undo). No full URLs leaked to other sites; browser features the
+          // site never uses switched off.
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
- // CSP in report-only mode — enforcing blocked by inline GA script (tracked: GEO-AUDIT-FIX-01)
- // Move GA to non-inline before switching to Content-Security-Policy
+          // CSP in report-only mode — enforcing blocked by inline GA script (tracked: GEO-AUDIT-FIX-01)
+          // Move GA to non-inline before switching to Content-Security-Policy
           {
             key: 'Content-Security-Policy-Report-Only',
             value: [
@@ -425,7 +425,7 @@ const nextConfig = {
           },
         ],
       },
- // Admin — noindex + no-cache (defence in depth: robots.ts is politeness, header is enforcement)
+      // Admin — noindex + no-cache (defence in depth: robots.ts is politeness, header is enforcement)
       {
         source: '/admin/:path*',
         headers: [
@@ -433,73 +433,73 @@ const nextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive, nosnippet' },
         ],
       },
- // API routes — noindex
+      // API routes — noindex
       {
         source: '/api/:path*',
         headers: [
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
       },
- // Legacy pending path — noindex (robots.txt no longer lists it; the header is what keeps it out of search)
+      // Legacy pending path — noindex (robots.txt no longer lists it; the header is what keeps it out of search)
       {
         source: '/pending/:path*',
         headers: [
           { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive, nosnippet' },
         ],
       },
- // Cache hints below are aligned with each route's real ISR interval
- // (2026-09-26): a hint shorter than the page's revalidate only makes
- // downstream caches re-ask for a page that cannot have changed yet.
- // Set detail — 24h (SET_PAGE_REVALIDATE_SECONDS, src/app/sets/[slug]), 1d stale
+      // Cache hints below are aligned with each route's real ISR interval
+      // (2026-09-26): a hint shorter than the page's revalidate only makes
+      // downstream caches re-ask for a page that cannot have changed yet.
+      // Set detail — 24h (SET_PAGE_REVALIDATE_SECONDS, src/app/sets/[slug]), 1d stale
       {
         source: '/sets/:slug',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
         ],
       },
- // Set pagination — 24h (prices via unstable_cache READ_REVALIDATE_SECONDS), 1d stale
+      // Set pagination — 24h (prices via unstable_cache READ_REVALIDATE_SECONDS), 1d stale
       {
         source: '/sets/page/:path*',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
         ],
       },
- // /lab index — 24h fresh, 1d stale
+      // /lab index — 24h fresh, 1d stale
       {
         source: '/lab',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
         ],
       },
- // Lab tool pages — 24h fresh, 1d stale
+      // Lab tool pages — 24h fresh, 1d stale
       {
         source: '/lab/:path+',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
         ],
       },
- // /lab/deals — 24h ISR — overrides the rule above (last match wins)
+      // /lab/deals — 24h ISR — overrides the rule above (last match wins)
       {
         source: '/lab/deals',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
         ],
       },
- // Content listing pages — 24h fresh, 1d stale
+      // Content listing pages — 24h fresh, 1d stale
       {
         source: '/(news|blog|reviews)',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
         ],
       },
- // Content detail pages — 24h (their ISR revalidate), 1d stale
+      // Content detail pages — 24h (their ISR revalidate), 1d stale
       {
         source: '/(news|blog|reviews)/:path+',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
         ],
       },
- // Sitemap — 1d (its revalidate, operator 026-09-26)
+      // Sitemap — 1d (its revalidate, operator decision 2026-09-26)
       {
         source: '/sitemap.xml',
         headers: [
@@ -507,7 +507,7 @@ const nextConfig = {
         ],
       },
     ];
- // Staging only (BOI_STAGING=1): nothing on the staging site is indexed, whatever its address.
+    // Staging only (BOI_STAGING=1): nothing on the staging site is indexed, whatever its address.
     if (process.env.BOI_STAGING === '1') {
       rules.push({ source: '/(.*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] });
     }

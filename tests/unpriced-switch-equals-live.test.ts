@@ -1,4 +1,4 @@
-//: one switch hides unpriced sets (sitemap and set-page noindex); a second switch covers the two duplicate-review
+// Order 0870: one switch hides unpriced sets (sitemap and set-page noindex); a second switch covers the two duplicate-review
 // redirects. Switch off must equal the live site. Live behaviour is written out below from the live commit.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -73,8 +73,8 @@ describe('review URLs: switch off is no redirect; switch on redirects the two du
     const rules = await redirectsWithSwitch(false);
     const sources = rules.map((r: { source: string }) => r.source);
     for (const s of REVIEW_SOURCES) expect(sources, s).not.toContain(s);
- // Live has 43 permanent redirects, plus the accepted theme redirect (0860), the two /shareables rules (1846) and the
- // /calendar forward to /upcoming-sets (23 Dec 2026), the John Deere forward and the five pair forwards: 53.
+    // Live has 43 permanent redirects, plus the accepted theme redirect (0860), the two /shareables rules (1846) and the
+    // /calendar forward to /upcoming-sets, the John Deere forward and the five pair forwards: 53.
     expect(rules.filter((r: { permanent?: boolean }) => r.permanent === true)).toHaveLength(53);
   });
 

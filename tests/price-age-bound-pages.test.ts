@@ -15,20 +15,20 @@ const sec = (s: number) => s / 3600;
 type Page = { page: string; edgeSeconds: number; chains: number[][] };
 
 const PAGES: Page[] = [
- // Home: its deal prices come from the deals copy (4 h); the home copy (1 h) holds no price.
+  // Home: its deal prices come from the deals copy (4 h); the home copy (1 h) holds no price.
   { page: '/', edgeSeconds: routeClass('/').ttl, chains: [[h(LIST_CLOCKS.deals)], [h(LIST_CLOCKS.home)]] },
   { page: '/deals', edgeSeconds: routeClass('/deals').ttl, chains: [[h(LIST_CLOCKS.deals)]] },
- // /sets list: the stored copy is served up to 6 h more while a fresh one loads (the stale window).
+  // /sets list: the stored copy is served up to 6 h more while a fresh one loads (the stale window).
   { page: '/sets', edgeSeconds: routeClass('/sets').ttl + SETS_LIST_STALE_WINDOW_SECONDS, chains: [[h(LIST_CLOCKS.priceList)]] },
   { page: '/sets/[slug]', edgeSeconds: routeClass('/sets/x').ttl, chains: [[sec(NO_STORAGE_PRICE_MEMORY_SECONDS)]] },
- // Price drops: the price list copy (4 h) feeds the computed copy (4 h), so they add up: 24 + 8 + 12 + 1 = 45.
+  // Price drops: the price list copy (4 h) feeds the computed copy (4 h), so they add up: 24 + 8 + 12 + 1 = 45.
   { page: '/lab/price-drops', edgeSeconds: routeClass('/lab/price-drops').ttl, chains: [[h(LIST_CLOCKS.priceList), h(LIST_CLOCKS.priceDrops)]] },
   { page: '/reviews/[slug]', edgeSeconds: routeClass('/reviews/x').ttl, chains: [[sec(NO_STORAGE_PRICE_MEMORY_SECONDS)]] },
   { page: '/reviews', edgeSeconds: routeClass('/reviews').ttl, chains: [[h(LIST_CLOCKS.reviews)]] },
   { page: '/news', edgeSeconds: routeClass('/news').ttl, chains: [[h(LIST_CLOCKS.news)]] },
- // Upcoming sets: the list copy (1 h, holds the price summary) on the hourly edge: 24 + 1 + 1 + 1 = 27.
+  // Upcoming sets: the list copy (1 h, holds the price summary) on the hourly edge: 24 + 1 + 1 + 1 = 27.
   { page: '/upcoming-sets', edgeSeconds: routeClass('/upcoming-sets').ttl, chains: [[h(LIST_CLOCKS.upcomingSets)]] },
- // Theme pages: the theme's copy (6 h) reads the shared price list (4 h), so they add up: 24 + 10 + 12 + 1 = 47.
+  // Theme pages: the theme's copy (6 h) reads the shared price list (4 h), so they add up: 24 + 10 + 12 + 1 = 47.
   { page: '/themes/[theme]', edgeSeconds: routeClass('/themes/x').ttl, chains: [[h(THEME_INDEX_MAX_AGE_MS), h(LIST_CLOCKS.priceList)]] },
 ];
 

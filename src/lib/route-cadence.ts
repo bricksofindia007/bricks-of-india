@@ -1,19 +1,19 @@
-// Intended revalidate for EVERY app route (P10). scripts/ci/revalidate-audit.ts
+// Intended revalidate for EVERY app route (P10 item 1). scripts/ci/revalidate-audit.ts
 // compares each route's EFFECTIVE revalidate -- the lowest of its segment config
 // and every data read in a render -- with the value here and fails CI on any
 // difference. Found 29 Sep: a 1 h store-registry read (getStores) had silently
 // made every /sets/ page regenerate hourly instead of every 6 h.
 //
-// number ISR seconds (must equal a cadence constant)
-// STATIC built once per deploy, never revalidated (pages with no data reads)
-// DYNAMIC rendered per request (searchParams, auth, route handlers)
-// {priced, unpriced} /sets/[slug]: 6 h with offers, 72 h without (FP1.6 §2)
+//   number     ISR seconds (must equal a cadence constant)
+//   STATIC     built once per deploy, never revalidated (pages with no data reads)
+//   DYNAMIC    rendered per request (searchParams, auth, route handlers)
+//   {priced, unpriced}  /sets/[slug]: 6 h with offers, 72 h without (FP1.6 §2)
 import { READ_REVALIDATE_SECONDS, SET_PAGE_REVALIDATE_SECONDS, UNPRICED_SET_REVALIDATE_SECONDS } from './price-freshness';
 
 export const STATIC = 'static' as const;
 export const DYNAMIC = 'dynamic' as const;
 export const SITEMAP_REVALIDATE_SECONDS = 86400;
-/** Publish class (5 minutes): the Brick-Mas Bash prices refresh quickly. Matches its page segment. */
+/** Publish class (5 minutes): the Brick-Mas Bash prices refresh quickly (D-2026-12-20-05). Matches its page segment. */
 export const PUBLISH_REVALIDATE_SECONDS = 300;
 /** Theme pages list sets with prices and deal badges: the price cadence (6 h). */
 export const THEME_PAGE_REVALIDATE_SECONDS = SET_PAGE_REVALIDATE_SECONDS;
@@ -25,7 +25,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/_not-found': STATIC,
   '/about': STATIC,
   '/bot': STATIC,
- // The upcoming sets page refreshes by itself every hour (its export is a literal 3600).
+  // The upcoming sets page refreshes by itself every hour (its export is a literal 3600).
   '/upcoming-sets': 3600,
   '/contact': STATIC,
   '/lab': STATIC,
@@ -43,7 +43,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/themes': STATIC,
   '/sitemap.xml': SITEMAP_REVALIDATE_SECONDS,
 
- // listings and tools that read the database: hourly
+  // listings and tools that read the database: hourly
   '/deals': READ_REVALIDATE_SECONDS,
   '/brickmas-bash': PUBLISH_REVALIDATE_SECONDS,
   '/corrections': READ_REVALIDATE_SECONDS,
@@ -56,9 +56,9 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/opinion': READ_REVALIDATE_SECONDS,
   '/community': READ_REVALIDATE_SECONDS,
 
- // detail pages
+  // detail pages
   '/sets/[slug]': { priced: SET_PAGE_REVALIDATE_SECONDS, unpriced: UNPRICED_SET_REVALIDATE_SECONDS },
- // Theme pages: page one and /page/[n] are static on the price cadence; sorted views are per request (noindex).
+  // Theme pages: page one and /page/[n] are static on the price cadence; sorted views are per request (noindex).
   '/themes/[theme]': THEME_PAGE_REVALIDATE_SECONDS,
   '/themes/[theme]/page/[page]': THEME_PAGE_REVALIDATE_SECONDS,
   '/themes/[theme]/sort/[sort]': DYNAMIC,
@@ -67,16 +67,16 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/reviews/[slug]': READ_REVALIDATE_SECONDS,
   '/guides/[slug]': READ_REVALIDATE_SECONDS,
   '/author/[slug]': READ_REVALIDATE_SECONDS,
- // retired: next.config.mjs 301s every /blog/:slug before the page is reached
+  // retired: next.config.mjs 301s every /blog/:slug before the page is reached
   '/blog/[slug]': DYNAMIC,
   '/community/[slug]': READ_REVALIDATE_SECONDS,
 
- // per-request by design (searchParams filters / pagination, auth, handlers)
+  // per-request by design (searchParams filters / pagination, auth, handlers)
   '/admin/pending': DYNAMIC,
   '/admin/pending/growth/[[...path]]': DYNAMIC,
   '/admin/pending/newsletter': DYNAMIC,
   '/admin/visitors': DYNAMIC,
- // Short links (B4): a 302 to the set page, counted per request; never cached.
+  // Short links (B4): a 302 to the set page, counted per request; never cached.
   '/v/[n]': DYNAMIC,
   '/q/[n]': DYNAMIC,
   '/api/img': DYNAMIC,
@@ -84,10 +84,10 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/api/last-seen-prices': DYNAMIC,
   '/my': STATIC,
   '/api/sets/search': DYNAMIC,
- // Guest wishlist. /wishlist/[sets] exports revalidate 3600 (src/app/wishlist/[sets]/page.tsx:18).
- // /wishlist has no revalidate export and reads no data, so it is built once per deploy.
- // /api/guest-wishlist reads searchParams per request (src/app/api/guest-wishlist/route.ts:13); its s-maxage
- // (route.ts:19) is a response header for the edge, not ISR, so the registry value is DYNAMIC.
+  // Guest wishlist (order 1800). /wishlist/[sets] exports revalidate 3600 (src/app/wishlist/[sets]/page.tsx:18).
+  // /wishlist has no revalidate export and reads no data, so it is built once per deploy.
+  // /api/guest-wishlist reads searchParams per request (src/app/api/guest-wishlist/route.ts:13); its s-maxage
+  // (route.ts:19) is a response header for the edge, not ISR, so the registry value is DYNAMIC.
   '/wishlist': STATIC,
   '/wishlist/[sets]': 3600,
   '/api/guest-wishlist': DYNAMIC,
@@ -102,7 +102,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/opinion/[slug]': DYNAMIC,
   '/sets': DYNAMIC,
   '/sets/page/[page]': DYNAMIC,
- // Sign-in and account routes (25 Oct 2026). The two pages are client-only UI (no cookie or search-param reads), so static. The rest are route handlers, rendered per request.
+  // Sign-in and account routes (25 Oct 2026). The two pages are client-only UI (no cookie or search-param reads), so static. The rest are route handlers, rendered per request.
   '/account': STATIC,
   '/account/delete/confirm': DYNAMIC,
   '/account/delete/request': DYNAMIC,
