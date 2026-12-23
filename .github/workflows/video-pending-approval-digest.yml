@@ -54,17 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "video-pending-approval-digest step 57" <<'QUIET'
-          node scripts/ci/same-day-guard.mjs video-pending-approval-digest.yml "$GITHUB_RUN_ID" "${{ github.event_name }}" "${{ inputs.source }}" >> "$GITHUB_OUTPUT"
-          QUIET
-
-      - name: Store repair detail in the private repository
-        if: always()
-        continue-on-error: true
-        env:
-          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
+        run: node scripts/ci/same-day-guard.mjs video-pending-approval-digest.yml "$GITHUB_RUN_ID" "${{ github.event_name }}" "${{ inputs.source }}" >> "$GITHUB_OUTPUT"
 
   digest:
     needs: [quota-gate, same-day]
@@ -83,10 +73,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install system dependencies
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install system dependencies" <<'QUIET'
-          sudo apt-get update -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 && sudo apt-get install -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 ffmpeg
-          QUIET
+        run: sudo apt-get update -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 && sudo apt-get install -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 ffmpeg
 
       - name: Install Python dependencies
         # Full requirements.txt, not just supabase/resend -- engine.py
@@ -101,14 +88,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check and send pending-approval digest if non-empty" <<'QUIET'
-          python engine.py --check-pending-approval-digest
-          QUIET
-
-      - name: Store repair detail in the private repository
-        if: always()
-        continue-on-error: true
-        env:
-          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
+        run: python engine.py --check-pending-approval-digest

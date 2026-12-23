@@ -62,10 +62,7 @@ jobs:
       - name: Check oldest guides for staleness
         id: guard
         continue-on-error: true
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check oldest guides for staleness" <<'QUIET'
-          node scripts/radar/guide-staleness-guard.js ${{ inputs.dry_run == true && '--dry-run' || '' }}
-          QUIET
+        run: node scripts/radar/guide-staleness-guard.js ${{ inputs.dry_run == true && '--dry-run' || '' }}
 
       - name: Send failure alert
         if: steps.guard.outcome == 'failure'
@@ -75,25 +72,13 @@ jobs:
           BRIEF_EMAIL:    ${{ secrets.BRIEF_EMAIL }}
           WORKFLOW_NAME:  guide-staleness-monthly
           STEP_OUTCOMES:  '{"Check oldest guides for staleness": "${{ steps.guard.outcome }}"}'
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Send failure alert" <<'QUIET'
-          node scripts/workflow-failure-notify.mjs
-          QUIET
+        run: node scripts/workflow-failure-notify.mjs
 
       - name: Fail job if guard step failed
         if: always()
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fail job if guard step failed" <<'QUIET'
           if [ "${{ steps.guard.outcome }}" = "failure" ]; then
             echo "::error::guide-staleness-guard.js failed — see step log above; alert email already sent"
             exit 1
           fi
           echo "guide-staleness-guard.js completed successfully."
-          QUIET
-
-      - name: Store repair detail in the private repository
-        if: always()
-        continue-on-error: true
-        env:
-          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

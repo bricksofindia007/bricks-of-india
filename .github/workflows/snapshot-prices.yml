@@ -47,10 +47,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run snapshot" <<'QUIET'
-          node scripts/snapshot-prices.js
-          QUIET
+        run: node scripts/snapshot-prices.js
 
       - name: Open issue on failure
         if: failure()
@@ -75,10 +72,3 @@ jobs:
               ].join('\n'),
               labels: ['snapshot-prices-failed'],
             });
-
-      - name: Store repair detail in the private repository
-        if: always()
-        continue-on-error: true
-        env:
-          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

@@ -81,13 +81,4 @@ jobs:
           SMOKE_TEST: ${{ inputs.smoke_test && '1' || '' }}
           GEMINI_API_KEY: ${{ inputs.smoke_test && 'smoke_test_invalid_key_force_400' || secrets.GEMINI_API_KEY }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Generate approved drafts" <<'QUIET'
           npx tsx scripts/generate-approved-drafts.ts --limit "$RUN_LIMIT"
-          QUIET
-
-      - name: Store repair detail in the private repository
-        if: always()
-        continue-on-error: true
-        env:
-          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
