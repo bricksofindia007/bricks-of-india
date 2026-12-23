@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { SCRAPE_INTERVAL_HOURS, PRICE_MEMORY_HOURS, PRICE_BOUND_HOURS, NO_STORAGE_PRICE_MEMORY_SECONDS } from '@/lib/price-freshness';
 import { LIST_CLOCKS, HOUR_MS } from '@/lib/kv-list-cache';
+import { THEME_INDEX_MAX_AGE_MS } from '@/lib/theme-index-cache';
 import { routeClass, SETS_LIST_STALE_WINDOW_SECONDS } from '../worker/edge-cache';
 
 const h = (ms: number) => ms / HOUR_MS;
@@ -25,6 +26,8 @@ const PAGES: Page[] = [
   { page: '/reviews/[slug]', edgeSeconds: routeClass('/reviews/x').ttl, chains: [[sec(NO_STORAGE_PRICE_MEMORY_SECONDS)]] },
   { page: '/reviews', edgeSeconds: routeClass('/reviews').ttl, chains: [[h(LIST_CLOCKS.reviews)]] },
   { page: '/news', edgeSeconds: routeClass('/news').ttl, chains: [[h(LIST_CLOCKS.news)]] },
+  // Theme pages: the theme's copy (6 h) reads the shared price list (4 h), so they add up: 24 + 10 + 12 + 1 = 47.
+  { page: '/themes/[theme]', edgeSeconds: routeClass('/themes/x').ttl, chains: [[h(THEME_INDEX_MAX_AGE_MS), h(LIST_CLOCKS.priceList)]] },
 ];
 
 function worstHours(p: Page): number {
