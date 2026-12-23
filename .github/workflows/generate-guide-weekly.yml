@@ -65,7 +65,10 @@ jobs:
       - name: Queue next Guides topic
         id: queue
         continue-on-error: true
-        run: node scripts/radar/queue-weekly-guide.js ${{ inputs.dry_run == true && '--dry-run' || '' }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Queue next Guides topic" <<'QUIET'
+          node scripts/radar/queue-weekly-guide.js ${{ inputs.dry_run == true && '--dry-run' || '' }}
+          QUIET
 
       - name: Send failure alert
         if: steps.queue.outcome == 'failure'
@@ -75,13 +78,25 @@ jobs:
           BRIEF_EMAIL:    ${{ secrets.BRIEF_EMAIL }}
           WORKFLOW_NAME:  generate-guide-weekly
           STEP_OUTCOMES:  '{"Queue next Guides topic": "${{ steps.queue.outcome }}"}'
-        run: node scripts/workflow-failure-notify.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Send failure alert" <<'QUIET'
+          node scripts/workflow-failure-notify.mjs
+          QUIET
 
       - name: Fail job if queue step failed
         if: always()
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fail job if queue step failed" <<'QUIET'
           if [ "${{ steps.queue.outcome }}" = "failure" ]; then
             echo "::error::queue-weekly-guide.js failed — see step log above; alert email already sent"
             exit 1
           fi
           echo "queue-weekly-guide.js completed successfully."
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

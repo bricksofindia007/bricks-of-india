@@ -72,7 +72,10 @@ jobs:
           QUIET_LOGS: '1'
           APPROVE_STORE: ${{ github.event.inputs.approve_store || '' }}
           APPROVE_AVAILABLE: ${{ github.event.inputs.approve_available || '' }}
-        run: npx tsx scripts/scrape-now.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run Shopify scraper" <<'QUIET'
+          npx tsx scripts/scrape-now.mjs
+          QUIET
 
       - name: Store per-run feed facts (private boi-ops, B2)
         if: always()
@@ -94,7 +97,10 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npx tsx scripts/scraper-contract-dryrun.mjs --from-cache "${{ runner.temp }}/contract-cache" --out out/match-audit
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "FP5 contract comparison (non-writing)" <<'QUIET'
+          npx tsx scripts/scraper-contract-dryrun.mjs --from-cache "${{ runner.temp }}/contract-cache" --out out/match-audit
+          QUIET
 
       - name: Store FP5.6 match audit (private boi-ops, B2)
         if: always() && steps.scrape.outcome == 'success'
@@ -115,14 +121,20 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npx tsx scripts/indexnow-sync-sets.ts
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Sync new/changed sets to IndexNow" <<'QUIET'
+          npx tsx scripts/indexnow-sync-sets.ts
+          QUIET
 
       - name: Report store_prices row count
         if: always()
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npx tsx scripts/report-store-prices.ts
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Report store_prices row count" <<'QUIET'
+          npx tsx scripts/report-store-prices.ts
+          QUIET
 
       # PR-A (2026-09-26): staleness alert. Fails when a store's newest price
       # (or 20%+ of its in-stock rows) is older than PRICE_STALE_HOURS -- the
@@ -134,7 +146,10 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npx tsx scripts/check-price-freshness.ts
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check price freshness" <<'QUIET'
+          npx tsx scripts/check-price-freshness.ts
+          QUIET
 
       # Own alert line for the search-engine notify step. It does not fail the job.
       - name: Notify step alert line
@@ -150,13 +165,17 @@ jobs:
           BRIEF_EMAIL:    ${{ secrets.BRIEF_EMAIL }}
           WORKFLOW_NAME:  scrape-prices
           STEP_OUTCOMES:  '{"Run Shopify scraper": "${{ steps.scrape.outcome }}", "Check price freshness": "${{ steps.freshness.outcome }}"}'
-        run: node scripts/workflow-failure-notify.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Send failure alert" <<'QUIET'
+          node scripts/workflow-failure-notify.mjs
+          QUIET
 
       # continue-on-error above would otherwise leave the job green on a real
       # failure; this step is the sole authority on pass/fail.
       - name: Fail job if scrape or freshness failed, or a store was held
         if: always()
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fail job if scrape or freshness failed, or a store was held" <<'QUIET'
           if [ "${{ steps.scrape.outcome }}" = "failure" ] || [ "${{ steps.freshness.outcome }}" = "failure" ]; then
             echo "::error::scrape or freshness check failed -- see step logs above; alert email already sent"
             exit 1
@@ -166,3 +185,11 @@ jobs:
             exit 1
           fi
           echo "Scrape and freshness check passed."
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
