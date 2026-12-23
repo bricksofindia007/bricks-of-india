@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  parseCsv, baseNumber, pickEntries, entriesByBase, entryFor, themeNames, toDbRow, changedColumns, planWeekly, payloadFor, buildWriteCalls,
+  parseCsv, baseNumber, pickEntries, pickNewEntry, entriesByBase, entryFor, themeNames, toDbRow, changedColumns, planWeekly, payloadFor, buildWriteCalls,
   checkSource, checkLimits, countLines, ROW_LIMIT,
 } from '../scripts/lib/catalogue-weekly.mjs';
 
@@ -220,10 +220,10 @@ describe('the dry run counts the differences per column and keeps the old and ne
     const picked = pickEntries([csv('75192-1', '2026', '158', 'New name', '120', 'https://img/old.jpg')]);
     const stored = new Map([['75192', { set_number: '75192', name: 'Old name', theme: 'Star Wars', year: 2026, pieces: 100, image_url: 'https://img/old.jpg', rebrickable_id: '75192-1' }]]);
     const plan = planWeekly({ picked, themes: THEMES, storedNumbers: new Set(['75192']), storedRecent: stored, nowIso: NOW });
-    expect(plan.counts.changed_by_column).toMatchObject({ name: 1, pieces: 1, theme: 0, year: 0 });
+    expect(plan.counts.changed_by_column).toMatchObject({ name: 1, pieces: 0, theme: 0, year: 0 });
     expect(plan.changedDetail[0]).toEqual({
       set_number: '75192',
-      columns: { name: { old: 'Old name', new: 'New name' }, pieces: { old: 100, new: 120 } },
+      columns: { name: { old: 'Old name', new: 'New name' } },
     });
     expect(countLines(plan, { downloaded: 1, read: 2, wouldWrite: 3 }).join('\n')).toContain('changed, column name: 1');
   });
@@ -254,11 +254,11 @@ describe('a set we already hold keeps its own file entry', () => {
   const picked = pickEntries(file);
 
   it('uses the entry whose number is the stored catalogue number', () => {
-    expect(entryFor('71051', '71051-5', entries, picked).name).toBe('Series entry five');
+    expect(entryFor('71051', '71051-5', entries).name).toBe('Series entry five');
   });
 
   it('uses the -1 entry only when the stored entry is no longer in the file', () => {
-    expect(entryFor('71051', '71051-9', entries, picked).name).toBe('Series entry one');
+    expect(entryFor('71051', '71051-9', entries).name).toBe('Series entry one');
   });
 
   it('a stored set whose own entry matches is unchanged, even though the -1 entry differs', () => {
@@ -278,5 +278,40 @@ describe('new sets with more than one file entry are listed, not decided', () =>
       entries: [{ rebrickable_id: '11111-1', name: 'First' }, { rebrickable_id: '11111-2', name: 'Second' }],
       picked: '11111-1',
     }]);
+  });
+});
+
+describe('a stored piece count above 0 is never replaced', () => {
+  const stored = (pieces: number | null) => ({ name: 'Set', theme: 'Star Wars', year: 2026, pieces, image_url: 'https://img/x.jpg', rebrickable_id: '72051-1' });
+  const file = [csv('72051-1', '2026', '158', 'Set', '620', 'https://img/x.jpg')];
+
+  it('a stored 611 stays 611 when the file says 620, and no pieces write is sent', () => {
+    const plan = planWeekly({ picked: pickEntries(file), entries: entriesByBase(file), themes: THEMES, storedNumbers: new Set(['72051']), storedRecent: new Map([['72051', stored(611)]]), nowIso: NOW });
+    expect(plan.changedRows).toEqual([]);
+    expect(plan.counts.changed_by_column.pieces).toBe(0);
+  });
+
+  it('a stored 0 is filled from the file', () => {
+    const plan = planWeekly({ picked: pickEntries(file), entries: entriesByBase(file), themes: THEMES, storedNumbers: new Set(['72051']), storedRecent: new Map([['72051', stored(0)]]), nowIso: NOW });
+    expect(plan.changedRows.length).toBe(1);
+    expect(plan.changedRows[0].pieces).toBe(620);
+  });
+
+  it('a stored empty count is filled from the file', () => {
+    const plan = planWeekly({ picked: pickEntries(file), entries: entriesByBase(file), themes: THEMES, storedNumbers: new Set(['72051']), storedRecent: new Map([['72051', stored(null)]]), nowIso: NOW });
+    expect(plan.changedRows[0].pieces).toBe(620);
+  });
+});
+
+describe('a new number with an -0 entry takes that entry', () => {
+  it('the -0 entry is chosen over -1 and over the first entry', () => {
+    const list = [csv('71054-1', '2026', '158', 'Spring Elf', '10', ''), csv('71054-0', '2026', '158', 'Series 30 - Random Box', '10', '')];
+    expect(pickNewEntry(list).set_num).toBe('71054-0');
+    expect(pickEntries(list).get('71054').name).toBe('Series 30 - Random Box');
+  });
+
+  it('without an -0 entry the -1 entry is still chosen', () => {
+    const list = [csv('11111-2', '2026', '158', 'Second', '10', ''), csv('11111-1', '2026', '158', 'First', '10', '')];
+    expect(pickNewEntry(list).set_num).toBe('11111-1');
   });
 });

@@ -1,10 +1,11 @@
 // Pure rules for the weekly catalogue update (scripts/sync-weekly-catalogue.mjs). No network, no database here.
 //
 // Rules:
-// - One row per set number. For a new set the entry ending -1 is preferred, otherwise the first entry in the file.
+// - One row per set number. For a new set the entry ending -0 is preferred, then -1, then the first entry in the file.
 //   For a set we already hold, its own entry is used: the file entry whose number equals the stored catalogue
-//   number. The -1 rule applies only when that entry is no longer in the file.
+//   number. Only when that entry is no longer in the file: the -1 entry, else the first entry.
 // - A piece count of 0 in the file means not counted yet: it is never sent and is never a difference.
+// - A stored piece count above 0 is never replaced. The file fills only an empty or 0 stored count.
 // - New sets of any year are written. Changed sets are written only when the set is from 2026 or later.
 // - updated_at is sent only with new or changed rows. Unchanged rows are not sent at all.
 // - A value that is empty in the file (name, year, piece count, picture address, theme) is never sent, so it can
@@ -61,19 +62,26 @@ export function entriesByBase(csvRows) {
   return byBase;
 }
 
-/** One file entry per base set number: the -1 entry if there is one, else the first entry seen. */
+/** The entry for a NEW set: the -0 entry if there is one, else the -1 entry, else the first entry seen. */
+export function pickNewEntry(list) {
+  return list.find((r) => /-0$/.test(r.set_num)) ?? list.find((r) => /-1$/.test(r.set_num)) ?? list[0];
+}
+
+/** One file entry per base set number, for new sets (see pickNewEntry). */
 export function pickEntries(csvRows) {
   const picked = new Map();
-  for (const [base, list] of entriesByBase(csvRows)) {
-    picked.set(base, list.find((r) => /-1$/.test(r.set_num)) ?? list[0]);
-  }
+  for (const [base, list] of entriesByBase(csvRows)) picked.set(base, pickNewEntry(list));
   return picked;
 }
 
-/** The file entry for a set we already hold: the one whose number is the stored catalogue number, else the pick. */
-export function entryFor(base, storedCatalogueNumber, entries, picked) {
-  const own = (entries.get(base) ?? []).find((e) => e.set_num === storedCatalogueNumber);
-  return own ?? picked.get(base);
+/**
+ * The file entry for a set we already hold: the one whose number is the stored catalogue number. Only when that
+ * entry is no longer in the file: the -1 entry, else the first entry.
+ */
+export function entryFor(base, storedCatalogueNumber, entries) {
+  const list = entries.get(base) ?? [];
+  const own = list.find((e) => e.set_num === storedCatalogueNumber);
+  return own ?? list.find((r) => /-1$/.test(r.set_num)) ?? list[0];
 }
 
 export function themeNames(themeRows) {
@@ -184,8 +192,10 @@ export function planWeekly({ picked, entries = new Map([...picked].map(([b, c]) 
       if (recentInFile) outOfScope += 1; else unchanged += 1;
       continue;
     }
-    const own = entryFor(base, stored.rebrickable_id, entries, picked);
-    const row = toDbRow(own, themes);
+    const own = entryFor(base, stored.rebrickable_id, entries);
+    const fromFile = toDbRow(own, themes);
+    // A stored piece count above 0 is never replaced: the file fills only an empty or 0 count.
+    const row = stored.pieces > 0 ? { ...fromFile, pieces: null } : fromFile;
     const diff = changedColumns(row, stored);
     if (diff.length === 0) { unchanged += 1; continue; }
     for (const col of diff) diffByColumn[col] += 1;
