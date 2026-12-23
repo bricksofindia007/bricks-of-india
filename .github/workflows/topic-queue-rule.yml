@@ -37,7 +37,6 @@ jobs:
           APPLY_INPUT: ${{ inputs.apply }}
           APPLY_VARIABLE: ${{ vars.TOPIC_QUEUE_APPLY }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run the rule" <<'QUIET'
           if [ "$EVENT_NAME" = "schedule" ]; then
             APPLY="$APPLY_VARIABLE"
           else
@@ -48,11 +47,3 @@ jobs:
           else
             node scripts/ci/topic-queue-rule.mjs --backup=topic-queue-backup.json
           fi
-          QUIET
-
-      - name: Store repair detail in the private repository
-        if: always()
-        continue-on-error: true
-        env:
-          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

@@ -66,17 +66,8 @@ jobs:
           # Lets the social slot read whether weekly posting is on (only that read uses it).
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check yesterday's slots (IST) for both pipelines" <<'QUIET'
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
             python missed_slot_watchdog.py --dry-run
           else
             python missed_slot_watchdog.py
           fi
-          QUIET
-
-      - name: Store repair detail in the private repository
-        if: always()
-        continue-on-error: true
-        env:
-          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

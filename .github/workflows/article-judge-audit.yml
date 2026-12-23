@@ -47,20 +47,10 @@ jobs:
           ARTICLE_JUDGE_LIMIT: ${{ inputs.limit }}
           ARTICLE_JUDGE_TOKEN_BUDGET: ${{ inputs.token_budget }}
           OUT_DIR: article-judge-out
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Judge" <<'QUIET'
-          python scripts/video/article_coherence.py
-          QUIET
+        run: python scripts/video/article_coherence.py
       - name: Store judge output (private boi-ops, B2)
         if: always()
         continue-on-error: true
         env:
           BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
         run: bash scripts/ci/push-to-boi-ops.sh article-judge-out article-judge/${{ github.run_id }}
-
-      - name: Store repair detail in the private repository
-        if: always()
-        continue-on-error: true
-        env:
-          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
