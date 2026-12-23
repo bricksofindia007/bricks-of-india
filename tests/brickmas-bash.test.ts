@@ -58,6 +58,7 @@ describe('saleRows', () => {
     expect(Array.isArray(list)).toBe(true);
     expect(list.every((x: unknown) => typeof x === 'string' && /^\d+$/.test(x))).toBe(true);
     expect(new Set(list).size).toBe(list.length);
+    expect(list).toHaveLength(499);
   });
   it('a row with no scrape time is not shown', () => {
     expect(saleRows([{ set_id: '10001', price_inr: 500, compare_at_price_inr: 1000, in_stock: true, scraped_at: null }], names, NOW, LISTED)).toEqual([]);

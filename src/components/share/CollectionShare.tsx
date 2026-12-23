@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { SHARE_TEXT, shareEnabled } from '@/lib/share';
 import { cardCopy, cardFileName, drawShareCard, CARD_SIZES, type CardFormat, type ListKind } from '@/lib/share-card';
+import { loadCardAssets } from '@/lib/share-card-assets';
 
 export function CollectionShare({ kind, count }: { kind: ListKind; count: number }) {
   const [open, setOpen] = useState(false);
@@ -23,7 +24,8 @@ export function CollectionShare({ kind, count }: { kind: ListKind; count: number
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    drawShareCard(ctx, format, cardCopy(kind, count));
+    const copy = cardCopy(kind, count);
+    drawShareCard(ctx, format, copy, await loadCardAssets(copy.mascot));
     return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
   }
 

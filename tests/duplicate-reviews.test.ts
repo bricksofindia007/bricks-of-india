@@ -43,7 +43,7 @@ describe('duplicate review redirects', () => {
 
 describe('unpublished reviews are left out of listings', () => {
   it('the list, the home page and the review page filter on published_at', () => {
-    for (const f of ['src/app/reviews/page.tsx', 'src/app/page.tsx', 'src/app/reviews/[slug]/page.tsx']) {
+    for (const f of ['src/app/reviews/page.tsx', 'src/lib/home-copy.ts', 'src/app/reviews/[slug]/page.tsx']) {
       expect(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), f).toContain(".not('published_at', 'is', null)");
     }
   });
