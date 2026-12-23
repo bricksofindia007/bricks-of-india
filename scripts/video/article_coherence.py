@@ -28,6 +28,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(__file__))
+from article_prompt import load_prompt as read_prompt  # noqa: E402
 from coherence_judge import judge_coherence  # noqa: E402
 from secrets_util import get_secret  # noqa: E402
 
@@ -46,12 +47,8 @@ ARTICLE_JUDGE_PROMPT = (
 MAX_OUTPUT_TOKENS = 300
 
 def load_prompt() -> str:
-    # The prompt copy in the private repository is used only when its path is set; unset means the built-in text.
-    path = os.environ.get('BOI_ARTICLE_PROMPT_PATH', '').strip()
-    if not path:
-        return ARTICLE_JUDGE_PROMPT
-    with open(path, encoding='utf8') as f:
-        return f.read()
+    # The private copy is used only when its path is set; unset means the built-in text (see article_prompt.py).
+    return read_prompt(ARTICLE_JUDGE_PROMPT)
 
 CHARS_PER_TOKEN = 3.5  # conservative (over-estimates tokens for English prose)
 TPM_SHARE = 4000       # tokens/minute this job allows itself (half the free tier's ~8k TPM)
