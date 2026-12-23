@@ -32,7 +32,10 @@ from pathlib import Path
 
 import generate_quiet_panic_video as gqpv
 
-ESCALATION_THRESHOLD = 2  # 2 rejected rows for the same set_number -> stop automated rework
+import sys as _sys_rq
+_sys_rq.path.insert(0, str(Path(__file__).resolve().parent))
+from private_values import load_number as _load_number_rq  # noqa: E402
+ESCALATION_THRESHOLD = _load_number_rq('BOI_ESCALATION_THRESHOLD_PATH', 2, 1, 10, kind=int)  # 2 rejected rows for the same set_number -> stop automated rework
 
 
 def send_review_email(result: dict, original: dict | None) -> bool:

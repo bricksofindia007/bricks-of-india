@@ -178,7 +178,10 @@ CTA_OR_SIGNOFF_RE = re.compile(
     re.IGNORECASE,
 )
 
-OPENER_SIMILARITY_THRESHOLD = 0.85
+import sys as _sys_gt
+_sys_gt.path.insert(0, str(_Path(__file__).resolve().parent))
+from private_values import load_number as _load_number_gt  # noqa: E402
+OPENER_SIMILARITY_THRESHOLD = _load_number_gt('BOI_OPENER_THRESHOLD_PATH', 0.85, 0.0, 1.0)
 
 # Set-number extraction: a direct port of the web pipeline's
 # extractSetNumberCandidates() (src/lib/lint.ts:75), not a bare digit regex.

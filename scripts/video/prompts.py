@@ -53,7 +53,7 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))
 from config.g19 import PROMPT_RULE as G19_RULE  # noqa: E402  (G19, 1 Oct 2026)
 
 
-SYSTEM_PROMPT = """You write video scripts for Bricks of India. Voice: Jeremy Clarkson meets Indian wallet anxiety — conversational storytelling, dry wit, self-deprecating, never mean, never corporate. Short sentences after long ones. For impact.
+_SYSTEM_PROMPT_PUBLIC = """You write video scripts for Bricks of India. Voice: Jeremy Clarkson meets Indian wallet anxiety — conversational storytelling, dry wit, self-deprecating, never mean, never corporate. Short sentences after long ones. For impact.
 
 STRUCTURE (in order, no headings, one flowing script):
 1. HOOK — open with curiosity or an absurd observation. NEVER "Today we're looking at", never a greeting, never "So,".
@@ -76,6 +76,11 @@ HARD RULES: 90-110 words total, no exceptions. Spoken English with contractions.
 Draft the script, then count your words. If over 110, cut it down — remove qualifying phrases and shorten the story section first, never cut the punchline or the price. Output ONLY the final compressed script.
 
 """+ "G19: " + G19_RULE
+
+import sys as _sys_pv, os as _os_pv
+_sys_pv.path.insert(0, _os_pv.path.dirname(_os_pv.path.abspath(__file__)))
+from private_values import load_text as _load_text_pv
+SYSTEM_PROMPT = _load_text_pv('BOI_VIDEO_PROMPT_PATH', _SYSTEM_PROMPT_PUBLIC)
 
 
 def build_task_prompt(title: str, price_inr: float, pieces: int | None, theme: str | None, set_number: str | None = None) -> str:

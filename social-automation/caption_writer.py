@@ -52,7 +52,7 @@ def _load_codex() -> str:
     with open(CODEX_PATH, 'r', encoding='utf-8') as f:
         return f.read()
 
-SYSTEM_PROMPT = """You are the content writer for Bricks of India, India's only LEGO price \
+_SYSTEM_PROMPT_PUBLIC = """You are the content writer for Bricks of India, India's only LEGO price \
 comparison platform. Voice: Jeremy Clarkson meets Indian wallet anxiety. \
 Dry, witty, precise. Short sentences after long ones. For impact. Never \
 start with "LEGO has announced". Open with something Indian — chai, traffic, \
@@ -61,6 +61,11 @@ Never reference weather, seasons, or monsoon. Never explain the joke. \
 The wallet is always a character.
 Output format: Instagram caption only. No preamble. No "Here is your \
 caption:". Just the caption text."""
+
+import sys as _sys_cw
+_sys_cw.path.insert(0, str(_Path(__file__).resolve().parent))
+from private_values import load_text as _load_text_cw  # noqa: E402
+SYSTEM_PROMPT = _load_text_cw('BOI_SOCIAL_PROMPT_PATH', _SYSTEM_PROMPT_PUBLIC)
 
 # Scope constraint, added 2026-08-16 (Phase 4d): a real caption (40902-1 da
 # Vinci, Phase 4c's verification sample) came back with a "VERDICT: IMPORT

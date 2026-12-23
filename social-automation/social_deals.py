@@ -21,7 +21,11 @@ import urllib.error
 
 STORE_NAMES = {'mybrickhouse': 'LEGO.in', 'toycra': 'Toycra'}
 STORE_DOMAINS = {'mybrickhouse': 'lego.in', 'toycra': 'toycra.com'}
-THRESHOLD = 0.30          # more than 30 percent below MRP
+import sys as _sys_sd
+import os as _os_sd
+_sys_sd.path.insert(0, _os_sd.path.dirname(_os_sd.path.abspath(__file__)))
+from private_values import load_number as _load_number_sd  # noqa: E402
+THRESHOLD = _load_number_sd('BOI_DEAL_THRESHOLD_PATH', 0.30, 0.0, 1.0)  # more than 30 percent below MRP
 MAX_PER_POST = 10
 REREAD_GAP_S = 0.4        # the price checker pauses 400 ms between requests
 USER_AGENT = 'BricksOfIndia/1.0 (+https://bricksofindia.com)'
