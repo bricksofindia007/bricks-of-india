@@ -69,20 +69,20 @@ describe('review URLs: switch off is no redirect; switch on redirects the two du
     return cfg.redirects();
   }
 
-  it('with the switch off, neither review URL is redirected; 47 permanent rules', async () => {
+  it('with the switch off, neither review URL is redirected; 53 permanent rules', async () => {
     const rules = await redirectsWithSwitch(false);
     const sources = rules.map((r: { source: string }) => r.source);
     for (const s of REVIEW_SOURCES) expect(sources, s).not.toContain(s);
     // Live has 43 permanent redirects, plus the accepted theme redirect (0860), the two /shareables rules (1846) and the
-    // /calendar forward to /upcoming-sets (23 Dec 2026): 47.
-    expect(rules.filter((r: { permanent?: boolean }) => r.permanent === true)).toHaveLength(47);
+    // /calendar forward to /upcoming-sets (23 Dec 2026), the John Deere forward (fix 1157) and the five pair forwards (issue 1162): 53.
+    expect(rules.filter((r: { permanent?: boolean }) => r.permanent === true)).toHaveLength(53);
   });
 
-  it('with the switch on, both duplicates redirect to their kept pages; 49 permanent rules', async () => {
+  it('with the switch on, both duplicates redirect to their kept pages; 55 permanent rules', async () => {
     const rules = await redirectsWithSwitch(true);
     const byS = Object.fromEntries(rules.map((r: { source: string; destination: string }) => [r.source, r.destination]));
     expect(byS['/reviews/lego-sagrada-famlia-21065-worth-76400-2']).toBe('/reviews/lego-sagrada-famlia-21065-worth-76400');
     expect(byS['/reviews/lego-ideas-21373-downton-abbey-worth-33600']).toBe('/reviews/lego-ideas-21373-downton-abbey-worth-the-wait');
-    expect(rules.filter((r: { permanent?: boolean }) => r.permanent === true)).toHaveLength(49);
+    expect(rules.filter((r: { permanent?: boolean }) => r.permanent === true)).toHaveLength(55);
   });
 });

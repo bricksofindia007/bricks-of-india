@@ -75,6 +75,32 @@ const nextConfig = {
         destination: '/reviews/lego-john-deere-948l-ii-skidder-42157-worth-19999',
         permanent: true,
       },
+      // 23 Dec 2026 (issue 1162): five duplicate review pairs. Each copy below is unpublished and forwards to the kept review.
+      {
+        source: '/reviews/lego-architecture-tower-bridge-21067-worth-29999',
+        destination: '/reviews/lego-tower-bridge-21067-worth-10300',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-donkey-kong-arcade-72051-worth-17999',
+        destination: '/reviews/lego-don-donkey-kong-arcade-72051-worth-25700',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-bmw-m3-e30-77263-worth-2999',
+        destination: '/reviews/lego-bmw-m3-e30-77263-worth-2900',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-77264-jaguar-project-7-land-rover-defender-worth-5999',
+        destination: '/reviews/lego-77264-jaguar-f-type-project-7-land-rover-defender-class',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-heartlake-city-grand-hotel-42704-worth-15999',
+        destination: '/reviews/lego-heartlake-city-grand-hotel-42704-worth-15999-2',
+        permanent: true,
+      },
       // 24 Oct 2026: /themes/series-16-minifigures is a collectible minifig series, so it goes to Minifig HQ.
       {
         source: '/themes/series-16-minifigures',
