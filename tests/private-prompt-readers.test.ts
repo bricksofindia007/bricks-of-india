@@ -1,16 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import path, { join } from 'node:path';
 
 const ROOT = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'prompt-readers-'));
+// Two reader modules import python-dotenv at load time; the CI runner does not install it. These checks are about the
+// prompt paths, so a stand-in module that loads nothing is put first on the path for the Python runs.
+const stubDir = join(dir, 'stubs');
+mkdirSync(stubDir, { recursive: true });
+writeFileSync(join(stubDir, 'dotenv.py'), 'def load_dotenv(*args, **kwargs):\n    return False\n', 'utf8');
 
 function py(cwd: string, code: string, env: Record<string, string>) {
   return spawnSync('python', ['-c', code], {
     cwd: join(ROOT, cwd),
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...env },
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONPATH: [stubDir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter), ...env },
     encoding: 'utf8',
   });
 }
