@@ -25,8 +25,8 @@ const PAGES: Page[] = [
   { page: '/reviews/[slug]', edgeSeconds: routeClass('/reviews/x').ttl, chains: [[sec(NO_STORAGE_PRICE_MEMORY_SECONDS)]] },
   { page: '/reviews', edgeSeconds: routeClass('/reviews').ttl, chains: [[h(LIST_CLOCKS.reviews)]] },
   { page: '/news', edgeSeconds: routeClass('/news').ttl, chains: [[h(LIST_CLOCKS.news)]] },
-  // Calendar: the launch copy (1 h, holds the price summary) on the hourly edge: 24 + 1 + 1 + 1 = 27.
-  { page: '/calendar', edgeSeconds: routeClass('/calendar').ttl, chains: [[h(LIST_CLOCKS.calendar)]] },
+  // Upcoming sets: the list copy (1 h, holds the price summary) on the hourly edge: 24 + 1 + 1 + 1 = 27.
+  { page: '/upcoming-sets', edgeSeconds: routeClass('/upcoming-sets').ttl, chains: [[h(LIST_CLOCKS.upcomingSets)]] },
 ];
 
 function worstHours(p: Page): number {

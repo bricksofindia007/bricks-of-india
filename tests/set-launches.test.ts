@@ -1,4 +1,4 @@
-// India release calendar: launch rows, grouping and labels, the page wiring, the migration and the seed file.
+// Launch rows, grouping and labels, the India status rules, and the migration (the upcoming sets page is in upcoming-sets.test.ts).
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -88,30 +88,6 @@ describe('grouping', () => {
   });
 });
 
-describe('calendar page wiring', () => {
-  const page = read('src/app/calendar/page.tsx');
-  it('keeps the Brick-Mas Bash entry and the existing words', () => {
-    expect(page).toContain("title: 'Brick-Mas Bash'");
-    expect(page).toContain("note: \"lego.in's sale, 23 to 27 December\"");
-    expect(page).toContain('Updated 20 December 2026: this calendar now lists only dates we have confirmed.');
-  });
-  it('reads the table on the server and shows nothing extra when there are no rows', () => {
-    expect(page).toMatch(/from\('set_launches'\)/);
-    expect(page).toMatch(/if \(rows\.length === 0\) return NO_LAUNCHES;/);
-    expect(page).toMatch(/launchGroups\.length > 0 &&/);
-  });
-  it('the read error path gives no launch sections, and a read error throws (nothing stored)', () => {
-    expect(page).toMatch(/if \(error\) throw new Error\(`calendar: set_launches read failed/);
-    expect(page).toMatch(/if \(res\.error\) throw new Error/);
-    expect(page).toMatch(/\} catch \(e\) \{\n\s*console\.error\('\[calendar\]'[^\n]*\n\s*return NO_LAUNCHES;\n\s*\}/);
-  });
-  it('shows no price timestamp', () => {
-    // The page reads scraped_at to decide on sale, but never renders a timestamp.
-    expect(page).not.toMatch(/\{[^}]*(checked_at|scraped_at)[^}]*\}/);
-    expect(page).not.toMatch(/price.*updated/i);
-  });
-});
-
 describe('migration and seed', () => {
   const mig = read('supabase/migrations/20261222120000_set_launches.sql');
   it('creates the table with the agreed columns and key', () => {
@@ -142,7 +118,6 @@ describe('migration and seed', () => {
 });
 
 import { indiaStatus, indiaStatusLine, verdictLine } from '../src/lib/set-launches';
-import { LIST_CLOCKS, HOUR_MS } from '../src/lib/kv-list-cache';
 
 describe('India launch tracker (order 35, amendment 12, item 4e)', () => {
   const NOW = Date.parse('2026-12-23T06:00:00Z');
@@ -177,26 +152,3 @@ describe('India launch tracker (order 35, amendment 12, item 4e)', () => {
   });
 });
 
-describe('calendar page wiring (order 35, amendment 12, items 4c and 4d)', () => {
-  const page = readFileSync(join(root, 'src/app/calendar/page.tsx'), 'utf8');
-  it('refreshes by itself every hour (a literal)', () => {
-    expect(page).toMatch(/export const revalidate = 3600;/);
-  });
-  it('shows "No other launch dates are listed yet." only when there are no dates', () => {
-    expect(page).toMatch(/launchGroups\.length === 0 && ' No other launch dates are listed yet\.'/);
-  });
-  it('reads through the server client only, and a read error stores nothing', () => {
-    expect(page).toMatch(/cachedValue<LaunchesCopy>\('calendar-launches', LIST_CLOCKS\.calendar/);
-    expect(page).not.toMatch(/catch \{\s*return none;/);
-  });
-  it('the shared copy is 60 minutes, and the calendar is on the hourly edge class', () => {
-    expect(LIST_CLOCKS.calendar).toBe(HOUR_MS);
-    expect(read('worker/edge-cache.ts')).toMatch(/const LIST_PAGE = \/\^\\\/\(news\|reviews\|calendar\)/);
-  });
-  it('verdicts: the newest published review wins (ordered by published_at, newest first)', () => {
-    expect(page).toMatch(/\.order\('published_at', \{ ascending: false \}\)/);
-  });
-  it('a failed price, set or review read is an error, not a missing price', () => {
-    expect(page).toMatch(/for \(const \[name, res\] of \[\['sets', setsRes\], \['set_price_summary', priceRes\], \['reviews', reviewRes\]\]/);
-  });
-});

@@ -17,6 +17,8 @@ const nextConfig = {
   htmlLimitedBots: '.*',
   async redirects() {
     return [
+      // The release calendar is now the upcoming sets page (D-2026-12-23-05). Permanent: 308.
+      { source: '/calendar', destination: '/upcoming-sets', permanent: true },
       // Old query-string theme addresses (?page=, ?sort=) redirect in src/middleware.ts, which drops the query.
       // #213 (Wave 1 PR-H, 2026-09-26): the heat map is hidden pending a
       // rebuild -- its figures were hardcoded, not live Trends data.
