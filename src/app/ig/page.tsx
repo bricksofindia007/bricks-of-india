@@ -16,7 +16,6 @@ export const metadata = buildMetadata({
   robots: { index: false, follow: true },
 });
 
-// DRAFT COPY for Chat's approval before merge. Heading and one line of intro only.
 const HEADING = 'Before your wallet finds out';
 const INTRO = 'Every set we have posted lately, newest first. Tap one to see what it really costs.';
 
