@@ -32,8 +32,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       REBRICKABLE_API_KEY: ${{ secrets.REBRICKABLE_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      # The source list and the qualify number come from the private copy (fetched below, at a pinned commit).
-      # The public source list file stays in the repository until the private read is proven.
+      # Settings come from a private copy.
       BOI_SOURCES_PATH: ${{ runner.temp }}/boi-jobs-files/radar/sources.json
       BOI_QUALIFY_THRESHOLD_PATH: ${{ runner.temp }}/boi-jobs-files/radar/qualify-threshold.txt
     steps:
@@ -49,7 +48,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Fails closed: a bad pin, an unreadable or empty file stop the job here, before any step that reads them.
       - name: Fetch the private radar settings (pinned)
         env:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}

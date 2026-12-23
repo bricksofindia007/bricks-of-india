@@ -1,7 +1,5 @@
-// Reads the radar's two private values from a file when a path is set: the source list and the qualify number.
-// With no path set, the public values are used (the public source list file and the qualify number of 4).
-// Fail closed: a path that is set but cannot be read, an empty file, or a value that is not valid stops the job.
-// Nothing here prints a value or a source name.
+// Reads two settings from a file when a path is set. A set path that cannot be used stops the job.
+// With no path set, the public values are used. Nothing here prints a value or a source name.
 const fs = require('fs');
 
 const TIER_KEYS = ['tier_1_editorial', 'tier_2_official', 'tier_3_community', 'tier_4_youtube', 'tier_5_topic_only'];
