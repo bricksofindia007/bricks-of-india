@@ -12,9 +12,31 @@ Reads, per pipeline:
 """
 from __future__ import annotations
 
+import json
+import os
+import urllib.request
 from datetime import datetime, timedelta
 
 import slot_coverage as sc
+
+SOCIAL_WORKFLOW = 'social-automation.yml'
+
+
+def read_social_workflow_state() -> dict:
+    """One read of the weekly social workflow's state in GitHub (read only). Never raises: a failed read is {ok: False}."""
+    token = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
+    repo = os.environ.get('GITHUB_REPOSITORY')
+    if not token or not repo:
+        return {'ok': False, 'error': 'no token or repository in the environment'}
+    try:
+        req = urllib.request.Request(
+            f'https://api.github.com/repos/{repo}/actions/workflows/{SOCIAL_WORKFLOW}',
+            headers={'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json'})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+        return {'ok': True, 'state': data.get('state')}
+    except Exception as e:  # any failure: posting stays on, so the alert still fires
+        return {'ok': False, 'error': type(e).__name__}
 
 # Every value below is one the publish_attempts table accepts (checked by Chat, order 1906):
 #   pipeline in (vidp4, vidqp); kind in (publish, retry, missed_slot_alert, error_alert, skipped);
@@ -114,8 +136,16 @@ def check_and_send(sb, key: str, now_utc: datetime, send, dry_run: bool = False)
     already = already_alerted_keys(sb, lookback_start)
     watch_from = first_run_marker(sb, now_utc, dry_run)
 
+    # One read per run, for the social slot only (23 Dec 2026).
+    social_on = sc.posting_on_from_workflow(read_social_workflow_state()) if key == 'SOCIAL' else None
+    if key == 'SOCIAL' and social_on is False:
+        return [{'pipeline': key, 'action': 'on hold: weekly social posting is switched off (social-automation.yml is not active), so no social alert is sent'}]
+
     def facts_for(slot, end):
-        return load_facts(sb, key, slot, end, lookback_start, now_utc)
+        facts = load_facts(sb, key, slot, end, lookback_start, now_utc)
+        if key == 'SOCIAL':
+            facts.posting_on = social_on
+        return facts
 
     results = []
     for alert in sc.pending_alerts(key, now_utc, facts_for, already, watch_from):
