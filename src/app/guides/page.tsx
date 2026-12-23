@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { visitorPictureSrcs, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import Image from 'next/image';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -91,7 +92,7 @@ export default async function GuidesPage(props: { searchParams: Promise<{ catego
                 {guide.featured_image_url ? (
                   <div className="relative bg-surface overflow-hidden" style={{ aspectRatio: '16/9' }}>
                     <Image
-                      src={guide.featured_image_url}
+                      src={visitorPictureSrcs([guide.featured_image_url])[0] ?? HERO_FALLBACK_PICTURE}
                       alt={guide.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-300"

@@ -1,4 +1,5 @@
 import { keepEnabled } from '@/lib/store-filter';
+import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -155,7 +156,7 @@ function DealCard({ deal, labels }: { deal: DealRow; labels: Record<string, stri
       <div style={{ background: '#F8F9FA', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 140, position: 'relative' }}>
         {deal.set.image_url ? (
           <img
-            src={deal.set.image_url}
+            src={visitorPictureSrcs([deal.set.image_url])[0]!}
             alt={deal.set.name}
             style={{ maxHeight: 120, maxWidth: '90%', objectFit: 'contain' }}
           />

@@ -114,8 +114,9 @@ describe('the shared reads are in place (source checks)', () => {
     expect(s).not.toMatch(/const \{ data \} = await supabase/);
     const reads = (s.match(/const \{ data, error \} = await supabase/g) ?? []).length;
     const checks = (s.match(/if \(error\) throw new Error\(error\.message\)/g) ?? []).length;
-    expect(reads).toBe(4);
-    expect(checks).toBe(4);
+    // Current prices no longer come from a direct read (the shared price list throws on error); price_history and the set rows do.
+    expect(reads).toBe(3);
+    expect(checks).toBe(3);
   });
 
   it('the theme page set read names its columns (no select *)', () => {
@@ -124,9 +125,9 @@ describe('the shared reads are in place (source checks)', () => {
     expect(s).toContain("select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')");
   });
 
-  it('the home guides read has no full text', () => {
-    const s = read('src/app/page.tsx');
-    expect(s).toContain("'slug, title, category, excerpt, featured_image_url, published_at, read_time_minutes'");
-    expect(s).not.toContain("excerpt, content, featured_image_url");
+  it('the home guides are read into the home copy, which keeps only the reading time (no full text on the card)', () => {
+    const s = read('src/lib/home-copy.ts');
+    expect(s).toContain("reading_time: guideReadingTime(g.content)");
+    expect(s).not.toMatch(/content: g\.content/);
   });
 });

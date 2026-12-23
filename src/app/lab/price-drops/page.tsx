@@ -1,11 +1,13 @@
 import { keepEnabled } from '@/lib/store-filter';
+import { cachedValue, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { readStorePriceRows } from '@/lib/store-price-copy';
+import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import { requireEnabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { buildMetadata } from '@/lib/metadata';
 import type { CSSProperties } from 'react';
-import { storedCache } from '@/lib/no-storage-render';
 import { createServerClient } from '@/lib/supabase';
 import { slugify } from '@/lib/utils';
 import { baselinePrices, type HistRow } from '@/lib/price-baseline';
@@ -61,27 +63,17 @@ interface Props {
 // snapshot-prices.yml writes to price_snapshots, a table this page never
 // reads -- irrelevant to this cache. 6h landing on the same number as
 // /deals is a real coincidence, not a copy.
-const getPriceDropsData = storedCache(
-  async (): Promise<{ allRows: DropRow[]; allThemes: string[] }> => {
+async function computePriceDrops(): Promise<{ allRows: DropRow[]; allThemes: string[] }> {
     const supabase = createServerClient();
     const enabled = await requireEnabledStoreIds();
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const PAGE  = 1000;
 
-    // ── 1. Current prices from store_prices ──────────────────────────────────────
+    // ── 1. Current prices: the shared price list (A-5). A read error throws (nothing partial is stored).
     const currentMap = new Map<string, { price: number; scraped_at: string; compare_at: number | null }>();
-    for (let offset = 0; ; offset += PAGE) {
-      const { data, error } = await supabase
-        .from('store_prices')
-        .select('set_id, store_id, price_inr, scraped_at, compare_at_price_inr')
-        .not('price_inr', 'is', null)
-        .range(offset, offset + PAGE - 1);
-      if (error) throw new Error(error.message); // an error is an error, never a partial list
-      if (!data || data.length === 0) break;
-      for (const r of keepEnabled(data as { set_id: string; store_id: string; price_inr: number; scraped_at: string; compare_at_price_inr: number | null }[], enabled)) {
-        currentMap.set(`${r.set_id}:${r.store_id}`, { price: r.price_inr, scraped_at: r.scraped_at, compare_at: r.compare_at_price_inr });
-      }
-      if (data.length < PAGE) break;
+    const currentRows = (await readStorePriceRows()).filter((r) => r.price_inr != null);
+    for (const r of keepEnabled(currentRows as { set_id: string; store_id: string; price_inr: number; scraped_at: string; compare_at_price_inr: number | null }[], enabled)) {
+      currentMap.set(`${r.set_id}:${r.store_id}`, { price: r.price_inr, scraped_at: r.scraped_at, compare_at: r.compare_at_price_inr });
     }
 
     // ── 2. Baseline = price at the window start (#383) ─────────────────────────
@@ -161,10 +153,10 @@ const getPriceDropsData = storedCache(
     const allThemes = Array.from(new Set(allRows.map(r => r.theme).filter((t): t is string => !!t))).sort();
 
     return { allRows, allThemes };
-  },
-  ['lab-price-drops-data'],
-  { revalidate: 86400 }, // 24 h, same as the page
-);
+}
+
+// A-5: the computed drops are one shared copy of 4 h (LIST_CLOCKS.priceDrops, the 48-hour bound on a shown price).
+const getPriceDropsData = () => cachedValue('price-drops', LIST_CLOCKS.priceDrops, async () => ({ value: await computePriceDrops(), storable: true }));
 
 export default async function PriceDropsPage(props: Props) {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
@@ -282,8 +274,8 @@ export default async function PriceDropsPage(props: Props) {
 
                   {/* Image */}
                   <div style={{ background: '#F8F9FA', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 110 }}>
-                    {r.image_url
-                      ? <img src={r.image_url} alt={r.name} style={{ maxHeight: 90, maxWidth: '90%', objectFit: 'contain' }} />
+                    {visitorPictureSrcs([r.image_url])[0]
+                      ? <img src={visitorPictureSrcs([r.image_url])[0]!} alt={r.name} style={{ maxHeight: 90, maxWidth: '90%', objectFit: 'contain' }} />
                       : <span style={{ fontSize: '2rem' }}>🧱</span>
                     }
                   </div>

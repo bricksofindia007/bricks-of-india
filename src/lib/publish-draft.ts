@@ -1,4 +1,5 @@
 import { lintDraft, extractSetNumberCandidates, type LintResult } from './lint';
+import { isBricksetUrl } from '@/lib/visitor-pictures';
 import { linkFirstSetMentions } from './link-set-mentions';
 import { submitToIndexNow } from './indexnow';
 import { resolveDisclaimerVariant, disclaimerTextFor, addUnlistedDisclaimerLine, STORE_DISPLAY_NAME, type SourceRetailer } from './review-disclaimer';
@@ -578,6 +579,12 @@ export async function resolveHeroImage(
     heroImage = await resolveYouTubeHeroImage(draftTitle, draftBody ?? sourceTitle, supabase);
   }
 
+  // C-N75 (23 Dec 2026): no brickset.com picture is ever stored; a visitor's browser cannot load it.
+  if (isBricksetUrl(heroImage)) {
+    console.log('[publish:hero] brickset.com picture refused');
+    heroImage = null;
+  }
+
   // HTTP check on whatever we have (skip for already-local paths like a
   // prior fallback). Never hard-fails the publish — a broken image just
   // continues toward the final fallback below.
@@ -625,9 +632,15 @@ export async function resolveHeroImage(
   // Community Spotlight asset instead of the generic fallback — everything
   // else (a real set whose image resolution genuinely failed, or any other
   // table) keeps the generic HERO_FALLBACK exactly as before.
+  // C-N75: an article about one set takes that set's catalogue picture (never brickset.com); otherwise the news picture.
   if (table === 'news_articles') {
-    const hasSetNumber = extractSetNumberCandidates(`${draftTitle ?? ''} ${sourceTitle ?? ''} ${draftBody ?? ''}`).length > 0;
-    if (!hasSetNumber) return NEWS_FALLBACK_ASSET;
+    const setNum = extractSetNumberCandidates(`${draftTitle ?? ''} ${sourceTitle ?? ''} ${draftBody ?? ''}`)[0];
+    if (setNum) {
+      const { data: setRow } = await supabase.from('sets').select('image_url').eq('set_number', setNum).maybeSingle();
+      const catalogue = (setRow as { image_url?: string | null } | null)?.image_url ?? null;
+      if (catalogue && !isBricksetUrl(catalogue)) return catalogue;
+    }
+    return NEWS_FALLBACK_ASSET;
   }
   return HERO_FALLBACK;
 }

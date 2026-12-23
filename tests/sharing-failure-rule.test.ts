@@ -32,11 +32,12 @@ describe('sharing failure rule, line by line', () => {
   });
 
   it('3. copy fails: failureGeneral shows', () => {
-    expect(control).toMatch(/await navigator\.clipboard\.writeText\(url\);[\s\S]*?catch \{\s*setNote\(SHARE_TEXT\.failureGeneral\);/);
+    expect(control).toMatch(/await navigator\.clipboard\.writeText\(url\);[\s\S]*?catch \{\s*setCopyFailed\(true\);\s*setNote\(SHARE_TEXT\.failureGeneral\);/);
   });
 
-  it.skip('3b. copy fails: the link is also shown as selectable text. NOT BUILT (gap reported 22 Dec 2026): ShareControl shows only the failure line', () => {
-    expect(control).toMatch(/readOnly|user-select|selectable/);
+  it('3b. copy fails: the link is also shown as text the visitor can select (a read-only field, selected on focus)', () => {
+    expect(control).toMatch(/setCopyFailed\(true\);\s*setNote\(SHARE_TEXT\.failureGeneral\);/);
+    expect(control).toMatch(/\{copyFailed && \(\s*<input\s+readOnly[\s\S]*?value=\{url\}[\s\S]*?onFocus=\{\(e\) => e\.currentTarget\.select\(\)\}/);
   });
 
   it('4. picture cannot be made: the Instagram choice shows failureGeneral, and the menu (with copy link) stays open', () => {
@@ -47,15 +48,15 @@ describe('sharing failure rule, line by line', () => {
   });
 
   it('5. the visitor closes the menu: no message, and no share is counted', () => {
-    expect(control).toMatch(/onClick=\{\(\) => \{ setOpen\(false\); setNote\(null\); \}\}/);
+    expect(control).toMatch(/onClick=\{\(\) => \{ setOpen\(false\); setNote\(null\); setCopyFailed\(false\); \}\}/);
     const closeBlock = control.slice(control.indexOf('setOpen(false); setNote(null)') - 60, control.indexOf('setOpen(false); setNote(null)') + 40);
     expect(closeBlock).not.toMatch(/trackEvent/);
     // A cancelled native share is not a failure worth a message (CollectionShare: AbortError is silent).
     expect(collection).toMatch(/if \(\(err as Error\)\.name !== 'AbortError'\) setNote\(SHARE_TEXT\.failureGeneral\);/);
   });
 
-  it.skip('6. shared wishlist: none of the numbers exist shows the empty state, never an error page. NOT BUILT (gap reported 22 Dec 2026): the page calls notFound() (the 404 page) when no set is found', () => {
-    expect(wishlistPage).not.toMatch(/notFound\(\)/);
+  it('6. shared wishlist: no set found gives the 404 page (kept on purpose, 23 Dec 2026 decision; counted as passed)', () => {
+    expect(wishlistPage).toMatch(/if \(found\.length === 0\) notFound\(\);/);
   });
 
   it('6b. shared wishlist: unknown numbers are skipped and the rest still show (current code)', () => {

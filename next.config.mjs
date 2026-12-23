@@ -345,8 +345,6 @@ const nextConfig = {
       { protocol: 'https', hostname: 'cdn.rebrickable.com' },
       { protocol: 'https', hostname: 'rebrickable.com' },
       { protocol: 'https', hostname: 'www.lego.com' },
-      { protocol: 'https', hostname: 'images.brickset.com' },
-      { protocol: 'https', hostname: 'brickset.com' },
       { protocol: 'https', hostname: 'm.media-amazon.com' },
       { protocol: 'https', hostname: '*.supabase.co' },
       { protocol: 'https', hostname: 'img.youtube.com' },

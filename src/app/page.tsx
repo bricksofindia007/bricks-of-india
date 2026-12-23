@@ -9,7 +9,6 @@ import { NewsletterSignup } from '@/components/ui/NewsletterSignup';
 import { YouTubeSection } from '@/components/ui/YouTubeSection';
 import { SetCard } from '@/components/sets/SetCard';
 import { ArticleCard, ReviewCard } from '@/components/content/ArticleCard';
-import { NEWS_CARD_COLS, REVIEW_CARD_COLS, toNewsCard } from '@/lib/article-cards';
 import { YoutubeStrip } from '@/components/content/YoutubeStrip';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
 import { TricolourStripe } from '@/components/ui/TricolourStripe';
@@ -23,6 +22,7 @@ import { SaleBanner } from '@/components/sales/SaleBanner';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { pickTodayDeal, todayLine } from '@/lib/today-strip';
+import { getHomeCopy } from '@/lib/home-copy';
 
 export const revalidate = 86400; // re-fetch from Supabase at most once a day
 // Supabase reads here expire hourly via per-read `next.revalidate`
@@ -53,95 +53,43 @@ async function getHomepageData() {
   const dealSummaries = new Map(topDeals.map((d) => [d.set_id, d]));
   const dealSetNums = topDeals.map((d) => d.set_id);
 
-  const [setsRes, reviewsRes, newsRes, guidesRes, featuredVideosRes, setsCountRes, newsCountRes, reviewsCountRes, cmfCountRes] = await Promise.allSettled([
-    dealSetNums.length > 0
-      ? supabase
-          .from('sets')
-          .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
-          .in('set_number', dealSetNums)
-          .limit(8)
-      : Promise.resolve({ data: [] }),
-    supabase
-      .from('reviews')
-      .select(REVIEW_CARD_COLS)
-      .not('published_at', 'is', null)
-      .order('published_at', { ascending: false })
-      .limit(3),
-    supabase
-      .from('news_articles')
-      .select(NEWS_CARD_COLS)
-      .order('published_at', { ascending: false })
-      .limit(3),
-    // Nav & Content Overhaul (2026-08-09): "GUIDES & OPINION" replaced with
-    // a genuine Latest Guides section pulling the merged guides table (was:
-    // blog_posts, unfiltered -- never actually guaranteed Opinion content,
-    // and none of guides' own 9 rows ever appeared here). Opinion no longer
-    // gets a dedicated homepage block -- it surfaces inline in Latest News
-    // below (news_articles is queried unfiltered by category already, so
-    // Opinion rows appear there automatically once migrated).
-    supabase
-      .from('guides')
-      .select('slug, title, category, excerpt, featured_image_url, published_at, read_time_minutes') // no full text
-      .order('published_at', { ascending: false })
-      .limit(3),
-    supabase
-      .from('featured_videos')
-      .select('youtube_video_id, title')
-      .eq('is_active', true)
-      .order('display_order', { ascending: true })
-      .limit(3),
-    supabase.from('sets').select('*', { count: 'exact', head: true }),
-    supabase.from('news_articles').select('id', { count: 'exact', head: true }),
-    supabase.from('reviews').select('id', { count: 'exact', head: true }),
-    // #379: same table /minifig-hq renders (every cmf_figures row).
-    supabase.from('cmf_figures').select('*', { count: 'exact', head: true }),
-  ]);
+  const readDealSets = async (): Promise<{ data: any[] | null }> => {
+    if (dealSetNums.length === 0) return { data: [] };
+    try {
+      const { data } = await supabase
+        .from('sets')
+        .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
+        .in('set_number', dealSetNums)
+        .limit(8);
+      return { data: data ?? [] };
+    } catch {
+      return { data: null };
+    }
+  };
+  const [setDeals, copy] = await Promise.all([readDealSets(), getHomeCopy()]);
 
-  const setsCount = setsCountRes.status === 'fulfilled' ? (setsCountRes.value.count ?? 0) : 0;
-  const newsCount = newsCountRes.status === 'fulfilled' ? (newsCountRes.value.count ?? 0) : 0;
-  const reviewsCount = reviewsCountRes.status === 'fulfilled' ? (reviewsCountRes.value.count ?? 0) : 0;
-  // #379: live CMF figure count; null (tile hidden) if the read fails --
-  // never a hardcoded fallback number.
-  const cmfCount = cmfCountRes.status === 'fulfilled' && !cmfCountRes.value.error && cmfCountRes.value.count != null
-    ? cmfCountRes.value.count : null;
-  const sets = (setsRes.status === 'fulfilled' ? ((setsRes.value as any).data || []) : [])
+  const sets = (setDeals.data ?? [])
     .sort((a: any, b: any) => dealSetNums.indexOf(a.set_number) - dealSetNums.indexOf(b.set_number));
-
-  const guides = guidesRes.status === 'fulfilled' ? ((guidesRes.value as any).data || []) : [];
-  // Normalize to ArticleCard's CardArticle shape: featured_image_url ->
-  // hero_image (the field guides pages actually render, see
-  // src/app/guides/page.tsx), nullable content/excerpt coalesced to '' —
-  // readingTime()/stripMarkdown() both call string methods directly with
-  // no null guard.
-  const guideCards = guides.map((g: any) => ({
-    slug: g.slug,
-    title: g.title,
-    category: g.category ?? 'Guide',
-    excerpt: g.excerpt ?? '',
-    // the stored reading time, as the guides page shows it (the full text is no longer read here).
-    reading_time: g.read_time_minutes ? `${g.read_time_minutes} min read` : undefined,
-    hero_image: g.featured_image_url ?? null,
-    published_at: g.published_at,
-  }));
 
   return {
     sets,
     dealSummaries,
     todayPick: FEATURE_FLAGS.todayStripHomepage ? pickTodayDeal(topDeals) : null,
-    reviews: reviewsRes.status === 'fulfilled' ? (reviewsRes.value.data || []) : [],
-    news: newsRes.status === 'fulfilled' ? ((newsRes.value.data as any[]) || []).map(toNewsCard) : [],
-    guides: guideCards,
-    featuredVideos: featuredVideosRes.status === 'fulfilled' ? ((featuredVideosRes.value as any).data || []) : [],
-    setsCount,
-    newsCount,
-    reviewsCount,
+    reviews: copy.reviews,
+    news: copy.news,
+    guides: copy.guides,
+    featuredVideos: copy.featuredVideos,
+    stripVideos: copy.stripVideos,
+    setsCount: copy.setsCount,
+    newsCount: copy.newsCount,
+    reviewsCount: copy.reviewsCount,
     dealCount,
-    cmfCount,
+    cmfCount: copy.cmfCount,
   };
 }
 
 export default async function HomePage() {
-  const { sets, dealSummaries, todayPick, reviews, news, guides, featuredVideos, setsCount, newsCount, reviewsCount, dealCount, cmfCount } = await getHomepageData();
+  const { sets, dealSummaries, todayPick, reviews, news, guides, featuredVideos, stripVideos, setsCount, newsCount, reviewsCount, dealCount, cmfCount } = await getHomepageData();
 
   return (
     <div className="bg-white">
@@ -488,7 +436,7 @@ export default async function HomePage() {
       )}
 
       {/* YOUTUBE STRIP — live videos from RADAR-monitored channels */}
-      <YoutubeStrip />
+      <YoutubeStrip videos={stripVideos} />
 
       {/* YOUTUBE */}
       <YouTubeSection videos={featuredVideos} />

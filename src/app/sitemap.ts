@@ -9,6 +9,7 @@ import { hasIndianPrice } from '@/lib/indexing-price';
 import { themeIsThin } from '@/lib/theme-metadata';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { readStorePriceRows } from '@/lib/store-price-copy';
 
 // Real bug, found in a Netlify credit-usage audit (2026-08-14): this route
 // had no revalidate export at all, so it was purely build-time static --
@@ -39,20 +40,12 @@ type Db = ReturnType<typeof createServerClient>;
 
 /** Keeps only sets with a store price above zero (E6). Reads the prices in pages. Used only when sitemapPricedOnly is on. */
 export async function pricedOnly<T extends { set_number: string }>(supabase: Db, sets: T[]): Promise<T[]> {
-  const PAGE = 1000;
+  // A-5: the priced sets come from the shared price list (store_prices, one copy; a read error throws, nothing is listed).
+  void supabase;
   const pricedSets = new Set<string>();
   const enabled = await requireEnabledStoreIds();
-  for (let offset = 0; ; offset += PAGE) {
-    const { data, error } = await supabase
-      .from('store_prices')
-      .select('set_id, price_inr, store_id')
-      .gt('price_inr', 0)
-      .range(offset, offset + PAGE - 1);
-    if (error) throw new Error(error.message); // a failed read is an error, never a partial list
-    if (!data || data.length === 0) break;
-    for (const r of keepEnabled(data, enabled)) if (hasIndianPrice([r.price_inr])) pricedSets.add(r.set_id);
-    if (data.length < PAGE) break;
-  }
+  const rows = (await readStorePriceRows()).filter((r) => (r.price_inr ?? 0) > 0);
+  for (const r of keepEnabled(rows, enabled)) if (hasIndianPrice([r.price_inr])) pricedSets.add(r.set_id);
   return sets.filter((s) => pricedSets.has(s.set_number));
 }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import type { SeriesData } from './page';
 import { abhinav12Price } from '@/lib/abhinav12';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
@@ -193,8 +194,8 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
 
               {/* Image or placeholder */}
               <div style={{ width: 52, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                {fig.image_url
-                  ? <img src={fig.image_url} alt={fig.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                {visitorPictureSrcs([fig.image_url])[0]
+                  ? <img src={visitorPictureSrcs([fig.image_url])[0]!} alt={fig.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                   : <span style={{ fontSize: '1.8rem', lineHeight: 1 }}>🧍</span>}
               </div>
 
