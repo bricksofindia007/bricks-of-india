@@ -25,7 +25,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   return buildMetadata({
     title: SHARE_TEXT.wishlistMetaTitle,
     description: SHARE_TEXT.previewCaption,
-    path: `${WISHLIST_PATH}/${sets}`,
+    // One form for the address (the cleaned, comma-separated list), whichever form the visitor used.
+    path: `${WISHLIST_PATH}/${parseWishlistSegment(sets).join(',')}`,
     robots: { index: false, follow: true },
   });
 }
