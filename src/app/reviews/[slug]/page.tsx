@@ -13,6 +13,7 @@ import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
 import { createServerClient, supabaseRead as supabase } from '@/lib/supabase';
 import { READ_REVALIDATE_SECONDS, bestInStock, badgeEligible } from '@/lib/price-freshness';
 import { formatDate, formatPrice, whatsappShareUrl, twitterShareUrl, socialCardImage } from '@/lib/utils';
+import { HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { MASCOTS } from '@/lib/brand';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { Byline } from '@/components/content/Byline';
@@ -82,7 +83,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title: `${productName} Review — Is It Worth Buying in India?`,
     description: `Our honest verdict on the ${productName}. ${ratingBlurb}Read the full review including price comparison and buying advice for India.`,
     path: `/reviews/${params.slug}`,
-    image: socialCardImage(review.hero_image),
+    image: socialCardImage(review.hero_image, HERO_FALLBACK_PICTURE),
     ogTitle: `${productName} Review — Bricks of India`,
     ogDescription: `${ratingBlurb}Honest verdict with live India price comparison.`,
     ogType: 'article',

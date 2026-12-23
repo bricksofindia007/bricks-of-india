@@ -98,7 +98,7 @@ describe('cachedListWith: one shared copy per list, refreshed on read when older
     expect(listKey('news-list')).toBe('site:list:v1:news-list');
     expect(LIST_CLOCKS.news).toBe(HOUR);
     expect(LIST_CLOCKS.reviews).toBe(HOUR);
-    expect(LIST_CLOCKS.setsOrder).toBe(24 * HOUR); // A-5: no prices in it
+    expect(LIST_CLOCKS.setsOrder).toBe(24 * HOUR); // no prices in it
     expect(LIST_CLOCKS.stores).toBe(24 * HOUR);
   });
 });

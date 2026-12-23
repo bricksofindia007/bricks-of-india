@@ -1,4 +1,4 @@
-// The home page's shared copy (A-5, 23 Dec 2026): reviews, news, guides, featured videos, the video strip and the four
+// The home page's shared copy (23 Dec 2026): reviews, news, guides, featured videos, the video strip and the four
 // counts, one copy of one hour (LIST_CLOCKS.home), the same clock as /news and /reviews. The deal sets stay on their own
 // copy (getDeals). A read error stores nothing: the copy is then rebuilt on the next render, and this render still shows
 // what could be read, as before.

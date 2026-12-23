@@ -40,7 +40,7 @@ type Db = ReturnType<typeof createServerClient>;
 
 /** Keeps only sets with a store price above zero (E6). Reads the prices in pages. Used only when sitemapPricedOnly is on. */
 export async function pricedOnly<T extends { set_number: string }>(supabase: Db, sets: T[]): Promise<T[]> {
-  // A-5: the priced sets come from the shared price list (store_prices, one copy; a read error throws, nothing is listed).
+  // the priced sets come from the shared price list (store_prices, one copy; a read error throws, nothing is listed).
   void supabase;
   const pricedSets = new Set<string>();
   const enabled = await requireEnabledStoreIds();

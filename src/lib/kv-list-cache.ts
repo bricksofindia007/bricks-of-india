@@ -26,7 +26,7 @@ import { PRICE_SHARED_COPY_HOURS } from '@/lib/price-freshness';
 export const HOUR_MS = 60 * 60 * 1000;
 /** Refresh clocks (CF-28). News and reviews: owner decision D-2026-12-07-01 (60 minutes). */
 export const LIST_CLOCKS = {
-  /** The default /sets order: no prices in it (A-5), so one day. */
+  /** The default /sets order: no prices in it, so one day. */
   setsOrder: 24 * HOUR_MS,
   /** The home page's shared copy: reviews, news, guides, videos and counts, the same clock as /news and /reviews. */
   home: HOUR_MS,
@@ -38,7 +38,7 @@ export const LIST_CLOCKS = {
   /** Deals and the whole store price list: capped at 4 h by the 48-hour bound on a shown price (price-freshness.ts). */
   deals: PRICE_SHARED_COPY_HOURS * HOUR_MS,
   priceList: PRICE_SHARED_COPY_HOURS * HOUR_MS,
-  /** Price drops: the computed result, from the shared price list and the price history (A-5). */
+  /** Price drops: the computed result, from the shared price list and the price history. */
   priceDrops: PRICE_SHARED_COPY_HOURS * HOUR_MS,
 } as const;
 
@@ -130,7 +130,7 @@ export async function readAllRows<T>(query: PagedQuery<T>, pageSize: number = LI
 }
 
 /**
- * One shared copy of an object (A-5, 23 Dec 2026): the same rules as cachedListWith. `load` says whether its result may be
+ * One shared copy of an object (23 Dec 2026): the same rules as cachedListWith. `load` says whether its result may be
  * stored (`storable` false after a read error: nothing is stored, and the result is still returned for this render).
  */
 export async function cachedValueWith<T>(

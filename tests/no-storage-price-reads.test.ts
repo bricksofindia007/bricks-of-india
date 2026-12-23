@@ -63,7 +63,7 @@ describe('the price reads use it', () => {
     expect(list).toContain('await readStorePriceRows()');
     expect(list).toMatch(/const getSetsDefaultOrder = storedCache\(/);
   });
-  it('the price drops current prices come from the shared price list; the computed drops are a 4 h shared copy (A-5)', () => {
+  it('the price drops current prices come from the shared price list; the computed drops are a 4 h shared copy', () => {
     const s = read('src/app/lab/price-drops/page.tsx');
     expect(s).toMatch(/await readStorePriceRows\(\)/);
     expect(s).toMatch(/const getPriceDropsData = \(\) => cachedValue\('price-drops', LIST_CLOCKS\.priceDrops/);

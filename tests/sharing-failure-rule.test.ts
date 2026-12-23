@@ -1,4 +1,4 @@
-// The sharing failure rule (H8, sharing part; Chat, 22 Dec 2026): one test per line.
+// The sharing failure rule (22 Dec 2026): one test per line.
 // Rules that the code does not meet are skipped with the reason, so the gap stays on record until it is built.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';

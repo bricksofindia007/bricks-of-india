@@ -545,6 +545,21 @@ export async function resolveYouTubeHeroImage(
 // path skips this. This replaces both the old hard-fail-on-broken-image
 // behavior (actions.ts Gate 4) and the old silent-omit-from-insert behavior
 // (both files, when heroImage ended up null/falsy at insert time).
+// "About one set" for a news article (A-6 item 3, 23 Dec 2026): exactly one set number in the TITLES (the draft's title and
+// the source title), years (1900s, 2000s) and NCC-1701 ignored. Two set numbers, or a number only in the text, means no set.
+const NON_SET_TITLE_NUMBERS = new Set(['1701']);
+export function singleTitleSetNumber(draftTitle: string | null, sourceTitle: string | null): string | null {
+  const found = new Set<string>();
+  for (const t of [draftTitle ?? '', sourceTitle ?? '']) {
+    for (const m of t.matchAll(/(?<![0-9])([0-9]{4,6})(?![0-9])/g)) {
+      const n = m[1];
+      if (/^(19|20)[0-9]{2}$/.test(n) || NON_SET_TITLE_NUMBERS.has(n)) continue;
+      found.add(n);
+    }
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
 export async function resolveHeroImage(
   sourceUrl: string,
   draftTitle: string | null,
@@ -579,7 +594,7 @@ export async function resolveHeroImage(
     heroImage = await resolveYouTubeHeroImage(draftTitle, draftBody ?? sourceTitle, supabase);
   }
 
-  // C-N75 (23 Dec 2026): no brickset.com picture is ever stored; a visitor's browser cannot load it.
+  // (23 Dec 2026) no brickset.com picture is ever stored; a visitor's browser cannot load it.
   if (isBricksetUrl(heroImage)) {
     console.log('[publish:hero] brickset.com picture refused');
     heroImage = null;
@@ -607,7 +622,7 @@ export async function resolveHeroImage(
     const { data: imgConflict } = await supabase.from(table).select('id').eq('hero_image', heroImage).maybeSingle();
     if (imgConflict) {
       heroImage = null;
-      const setNum = extractSetNumberCandidates(`${draftTitle ?? ''} ${sourceTitle ?? ''}`)[0];
+      const setNum = singleTitleSetNumber(draftTitle, sourceTitle);
       if (setNum) {
         const { data: setRow } = await supabase.from('sets').select('image_url').eq('set_number', setNum).maybeSingle();
         const candidate = (setRow as { image_url?: string } | null)?.image_url ?? null;
@@ -632,9 +647,9 @@ export async function resolveHeroImage(
   // Community Spotlight asset instead of the generic fallback — everything
   // else (a real set whose image resolution genuinely failed, or any other
   // table) keeps the generic HERO_FALLBACK exactly as before.
-  // C-N75: an article about one set takes that set's catalogue picture (never brickset.com); otherwise the news picture.
+  // An article about one set (see singleTitleSetNumber) takes that set's catalogue picture (never brickset.com); otherwise the news picture.
   if (table === 'news_articles') {
-    const setNum = extractSetNumberCandidates(`${draftTitle ?? ''} ${sourceTitle ?? ''} ${draftBody ?? ''}`)[0];
+    const setNum = singleTitleSetNumber(draftTitle, sourceTitle);
     if (setNum) {
       const { data: setRow } = await supabase.from('sets').select('image_url').eq('set_number', setNum).maybeSingle();
       const catalogue = (setRow as { image_url?: string | null } | null)?.image_url ?? null;

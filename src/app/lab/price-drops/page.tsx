@@ -69,7 +69,7 @@ async function computePriceDrops(): Promise<{ allRows: DropRow[]; allThemes: str
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const PAGE  = 1000;
 
-    // ── 1. Current prices: the shared price list (A-5). A read error throws (nothing partial is stored).
+    // ── 1. Current prices: the shared price list. A read error throws (nothing partial is stored).
     const currentMap = new Map<string, { price: number; scraped_at: string; compare_at: number | null }>();
     const currentRows = (await readStorePriceRows()).filter((r) => r.price_inr != null);
     for (const r of keepEnabled(currentRows as { set_id: string; store_id: string; price_inr: number; scraped_at: string; compare_at_price_inr: number | null }[], enabled)) {
@@ -155,7 +155,7 @@ async function computePriceDrops(): Promise<{ allRows: DropRow[]; allThemes: str
     return { allRows, allThemes };
 }
 
-// A-5: the computed drops are one shared copy of 4 h (LIST_CLOCKS.priceDrops, the 48-hour bound on a shown price).
+// the computed drops are one shared copy of 4 h (LIST_CLOCKS.priceDrops, the 48-hour bound on a shown price).
 const getPriceDropsData = () => cachedValue('price-drops', LIST_CLOCKS.priceDrops, async () => ({ value: await computePriceDrops(), storable: true }));
 
 export default async function PriceDropsPage(props: Props) {

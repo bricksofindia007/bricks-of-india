@@ -35,7 +35,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title: post.seo_title || post.title,
     description: post.seo_description || post.excerpt,
     path: `/blog/${params.slug}`,
-    image: socialCardImage(post.hero_image),
+    image: socialCardImage(post.hero_image, HERO_FALLBACK_PICTURE),
     ogTitle: post.title,
     ogDescription: post.excerpt,
     ogType: 'article',

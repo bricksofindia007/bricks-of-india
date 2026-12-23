@@ -72,7 +72,7 @@ describe('sitemap: priced-set rule behind its flag (order 0840)', () => {
     vi.resetModules();
     const { db } = fakeDb();
     vi.doMock('@/lib/stores', () => ({ enabledStoreIds: async () => new Set(['mybrickhouse']), requireEnabledStoreIds: async () => new Set(['mybrickhouse']) }));
-    // A-5: the priced sets come from the shared price list (store_prices, one copy).
+    // the priced sets come from the shared price list (store_prices, one copy).
     vi.doMock('@/lib/store-price-copy', () => ({ readStorePriceRows: async () => PRICES }));
     const mod = await import('../src/app/sitemap');
     const kept = await mod.pricedOnly(db as any, SETS);

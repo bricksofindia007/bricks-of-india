@@ -33,8 +33,7 @@ interface ArticleCardProps {
 export function ArticleCard({ article, type }: ArticleCardProps) {
   const href = `/${type}/${article.slug}`;
 
-  // Build fallback chain: stored image → generic Rebrickable → local placeholder
-  // Stored picture (never brickset.com), then the local fallback for the section (C-N75).
+  // Stored picture (never brickset.com), then the local fallback for the section.
   const imageSrcs = visitorPictureSrcs([
     article.hero_image,
     type === 'news' ? NEWS_FALLBACK_PICTURE : HERO_FALLBACK_PICTURE,

@@ -18,6 +18,7 @@ import { BRAND, MASCOTS, THEMES } from '@/lib/brand';
 import { supabaseRead as supabase, createServerClient } from '@/lib/supabase';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { getDeals, storeName } from '@/lib/price-summary';
+import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { SaleBanner } from '@/components/sales/SaleBanner';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
@@ -37,8 +38,6 @@ export const metadata: Metadata = buildMetadata({
 });
 
 async function getHomepageData() {
-  const svc = createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS });
-
   // PR-B: "LATEST DEALS" shows real deals -- the 8 biggest discounts from
   // public.set_price_summary (locked rules R2/R3), not merely in-stock sets.
   // The homepage must not fail because of this section: on a read error the
@@ -47,7 +46,8 @@ async function getHomepageData() {
   // exact source and filters /deals renders (set_price_summary.deal_tier:
   // in stock, fresh, >= 10% below the anchor). On a read error the
   // count is null and the stat is hidden; never a hardcoded fallback number.
-  const allDeals = await getDeals(svc).catch((e) => { console.error('[home] deals read failed:', e?.message ?? e); return null; });
+  // The same shared deals copy as /deals (A-6 item 2): the home page does not read the whole list on every build.
+  const allDeals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS }))).catch((e) => { console.error('[home] deals read failed:', e?.message ?? e); return null; });
   const dealCount = allDeals ? allDeals.length : null;
   const topDeals = (allDeals ?? []).slice(0, 8);
   const dealSummaries = new Map(topDeals.map((d) => [d.set_id, d]));
