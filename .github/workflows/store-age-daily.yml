@@ -41,7 +41,7 @@ jobs:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
         run: |
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Newest price per store must be under 36 hours old" <<'QUIET'
-          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" 18bf417aeb0a8781ff6cf16915ad285051cc7dd8 scripts/store-age-check.mjs
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" 0000000000000000000000000000000000000000 scripts/store-age-check.mjs
           QUIET
 
       # The failure alert imports the mail package, which this job did not install (its run failed with
