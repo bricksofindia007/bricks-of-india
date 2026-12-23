@@ -37,7 +37,7 @@ describe('migration and seed', () => {
 });
 
 
-describe('India launch tracker (order 35, amendment 12, item 4e)', () => {
+describe('India launch tracker status', () => {
   const NOW = Date.parse('2026-12-23T06:00:00Z');
   const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
   const base = { best_price_inr: 1299, best_store_ids: ['mybrickhouse'], in_stock_store_count: 1, best_scraped_at: hoursAgo(5) };

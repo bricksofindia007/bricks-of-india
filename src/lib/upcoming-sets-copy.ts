@@ -2,7 +2,7 @@
 // Server only. A read error in any of the three tables throws, so nothing partial is stored and no list is shown.
 import { createServerClient } from '@/lib/supabase';
 import { cachedValue, LIST_CLOCKS } from '@/lib/kv-list-cache';
-import { buildUpcomingGroups, indiaToday, type UpcomingGroup, type UpcomingRow, type UpcomingSet } from '@/lib/upcoming-sets';
+import { buildUpcomingGroups, usToday, type UpcomingGroup, type UpcomingRow, type UpcomingSet } from '@/lib/upcoming-sets';
 import type { TrackerPrice } from '@/lib/set-launches';
 
 export type UpcomingCopy = { groups: UpcomingGroup[]; failed: boolean };
@@ -32,7 +32,7 @@ async function loadFromDatabase(): Promise<UpcomingCopy> {
   const sets = (setsRes.data ?? []) as UpcomingSet[];
   const prices: Record<string, TrackerPrice> = {};
   for (const p of (priceRes.data ?? []) as ({ set_id: string } & TrackerPrice)[]) prices[p.set_id] = p;
-  return { groups: buildUpcomingGroups(rows as UpcomingRow[], sets, prices, indiaToday()), failed: false };
+  return { groups: buildUpcomingGroups(rows as UpcomingRow[], sets, prices, usToday()), failed: false };
 }
 
 /**

@@ -13,7 +13,7 @@ export const revalidate = 3600;
 
 export const metadata: Metadata = buildMetadata({
   title: 'Upcoming LEGO Sets 2027: US Release Dates',
-  description: 'Every LEGO set announced in the US and not in India yet, with its US release date. The India price shows up when it lands.',
+  description: 'LEGO sets announced in the US and not in India yet, with their US release dates. The India price shows up when it lands.',
   path: '/upcoming-sets',
 });
 
@@ -47,7 +47,7 @@ function CardBody({ card }: { card: UpcomingCard }) {
 
 export default async function UpcomingSetsPage() {
   const { groups, failed } = await loadUpcomingSets();
-  // A failed read must not be kept by the edge for an hour: this render is dynamic, so it is answered with no-store.
+ // A failed read must not be kept by the edge for an hour: this render is dynamic, so it is answered with no-store.
   if (failed) await connection();
   return (
     <div className="bg-white min-h-screen">

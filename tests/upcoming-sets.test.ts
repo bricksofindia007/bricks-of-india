@@ -1,9 +1,9 @@
-// The upcoming sets page (D-2026-12-23-05): card states, jokes, a set outside the catalogue, a set landing in India,
+// The upcoming sets page: card states, jokes, a set outside the catalogue, a set landing in India,
 // the forward from /calendar, empty and failed reads, the approved words, and no LEGO picture address on the page.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildUpcomingGroups, UPCOMING_WORDS, LEGO_COMING_SOON_URL, pictureFor, indiaToday, usBeforeLine, usOutLine, onSaleLine, type UpcomingRow } from '../src/lib/upcoming-sets';
+import { buildUpcomingGroups, UPCOMING_WORDS, LEGO_COMING_SOON_URL, pictureFor, usToday, usBeforeLine, usOutLine, onSaleLine, type UpcomingRow } from '../src/lib/upcoming-sets';
 
 const root = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -61,15 +61,15 @@ describe('grouping and jokes', () => {
     expect(groups.map((g) => g.label)).toEqual(['December 2026', 'January 2027', 'March 2027']);
   });
   it('the state joke shows on the first card of each month only', () => {
-    // January: the on-sale set sorts first, so its on-sale joke shows; the other two cards get no state joke.
+ // January: the on-sale set sorts first, so its on-sale joke shows; the other two cards get no state joke.
     const jan = groups.find((g) => g.month === '2027-01')!;
     expect(jan.cards[0].joke).toBe(UPCOMING_WORDS.jokeOnSale);
     expect(jan.cards[1].joke).toBeNull();
     expect(jan.cards[2].joke).toBeNull();
-    // March: its first card is a "before" card, so it carries the before joke.
+ // March: its first card is a "before" card, so it carries the before joke.
     const mar = groups.find((g) => g.month === '2027-03')!;
     expect(mar.cards[0].joke).toBe(UPCOMING_WORDS.jokeBefore);
-    // December: an "out" card carries the out joke.
+ // December: an "out" card carries the out joke.
     const dec = groups.find((g) => g.month === '2026-12')!;
     expect(dec.cards[0].joke).toBe(UPCOMING_WORDS.jokeOut);
   });
@@ -113,16 +113,46 @@ describe('a set outside the catalogue', () => {
   });
 });
 
-describe('dates are compared with India\'s date', () => {
-  it('today in India is the India calendar date', () => {
-    expect(indiaToday(Date.parse('2026-12-22T20:00:00Z'))).toBe('2026-12-23');
+describe('dates are compared with New York\'s date', () => {
+  const row: UpcomingRow = { set_number: '11516', name: 'Cherry Blossom Branches', launch_date: '2027-01-01', source_url: 'https://x' };
+  it('today in New York is the New York calendar date', () => {
+    expect(usToday(Date.parse('2027-01-01T02:30:00Z'))).toBe('2026-12-31');
   });
-  it('at 08:00 on 1 January in India, a 1 January US date is already out (New York is still 31 December)', () => {
+  it('1 January 08:00 India time: still "US release" (it is 31 December in New York)', () => {
     const at = Date.parse('2027-01-01T02:30:00Z'); // 08:00 IST on 1 January
-    expect(indiaToday(at)).toBe('2027-01-01');
-    const g = buildUpcomingGroups([{ set_number: '11516', name: 'Cherry Blossom Branches', launch_date: '2027-01-01', source_url: 'https://x' }], [], {}, '2027-01-01', at);
+    const g = buildUpcomingGroups([row], [], {}, usToday(at), at);
+    expect(g[0].cards[0].state).toBe('before');
+    expect(g[0].cards[0].line).toBe('US release: 1 January 2027. Not in India yet.');
+  });
+  it('1 January 12:00 India time: "Out in the US since" (it is 1 January in New York)', () => {
+    const at = Date.parse('2027-01-01T06:30:00Z'); // 12:00 IST on 1 January
+    const g = buildUpcomingGroups([row], [], {}, usToday(at), at);
     expect(g[0].cards[0].state).toBe('out');
     expect(g[0].cards[0].line).toBe('Out in the US since 1 January 2027. India is still waiting.');
+  });
+});
+
+describe('the full list of 167 sets', () => {
+  const many: UpcomingRow[] = Array.from({ length: 167 }, (_, i) => ({
+    set_number: String(11000 + i),
+    name: `Set ${i}`,
+    launch_date: i % 2 ? '2027-01-01' : '2027-03-01',
+    source_url: 'https://www.lego.com/en-us/categories/coming-soon',
+  }));
+  const groups = buildUpcomingGroups(many, [], {}, '2026-12-31', Date.parse('2026-12-31T12:00:00Z'));
+  it('builds one card for each of the 167 sets', () => {
+    expect(groups.flatMap((g) => g.cards)).toHaveLength(167);
+  });
+  it('a set outside the catalogue shows the Rebrickable picture address, never a lego.com picture', () => {
+    for (const c of groups.flatMap((g) => g.cards)) {
+      expect(c.image_url).toBe(`https://cdn.rebrickable.com/media/sets/${c.set_number}-1.jpg`);
+    }
+  });
+  it('pictures load only as they are scrolled to, and a missing picture falls back to the site placeholder', () => {
+    const setImage = read('src/components/sets/SetImage.tsx');
+    expect(setImage).toMatch(/loading=\{hero \? undefined : 'lazy'\}/);
+    expect(setImage).toMatch(/chain\.push\(PLACEHOLDER\);/);
+    expect(setImage).toMatch(/onError=\{handleError\}/);
   });
 });
 

@@ -1,17 +1,17 @@
-// Shared copy of the big list reads, in the BOI_SNAPSHOTS KV namespace (CF-28, 15 Dec 2026).
+// Shared copy of the big list reads, in the BOI_SNAPSHOTS KV namespace (15 Dec 2026).
 //
 // Why: each list page render used to read its whole list from the database, and the edge cache's misses (per location
 // and per page variant) each repeated that read. One shared copy per list is read from KV instead, and is refreshed from
 // the database when it is older than the list's own clock.
 //
 // Behaviour (G14: degrade to the database, never to wrong data):
-//  - a fresh copy is returned without a database read;
-//  - a stale copy is never returned: the database is read, and the copy is replaced;
-//  - a KV read that fails, or a value that is not the expected shape, is treated as a miss;
-//  - a KV write that fails is logged and the rows are still returned;
-//  - a database error throws, nothing is stored, and the caller sees the same error as before;
-//  - a list is stored only when it was read in full (readAllRows throws on any error, so a partial list is never stored);
-//  - a copy larger than KV_LIST_MAX_VALUE_BYTES is not stored (the database is read every time for that list).
+// - a fresh copy is returned without a database read;
+// - a stale copy is never returned: the database is read, and the copy is replaced;
+// - a KV read that fails, or a value that is not the expected shape, is treated as a miss;
+// - a KV write that fails is logged and the rows are still returned;
+// - a database error throws, nothing is stored, and the caller sees the same error as before;
+// - a list is stored only when it was read in full (readAllRows throws on any error, so a partial list is never stored);
+// - a copy larger than KV_LIST_MAX_VALUE_BYTES is not stored (the database is read every time for that list).
 //
 // Budget (G2): per list, one KV read per render that asks for it, and one KV write per refresh. Reads that the copy
 // replaces: one database read of the whole list per refresh, instead of one per miss.
@@ -24,23 +24,23 @@ export const LIST_PAGE_SIZE = 1000;
 import { PRICE_SHARED_COPY_HOURS } from '@/lib/price-freshness';
 
 export const HOUR_MS = 60 * 60 * 1000;
-/** Refresh clocks (CF-28). News and reviews: owner decision D-2026-12-07-01 (60 minutes). */
+/** Refresh clocks. News and reviews: (60 minutes). */
 export const LIST_CLOCKS = {
-  /** The default /sets order: no prices in it, so one day. */
+ /** The default /sets order: no prices in it, so one day. */
   setsOrder: 24 * HOUR_MS,
-  /** The home page's shared copy: reviews, news, guides, videos and counts, the same clock as /news and /reviews. */
+ /** The home page's shared copy: reviews, news, guides, videos and counts, the same clock as /news and /reviews. */
   home: HOUR_MS,
   news: HOUR_MS,
   reviews: HOUR_MS,
   stores: 24 * HOUR_MS,
-  /** The sitemap's set list. It carries no prices, so it keeps the sitemap's own daily cadence. */
+ /** The sitemap's set list. It carries no prices, so it keeps the sitemap's own daily cadence. */
   sitemapSets: 24 * HOUR_MS,
-  /** Deals and the whole store price list: capped at 4 h by the 48-hour bound on a shown price (price-freshness.ts). */
+ /** Deals and the whole store price list: capped at 4 h by the 48-hour bound on a shown price (price-freshness.ts). */
   deals: PRICE_SHARED_COPY_HOURS * HOUR_MS,
   priceList: PRICE_SHARED_COPY_HOURS * HOUR_MS,
-  /** The upcoming sets list: the table and the prices, read together (D-2026-12-23-05). */
+ /** The upcoming sets list: the table and the prices, read together. */
   upcomingSets: HOUR_MS,
-  /** Price drops: the computed result, from the shared price list and the price history. */
+ /** Price drops: the computed result, from the shared price list and the price history. */
   priceDrops: PRICE_SHARED_COPY_HOURS * HOUR_MS,
 } as const;
 
@@ -85,7 +85,7 @@ export async function cachedListWith<T>(
       console.warn(`[list-cache] ${name}: KV read failed, reading the database (${(e as Error).message})`);
     }
   }
-  // Throws on a database error: nothing is stored, and the caller sees the error it always saw.
+ // Throws on a database error: nothing is stored, and the caller sees the error it always saw.
   const rows = await load();
   if (kv) {
     try {

@@ -9,15 +9,15 @@ export const IG_BIO_TAGS = {
 } as const;
 
 export type IgBioPost = {
-  /** The post id used as utm_content. Letters, digits and hyphens only. */
+ /** The post id used as utm_content. Letters, digits and hyphens only. */
   id: string;
-  /** Tile title, as written for the page. */
+ /** Tile title, as written for the page. */
   title: string;
-  /** Image path under /public, starting with a slash. */
+ /** Image path under /public, starting with a slash. */
   image: string;
-  /** Site path the tile links to, starting with a slash (for example /sets/10305-lions-castle). */
+ /** Site path the tile links to, starting with a slash (for example /sets/10305-lions-castle). */
   sitePath: string;
-  /** Date the post went out, YYYY-MM-DD. Used to sort tiles newest first. */
+ /** Date the post went out, YYYY-MM-DD. Used to sort tiles newest first. */
   postedAt: string;
 };
 

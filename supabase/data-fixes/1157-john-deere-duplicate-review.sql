@@ -2,8 +2,8 @@
 -- boi:backup-tables public.reviews
 -- boi:expect-before select count(*) from public.reviews where (slug = 'lego-john-deere-948l-ii-skidder-42157-worth-19999-2' and published_at is not null) or (slug = 'lego-john-deere-948l-ii-skidder-42157-worth-19999' and set_id is null) = 2
 -- boi:expect-after select count(*) from public.reviews where (slug = 'lego-john-deere-948l-ii-skidder-42157-worth-19999-2' and published_at is null) or (slug = 'lego-john-deere-948l-ii-skidder-42157-worth-19999' and set_id is not null) = 2
--- Duplicate John Deere 42157 review (owner-approved, order 35 amendment 12 item 5a). The 14 Oct copy is unpublished (its row is kept,
--- as fix 1040 does); its address is forwarded to the 24 Sep review in next.config.mjs; the 24 Sep review is linked to set 42157.
+-- Duplicate John Deere 42157 review. The 14 Oct copy is unpublished (its row is kept,
+-- as in the other duplicate fixes); its address is forwarded to the 24 Sep review in next.config.mjs; the 24 Sep review is linked to set 42157.
 -- The reviews trigger that sets updated_at is switched off for this run only, and the check below stops the run if any
 -- of these two reviews' updated_at changed. Rollback: docs/data-fix-rollbacks/1157-john-deere-duplicate-review-rollback.sql
 

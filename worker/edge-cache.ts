@@ -1,4 +1,4 @@
-// Edge cache for rendered pages (order 0520, option C; fixes from order 0540, Phase 1 of order 0560).
+// Edge cache for rendered pages.
 // The Worker keeps the rendered page of anonymous visitors in the Workers Cache API for a short time, so a page is rendered
 // again only after that time. No R2 copies, no queue. Pure logic: worker/entry.ts passes in the origin and the cache.
 // Tested with real header strings in tests/edge-cache.test.ts.
@@ -23,7 +23,7 @@ export const EDGE_TTL_OVERRIDE_VAR = 'BOI_EDGE_TTL_OVERRIDE_SECONDS';
 /** Edge time (s-maxage of the stored copy). Set pages are kept 12 hours; the price bound is in src/lib/price-freshness.ts. */
 export const SET_PAGE_EDGE_TTL_SECONDS = 12 * 60 * 60;
 /**
- * Edge time for the /news and /reviews list pages (owner decision D-2026-12-07-01): 60 minutes. A new article has its own
+ * Edge time for the /news and /reviews list pages (: 60 minutes. A new article has its own
  * address and shows at once; it can take up to an hour to appear on these two lists. Each list render reads every row.
  */
 export const LIST_PAGE_EDGE_TTL_SECONDS = 60 * 60;
@@ -76,7 +76,7 @@ const SET = /^\/sets(\/|$)/;
 /** First path segments of pages where a publish or a deal must show quickly. '' is the home page. */
 // 'corrections' is not here: its list changes once a day at most, so it takes the default edge time (23 Dec 2026).
 const PUBLISH_FIRST_SEGMENT = new Set(['', 'news', 'reviews', 'guides', 'community', 'blog', 'opinion', 'deals', 'brickmas-bash']);
-/** The two list pages that read every row on each render (D-2026-12-07-01). Their article pages stay 'publish'. */
+/** The two list pages that read every row on each render. Their article pages stay 'publish'. */
 const LIST_PAGE = /^\/(news|reviews|upcoming-sets)\/?$/;
 
 export function routeClass(pathname: string): RouteClass {
@@ -105,12 +105,12 @@ export function canonicalCacheUrl(input: string): string {
 }
 
 /**
- * The /sets list (order 0620 item 2): stored for anonymous visitors only when every query key and value is one the page
+ * The /sets list: stored for anonymous visitors only when every query key and value is one the page
  * accepts (src/app/sets/page.tsx). Anything else bypasses, as before. Values that are not in the list below are bypassed,
  * never guessed. Theme names are matched by slug format here; a theme name with spaces is bypassed (safe, not cached).
  */
 /**
- * Order 1944 item 3. The deploy version is part of the key. A page stored before a deploy has HTML that names that deploy's
+ *. The deploy version is part of the key. A page stored before a deploy has HTML that names that deploy's
  * JavaScript chunks, so after the next deploy it must not be served: the chunks it names are gone (404, Application error).
  * Only the deploy version is added; the path and the other query values are unchanged. The version is cut to safe characters.
  */
@@ -122,8 +122,8 @@ export function versionedCacheUrl(canonical: string, version: string | undefined
 }
 export const SETS_LIST_PARAMS: Record<string, (value: string) => boolean> = {
   page: (v) => /^[1-9]\d*$/.test(v) && Number(v) <= SETS_LIST_MAX_CACHED_PAGE,
-  // the page filters on the theme name as written (e.g. "Star Wars"), so names with spaces are accepted.
-  // Length and character set are bounded, so the cache key space stays limited.
+ // the page filters on the theme name as written (e.g. "Star Wars"), so names with spaces are accepted.
+ // Length and character set are bounded, so the cache key space stays limited.
   theme: (v) => /^[A-Za-z0-9][A-Za-z0-9 .&'-]{0,79}$/.test(v),
   sort: (v) => ['newest', 'price_asc', 'price_desc', 'pieces', 'price-asc', 'price-desc'].includes(v),
   instock: (v) => v === '1',
@@ -155,7 +155,7 @@ export function bypassReason(method: string, pathname: string, headers: Headers)
 }
 
 /** Why this response must not be stored, or null when it may. Only a 200 page with no cookie, not private, that is HTML
- *  (or the sitemap or robots file), and whose Vary holds only the tokens above. */
+ * (or the sitemap or robots file), and whose Vary holds only the tokens above. */
 export function storeRefusal(pathname: string, status: number, headers: Headers, ignoreOriginNoStore = false): string | null {
   if (status !== 200) return 'status';
   if (headers.has('set-cookie')) return 'set-cookie';
@@ -164,9 +164,9 @@ export function storeRefusal(pathname: string, status: number, headers: Headers,
   const typeOk = type.startsWith('text/html') || allowedNonHtml.some((t) => type.startsWith(t));
   if (!typeOk) return 'not-html';
   const cacheControl = (headers.get('cache-control') ?? '').toLowerCase();
-  // The /sets list is rendered per request on the no-storage build (its origin headers say private, no-store from
-  // unstable_noStore). Its output does not depend on the visitor: signed-in requests bypass and set-cookie refuses.
-  // So for an allowlisted list request those origin headers are ignored (order 0620 item 2).
+ // The /sets list is rendered per request on the no-storage build (its origin headers say private, no-store from
+ // unstable_noStore). Its output does not depend on the visitor: signed-in requests bypass and set-cookie refuses.
+ // So for an allowlisted list request those origin headers are ignored.
   if (!ignoreOriginNoStore && (cacheControl.includes('private') || cacheControl.includes('no-store'))) return 'private';
   const vary = (headers.get('vary') ?? '').split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
   if (vary.some((v) => v === '*' || !ALLOWED_VARY_TOKENS.has(v))) return 'vary';
@@ -181,7 +181,7 @@ export type EdgeStore = {
 export type Origin = (request: Request) => Promise<Response>;
 
 /**
- * Worker variable (order 0720). Set only by the no-storage configs (wrangler.staging.jsonc now; wrangler.jsonc at cutover).
+ * Worker variable. Set only by the no-storage configs (wrangler.staging.jsonc now; wrangler.jsonc at cutover).
  * On those builds every route renders per request, so the origin answers private, no-store on pages that are the same for
  * every visitor. When "1", such an HTML 200 page is stored anyway. Every other refusal still applies.
  */
@@ -237,10 +237,10 @@ export async function handleWithEdgeCache(
   }
   const ignoreNoStore = isSetsList || options.ignoreOriginNoStore === true;
   const ttl = options.ttlOverride ?? (isSetsList ? SETS_LIST_EDGE_TTL_SECONDS : routeClass(pathname).ttl);
-  // the /sets list keeps a stale window after its TTL; the copy is served while a fresh one is fetched.
+ // the /sets list keeps a stale window after its TTL; the copy is served while a fresh one is fetched.
   const staleWindow = isSetsList && options.ttlOverride === undefined ? SETS_LIST_STALE_WINDOW_SECONDS : 0;
   const key = new Request(versionedCacheUrl(canonicalCacheUrl(request.url), options.cacheVersion), { method: 'GET' });
-  // G14: if the copy cannot be read, the page renders from the database as before (a miss), never an error.
+ // G14: if the copy cannot be read, the page renders from the database as before (a miss), never an error.
   const hit = await store.match(key).catch((error: unknown) => logCacheFailure('read', error));
   if (hit) {
     if (!isSetsList) return visitorCopy(hit, pathname, 'hit');
@@ -255,7 +255,7 @@ export async function handleWithEdgeCache(
   if (storeRefusal(pathname, response.status, response.headers, ignoreNoStore)) {
     return withHeader(response, 'x-boi-edge-cache', 'bypass');
   }
-  // G14: a copy that cannot be stored is dropped; the visitor still gets the page rendered from the database.
+ // G14: a copy that cannot be stored is dropped; the visitor still gets the page rendered from the database.
   waitUntil(store.put(key, storedCopy(response.clone(), ttl + staleWindow)).catch((error: unknown) => logCacheFailure('write', error)));
   return visitorCopy(response, pathname, 'miss');
 }

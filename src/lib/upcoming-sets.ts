@@ -59,9 +59,12 @@ export type UpcomingGroup = { month: string; label: string; cards: UpcomingCard[
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** Today's date in India (YYYY-MM-DD). Compared with the US date at each refresh. */
-export function indiaToday(now: number = Date.now()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+/**
+ * Today's date in New York (YYYY-MM-DD). A set is "out in the US" once its US date has come in US time, so the
+ * comparison uses New York's date, not India's (a 1 January in India is still 31 December in New York).
+ */
+export function usToday(now: number = Date.now()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
 }
 
 /** The picture address for a set: the catalogue's, otherwise Rebrickable's standard address for the set number. */

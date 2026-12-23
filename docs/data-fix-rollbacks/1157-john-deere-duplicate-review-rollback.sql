@@ -1,4 +1,4 @@
--- Rollback for data fix 1157 (John Deere 42157 duplicate review). Restores published_at and set_id from the backup table of the
+-- Rollback for the John Deere 42157 duplicate review fix. Restores published_at and set_id from the backup table of the
 -- apply run. At dispatch, replace <STAMP> with the apply run's backup stamp (private boi_backups schema, public__reviews__<STAMP>).
 -- Run as one transaction. Expected after rollback: the 14 Oct copy published again, and the 24 Sep review with no set.
 BEGIN;
