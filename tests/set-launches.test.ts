@@ -97,11 +97,13 @@ describe('calendar page wiring', () => {
   });
   it('reads the table on the server and shows nothing extra when there are no rows', () => {
     expect(page).toMatch(/from\('set_launches'\)/);
-    expect(page).toMatch(/if \(error \|\| !rows \|\| rows\.length === 0\) return none;/);
+    expect(page).toMatch(/if \(rows\.length === 0\) return NO_LAUNCHES;/);
     expect(page).toMatch(/launchGroups\.length > 0 &&/);
   });
-  it('the read error path gives no launch sections', () => {
-    expect(page).toMatch(/\} catch \{\n\s*return none;\n\s*\}/);
+  it('the read error path gives no launch sections, and a read error throws (nothing stored)', () => {
+    expect(page).toMatch(/if \(error\) throw new Error\(`calendar: set_launches read failed/);
+    expect(page).toMatch(/if \(res\.error\) throw new Error/);
+    expect(page).toMatch(/\} catch \(e\) \{\n\s*console\.error\('\[calendar\]'[^\n]*\n\s*return NO_LAUNCHES;\n\s*\}/);
   });
   it('shows no price timestamp', () => {
     // The page reads scraped_at to decide on sale, but never renders a timestamp.
@@ -140,6 +142,7 @@ describe('migration and seed', () => {
 });
 
 import { indiaStatus, indiaStatusLine, verdictLine } from '../src/lib/set-launches';
+import { LIST_CLOCKS, HOUR_MS } from '../src/lib/kv-list-cache';
 
 describe('India launch tracker (order 35, amendment 12, item 4e)', () => {
   const NOW = Date.parse('2026-12-23T06:00:00Z');
@@ -183,6 +186,17 @@ describe('calendar page wiring (order 35, amendment 12, items 4c and 4d)', () =>
     expect(page).toMatch(/launchGroups\.length === 0 && ' No other launch dates are listed yet\.'/);
   });
   it('reads through the server client only, and a read error stores nothing', () => {
-    expect(page).toMatch(/catch \{\s*return none;/);
+    expect(page).toMatch(/cachedValue<LaunchesCopy>\('calendar-launches', LIST_CLOCKS\.calendar/);
+    expect(page).not.toMatch(/catch \{\s*return none;/);
+  });
+  it('the shared copy is 60 minutes, and the calendar is on the hourly edge class', () => {
+    expect(LIST_CLOCKS.calendar).toBe(HOUR_MS);
+    expect(read('worker/edge-cache.ts')).toMatch(/const LIST_PAGE = \/\^\\\/\(news\|reviews\|calendar\)/);
+  });
+  it('verdicts: the newest published review wins (ordered by published_at, newest first)', () => {
+    expect(page).toMatch(/\.order\('published_at', \{ ascending: false \}\)/);
+  });
+  it('a failed price, set or review read is an error, not a missing price', () => {
+    expect(page).toMatch(/for \(const \[name, res\] of \[\['sets', setsRes\], \['set_price_summary', priceRes\], \['reviews', reviewRes\]\]/);
   });
 });

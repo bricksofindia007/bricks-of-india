@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { MASCOTS } from '@/lib/brand';
 import { createServerClient } from '@/lib/supabase';
+import { cachedValue, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { SetImage } from '@/components/sets/SetImage';
 import {
   buildLaunchGroups, indiaLine, indiaStatus, indiaStatusLine, usLine, verdictLine,
@@ -29,51 +30,71 @@ const CONFIRMED_EVENTS = [
   },
 ];
 
-// Launches from public.set_launches, read on the server. Any read error, or an empty table, gives no launch
-// sections, so the page looks exactly as it did before the table existed.
+// Launches from public.set_launches, read on the server and kept as one shared copy for 60 minutes (LIST_CLOCKS.calendar).
+// An empty table gives no launch sections. A read error in any of the four tables throws: no launch sections are shown
+// and nothing is stored, so a failed price or review read can never print "Not seen in India yet" for a set on sale.
 type Tracker = { india: string; verdict: string | null };
+type LaunchesCopy = { groups: LaunchGroup[]; trackers: Record<string, Tracker> };
 
-async function loadLaunches(): Promise<{ groups: LaunchGroup[]; trackers: Map<string, Tracker> }> {
-  const none = { groups: [] as LaunchGroup[], trackers: new Map<string, Tracker>() };
+const NO_LAUNCHES: LaunchesCopy = { groups: [], trackers: {} };
+
+async function loadLaunchesFromDatabase(): Promise<LaunchesCopy> {
+  const sb = createServerClient();
+  const { data: rows, error } = await sb
+    .from('set_launches')
+    .select('set_number, region, launch_date, status, source_url');
+  if (error) throw new Error(`calendar: set_launches read failed: ${error.message}`);
+  if (!rows) throw new Error('calendar: set_launches read returned no data');
+  if (rows.length === 0) return NO_LAUNCHES;
+  const numbers = [...new Set((rows as LaunchRow[]).map((r) => r.set_number))];
+  const [setsRes, priceRes, reviewRes] = await Promise.all([
+    sb.from('sets').select('set_number, name, image_url, rebrickable_id').in('set_number', numbers),
+    sb.from('set_price_summary')
+      .select('set_id, best_price_inr, best_store_ids, in_stock_store_count, best_scraped_at')
+      .in('set_id', numbers),
+    sb.from('reviews')
+      .select('verdict, published_at, sets!inner(set_number)')
+      .not('published_at', 'is', null)
+      .in('sets.set_number', numbers)
+      .order('published_at', { ascending: false }),
+  ]);
+  for (const [name, res] of [['sets', setsRes], ['set_price_summary', priceRes], ['reviews', reviewRes]] as const) {
+    if (res.error) throw new Error(`calendar: ${name} read failed: ${res.error.message}`);
+    if (!res.data) throw new Error(`calendar: ${name} read returned no data`);
+  }
+  const sets = (setsRes.data ?? []) as LaunchSet[];
+  const prices = new Map(((priceRes.data ?? []) as ({ set_id: string } & TrackerPrice)[]).map((p) => [p.set_id, p]));
+  const onSale = new Set([...prices.values()].filter((p) => p.best_price_inr != null).map((p) => p.set_id));
+  // The newest published review with a verdict wins (ordered by published_at, newest first).
+  const verdicts = new Map<string, string>();
+  for (const r of (reviewRes.data ?? []) as unknown as { verdict: string | null; sets: { set_number: string } }[]) {
+    if (r.sets && r.verdict && !verdicts.has(r.sets.set_number)) verdicts.set(r.sets.set_number, r.verdict);
+  }
+  const trackers: Record<string, Tracker> = {};
+  for (const n of numbers) {
+    trackers[n] = {
+      india: indiaStatusLine(indiaStatus(prices.get(n))),
+      verdict: verdictLine(verdicts.get(n)),
+    };
+  }
+  return { groups: buildLaunchGroups(rows as LaunchRow[], sets, onSale), trackers };
+}
+
+async function loadLaunches(): Promise<LaunchesCopy> {
   try {
-    const sb = createServerClient();
-    const { data: rows, error } = await sb
-      .from('set_launches')
-      .select('set_number, region, launch_date, status, source_url');
-    if (error || !rows || rows.length === 0) return none;
-    const numbers = [...new Set((rows as LaunchRow[]).map((r) => r.set_number))];
-    const [setsRes, priceRes, reviewRes] = await Promise.all([
-      sb.from('sets').select('set_number, name, image_url, rebrickable_id').in('set_number', numbers),
-      sb.from('set_price_summary')
-        .select('set_id, best_price_inr, best_store_ids, in_stock_store_count, best_scraped_at')
-        .in('set_id', numbers),
-      sb.from('reviews')
-        .select('verdict, sets!inner(set_number)')
-        .not('published_at', 'is', null)
-        .in('sets.set_number', numbers),
-    ]);
-    const sets = (setsRes.data ?? []) as LaunchSet[];
-    const prices = new Map(((priceRes.data ?? []) as ({ set_id: string } & TrackerPrice)[]).map((p) => [p.set_id, p]));
-    const onSale = new Set([...prices.values()].filter((p) => p.best_price_inr != null).map((p) => p.set_id));
-    const verdicts = new Map<string, string>();
-    for (const r of (reviewRes.data ?? []) as unknown as { verdict: string | null; sets: { set_number: string } }[]) {
-      if (r.sets && r.verdict && !verdicts.has(r.sets.set_number)) verdicts.set(r.sets.set_number, r.verdict);
-    }
-    const trackers = new Map<string, Tracker>();
-    for (const n of numbers) {
-      trackers.set(n, {
-        india: indiaStatusLine(indiaStatus(prices.get(n))),
-        verdict: verdictLine(verdicts.get(n)),
-      });
-    }
-    return { groups: buildLaunchGroups(rows as LaunchRow[], sets, onSale), trackers };
-  } catch {
-    return none;
+    return await cachedValue<LaunchesCopy>('calendar-launches', LIST_CLOCKS.calendar, async () => ({
+      value: await loadLaunchesFromDatabase(),
+      storable: true,
+    }));
+  } catch (e) {
+    console.error('[calendar]', (e as Error).message);
+    return NO_LAUNCHES;
   }
 }
 
 export default async function CalendarPage() {
-  const { groups: launchGroups, trackers } = await loadLaunches();
+  const { groups: launchGroups, trackers: trackerRecord } = await loadLaunches();
+  const trackers = new Map(Object.entries(trackerRecord));
   return (
     <div className="bg-white min-h-screen">
       <div className="bg-dark py-12 px-4">
