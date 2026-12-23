@@ -13,8 +13,8 @@ account regardless of which pipeline posts to it. IG_ACCESS_TOKEN is kept
 fresh by the existing ig-token-refresh.yml workflow; nothing here re-reads
 or re-implements that refresh cycle.
 
-See briefs/VID-QP-01.md (persona/voice/SFX/bumpers) and
-briefs/VID-QP-02.md (this build's spec) for full context.
+See the VID-QP-01 brief (private repository) (persona/voice/SFX/bumpers) and
+the VID-QP-02 brief (private repository) (this build's spec) for full context.
 """
 
 import argparse

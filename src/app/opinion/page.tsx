@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { visitorPicture, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import Image from 'next/image';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -66,10 +67,10 @@ export default async function OpinionPage() {
                 href={`/opinion/${post.slug}`}
                 className="group block bg-white rounded-xl border border-border hover:border-primary transition-all duration-200 hover:shadow-lg overflow-hidden"
               >
-                {post.hero_image ? (
+                {visitorPicture(post.hero_image) ?? HERO_FALLBACK_PICTURE ? (
                   <div className="relative bg-surface overflow-hidden" style={{ aspectRatio: '16/9' }}>
                     <Image
-                      src={post.hero_image}
+                      src={visitorPicture(post.hero_image) ?? HERO_FALLBACK_PICTURE}
                       alt={post.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-300"

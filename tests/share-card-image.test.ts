@@ -2,7 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CARD_LINES, cardCopy, drawShareCard, CARD_SIZES, type CardCanvas, type CardFormat, type ListKind } from '@/lib/share-card';
+import { CARD_LINES, cardCopy, drawShareCard, CARD_SIZES, type CardFormat, type ListKind } from '@/lib/share-card';
+import { recorder } from './support/card-canvas';
 
 const root = join(__dirname, '..');
 const read = (f: string) => readFileSync(join(root, f), 'utf8');
@@ -13,16 +14,9 @@ const COUNTS = [0, 1, 12, 1234];
 
 // Records every word the drawing would put on the card.
 function drawnWords(format: CardFormat, kind: ListKind, count: number): string[] {
-  const words: string[] = [];
-  const ctx = {
-    fillStyle: '',
-    font: '',
-    textAlign: 'left',
-    fillRect: () => {},
-    fillText: (text: string) => { words.push(text); },
-  } as unknown as CardCanvas;
+  const ctx = recorder();
   drawShareCard(ctx, format, cardCopy(kind, count));
-  return words;
+  return ctx.texts.map((t) => t.text);
 }
 
 const RUPEE_OR_RS = /₹|\bRs\b|\bRs\./;

@@ -1,4 +1,5 @@
 import { staticParamsForBuild } from '@/lib/no-storage-render';
+import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -34,7 +35,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title: guide.title,
     description: guide.excerpt || `${guide.title}: a LEGO buying guide for India from Bricks of India.`,
     path: `/guides/${params.slug}`,
-    image: guide.featured_image_url,
+    image: visitorPictureSrcs([guide.featured_image_url])[0],
     ogTitle: guide.title,
     ogType: 'article',
   });
@@ -86,9 +87,9 @@ export default async function GuideArticlePage(props: Props) {
       </div>
 
       <div className="max-w-3xl mx-auto px-4 pb-12">
-        {guide.featured_image_url && (
+        {visitorPictureSrcs([guide.featured_image_url])[0] && (
           <div className="relative h-64 md:h-96 rounded-2xl overflow-hidden mb-6">
-            <Image src={guide.featured_image_url} alt={guide.title} fill className="object-cover" unoptimized />
+            <Image src={visitorPictureSrcs([guide.featured_image_url])[0]!} alt={guide.title} fill className="object-cover" unoptimized />
           </div>
         )}
 

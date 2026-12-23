@@ -6,6 +6,22 @@ import { setMetaDescription } from '../src/lib/utils';
 import { buildIndiaPriceContext } from '../src/lib/generate-body';
 import { STORE_NAMES } from '../src/lib/price-summary';
 
+// Fake client: the store registry read (enabled ids) and price rows read with .in() on the enabled store ids.
+export function storeDb(rows: Record<string, unknown>[], enabled: string[]) {
+  return {
+    from(table: string) {
+      let data: any[] = table === 'stores' ? enabled.map((id) => ({ id })) : rows;
+      const q: any = {
+        select: () => q,
+        eq: () => q,
+        in: (col: string, vals: string[]) => { data = data.filter((r) => vals.includes(r[col] as string)); return q; },
+        then: (res: (v: unknown) => void) => res({ data, error: null }),
+      };
+      return q;
+    },
+  };
+}
+
 // The prompt lines are in the system prompt (the voice examples and the output rules). buildUserPrompt does not
 // include them; its store text comes in through the price context, which the caller builds.
 describe('draft prompt lines that carry store names (system prompt output)', () => {
@@ -45,10 +61,7 @@ describe('India price context lines', () => {
       { store_id: 'toycra', price_inr: 41199, in_stock: true },
       { store_id: 'mybrickhouse', price_inr: 41500, in_stock: false },
     ];
-    const sb = {
-      from: () => ({ select: () => ({ eq: async () => ({ data: rows }) }) }),
-    } as never;
-    const out = await buildIndiaPriceContext(sb, '10307', 'Eiffel Tower');
+    const out = await buildIndiaPriceContext(storeDb(rows, ['mybrickhouse', 'toycra']) as never, '10307', 'Eiffel Tower');
     expect(out).toContain('INDIA PRICE DATA — use these exact figures, do not calculate:\n  LEGO.in: ₹41,500 (may be out of stock)\n  Toycra: ₹41,199');
   });
 });

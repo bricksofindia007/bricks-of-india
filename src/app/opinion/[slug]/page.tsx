@@ -1,4 +1,6 @@
 import Image from 'next/image';
+import { visitorPicture, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
+import { socialCardImage } from '@/lib/utils';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -28,7 +30,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title: post.seo_title || post.title,
     description: post.seo_description || post.excerpt,
     path: `/opinion/${params.slug}`,
-    image: post.hero_image,
+    image: socialCardImage(post.hero_image, HERO_FALLBACK_PICTURE),
     ogTitle: post.title,
     ogDescription: post.excerpt,
     ogType: 'article',
@@ -75,9 +77,9 @@ export default async function OpinionPostPage(props: Props) {
       </div>
 
       <div className="max-w-3xl mx-auto px-4 pb-12">
-        {post.hero_image && (
+        {(visitorPicture(post.hero_image) ?? HERO_FALLBACK_PICTURE) && (
           <div className="relative h-64 md:h-96 rounded-2xl overflow-hidden mb-6">
-            <Image src={post.hero_image} alt={post.title} fill className="object-cover" unoptimized />
+            <Image src={visitorPicture(post.hero_image) ?? HERO_FALLBACK_PICTURE} alt={post.title} fill className="object-cover" unoptimized />
           </div>
         )}
 

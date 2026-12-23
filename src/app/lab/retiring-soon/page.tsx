@@ -1,3 +1,6 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { visitorPicture } from '@/lib/visitor-pictures';
+import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -51,6 +54,7 @@ export default async function RetiringSoonPage() {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
   const STORE_LABELS = storeLabels(await getStores());
   const supabase = createServerClient();
+  const enabled = await enabledStoreIds();
 
   const { data: setsRaw } = await supabase
     .from('sets')
@@ -75,7 +79,7 @@ export default async function RetiringSoonPage() {
       .not('price_inr', 'is', null)
       .in('set_id', setNumbers);
 
-    for (const p of (pricesData ?? []) as { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[]) {
+    for (const p of keepEnabled((pricesData ?? []) as { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[], enabled)) {
       const cur = bestPrices.get(p.set_id);
       if (!cur || p.price_inr < cur.price) {
         bestPrices.set(p.set_id, { price: p.price_inr, store_id: p.store_id, compare_at: p.compare_at_price_inr });
@@ -173,8 +177,8 @@ export default async function RetiringSoonPage() {
 
                         {/* Image */}
                         <div style={{ background: '#F8F9FA', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 110 }}>
-                          {r.image_url
-                            ? <img src={r.image_url} alt={r.name} style={{ maxHeight: 90, maxWidth: '90%', objectFit: 'contain' }} />
+                          {visitorPicture(r.image_url)
+                            ? <img src={visitorPicture(r.image_url)!} alt={r.name} style={{ maxHeight: 90, maxWidth: '90%', objectFit: 'contain' }} />
                             : <span style={{ fontSize: '2rem' }}>🧱</span>}
                         </div>
 

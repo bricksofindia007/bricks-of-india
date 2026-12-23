@@ -73,4 +73,14 @@ jobs:
           GITHUB_TOKEN:              ${{ github.token }}
           BOI_QUOTA_SIMULATE:        ${{ inputs.simulate }}
           QUOTA_STATE_FILE:          .quota-state/state.json
-        run: node scripts/quota-gate.mjs --job "${{ inputs.job }}" --needs "${{ inputs.needs }}"
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Evaluate quota guards" <<'QUIET'
+          node scripts/quota-gate.mjs --job "${{ inputs.job }}" --needs "${{ inputs.needs }}"
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

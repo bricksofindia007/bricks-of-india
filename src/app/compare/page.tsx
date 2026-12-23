@@ -1,3 +1,5 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { enabledStoreIds } from '@/lib/stores';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import Image from 'next/image';
@@ -56,6 +58,7 @@ export default async function ComparePage(props: Props) {
   let usedRebrickable  = false;
 
   const supabase = createServerClient();
+  const enabled = await enabledStoreIds();
 
   // ── Rebrickable-first for plain-text search (no theme/price filter) ──────────
   const useRebrickable = !!q && !themeFilter && !priceFilter;
@@ -123,7 +126,7 @@ export default async function ComparePage(props: Props) {
 
         // Build tempMap from in-range results
         const tempMap: Record<string, { price_inr: number; store_name: string; buy_url: string | null; in_stock: boolean; scraped_at: string }> = {};
-        for (const row of matchingPrices ?? []) {
+        for (const row of keepEnabled(matchingPrices ?? [], enabled)) {
           const existing = tempMap[row.set_id];
           if (!existing || row.price_inr < existing.price_inr) {
             tempMap[row.set_id] = {
@@ -186,7 +189,7 @@ export default async function ComparePage(props: Props) {
     : { data: [] };
 
   // Merge secondary query into priceMap (cheapest IN-STOCK price wins across all stores)
-  for (const row of storePrices ?? []) {
+  for (const row of keepEnabled(storePrices ?? [], enabled)) {
     if (!row.in_stock) continue;
     const existing = priceMap[row.set_id];
     if (!existing || row.price_inr < existing.price_inr) {

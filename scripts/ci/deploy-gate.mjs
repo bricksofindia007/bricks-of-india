@@ -10,6 +10,9 @@
 //   3. Or the owner has set an emergency override: a class of outage or security, and a reason of at least 20
 //      characters. An override skips rule 2 only. Required checks still must pass. The reason is logged, and the
 //      production environment approval on the deploy job still applies.
+//   4. Or the release reason is "owner-approved direct release" (D-2026-12-22-10): skips the staging measurement
+//      (rule 2) only. Rule 1 (the four checks) and the owner's approval click on the deploy job still apply. The
+//      rollback version is typed at dispatch from the live Cloudflare version; it is never stored in this file.
 // Pure rules are in evaluateGate() and resolveChecked() (unit-tested). I/O is in main(): git and the GitHub API,
 // read-only.
 import fs from 'node:fs';
@@ -24,6 +27,7 @@ export const MAX_ROW_DRIFT = 0.05;           // staging row counts must be withi
 export const PARITY_TABLES = ['sets', 'store_prices', 'price_history'];
 export const OVERRIDE_CLASSES = ['outage', 'security'];
 export const MIN_REASON_CHARS = 20;
+export const DIRECT_RELEASE_REASON = 'owner-approved direct release';
 export const REQUIRED_CHECKS = ['snapshot-tests', 'verify-no-email-in-client-bundle', 'g19-public-text', 'pr-text-attribution'];
 // Files that may differ between the measured commit and the deployed commit without re-measuring.
 const NON_CODE = [/^docs\//, /^logs\//];
@@ -98,7 +102,8 @@ export function responsesFromCounts(counts) {
  * @param {Array<{name:string, status:string, conclusion:string|null}>} input.checkRuns   checks on the checked commit
  * @param {string[]} input.diffFiles       files that differ between the measured commit and the deployed commit
  * @param {object|null} input.evidence     parsed measurement file, or null
- * @param {string} input.rollbackTarget
+ * @param {string} input.rollbackTarget     the rollback version, typed at dispatch
+ * @param {boolean} [input.directRelease]   owner-approved direct release: skips the measurement rule only
  * @param {{class:string, reason:string}|null} [input.override]
  * @param {string} input.profileSha         SHA-256 of the committed load profile ('' if missing)
  * @param {Array<object>} [input.responses] per-response records; when given, the error rate is counted from them with isFailedResponse
@@ -134,7 +139,16 @@ export function evaluateGate(input) {
     }
     return { ok: false, failures, overridden: false, log: null };
   }
-  // 3. measurement present and matching the code
+  // 3. owner-approved direct release: skips the measurement rule only (rule 1 above still applied)
+  if (input.directRelease) {
+    if (typeof input.rollbackTarget !== 'string' || input.rollbackTarget.trim() === '') failures.push('rollback version not typed at dispatch');
+    if (failures.length === 0) {
+      const log = `OWNER-APPROVED DIRECT RELEASE for ${input.sha.slice(0, 7)}: staging measurement skipped; rollback to ${input.rollbackTarget.trim()}`;
+      return { ok: true, failures, overridden: false, log };
+    }
+    return { ok: false, failures, overridden: false, log: null };
+  }
+  // 4. measurement present and matching the code
   const ev = input.evidence;
   if (!ev) {
     failures.push('no measurement file for this release');
@@ -179,7 +193,9 @@ async function main() {
   const sha = process.env.DEPLOY_SHA || git(['rev-parse', 'HEAD']);
   const repo = process.env.GITHUB_REPOSITORY || 'bricksofindia007/bricks-of-india';
   const token = process.env.GITHUB_TOKEN || '';
-  const rollbackTarget = process.env.ROLLBACK_TARGET || '34faed19';
+  // The rollback version is typed at dispatch from Cloudflare's live version (no default here).
+  const rollbackTarget = (process.env.ROLLBACK_TARGET || '').trim();
+  const directRelease = process.env.RELEASE_REASON === DIRECT_RELEASE_REASON;
   const evidencePath = process.env.GATE_EVIDENCE || 'docs/release/gates/current.json';
   const override = process.env.EMERGENCY_CLASS && process.env.EMERGENCY_CLASS !== 'none'
     ? { class: process.env.EMERGENCY_CLASS, reason: process.env.EMERGENCY_REASON || '' }
@@ -201,14 +217,15 @@ async function main() {
   const profileSha = fs.existsSync(profilePath)
     ? (await import('node:crypto')).createHash('sha256').update(fs.readFileSync(profilePath)).digest('hex')
     : '';
-  const result = evaluateGate({ sha, checkRuns, diffFiles, evidence, rollbackTarget, override, profileSha });
+  const result = evaluateGate({ sha, checkRuns, diffFiles, evidence, rollbackTarget, override, profileSha, directRelease });
   if (!result.ok) {
     console.log(`deploy-gate: BLOCKED for ${sha.slice(0, 7)} (checks from ${source} ${checked.slice(0, 7)})`);
     for (const f of result.failures) console.log(`  - ${f}`);
     return 1;
   }
-  if (result.overridden) console.log(result.log);
-  console.log(`deploy-gate: passed for ${sha.slice(0, 7)} (checks from ${source} ${checked.slice(0, 7)}${result.overridden ? ', measurement overridden' : `, measured ${measuredSha.slice(0, 7)}`})`);
+  if (result.overridden || directRelease) console.log(result.log);
+  const how = result.overridden ? ', measurement overridden' : directRelease ? ', direct release (measurement skipped)' : `, measured ${measuredSha.slice(0, 7)}`;
+  console.log(`deploy-gate: passed for ${sha.slice(0, 7)} (checks from ${source} ${checked.slice(0, 7)}${how})`);
   return 0;
 }
 

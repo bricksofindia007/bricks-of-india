@@ -7,7 +7,7 @@ name: VID-QP Generate (cloud, Tue/Thu/Sat schedule + manual trigger)
 # insert.
 #
 # UPDATED 2026-07-31: automated script-gen now exists
-# (quiet_panic_script_gen.py, briefs/VID-QP-02.md section 2) -- segments_
+# (quiet_panic_script_gen.py, the VID-QP-02 brief (private repository) section 2) -- segments_
 # json is now OPTIONAL. Leave it blank to have process_candidate() call
 # script-gen in fresh mode automatically; only pass it to render a hand-
 # authored script instead (same manual path used for every script through
@@ -38,7 +38,7 @@ on:
         required: false
         type: string
       segments_json:
-        description: 'OPTIONAL: hand-authored segment script as a JSON array (text/target_duration/voice/sfx_tag per segment), same schema as briefs/VID-QP-01.md section 6. Leave blank to auto-generate via script-gen (fresh mode) instead.'
+        description: 'OPTIONAL: hand-authored segment script as a JSON array (text/target_duration/voice/sfx_tag per segment), same schema as the VID-QP-01 brief (private repository) section 6. Leave blank to auto-generate via script-gen (fresh mode) instead.'
         required: false
         type: string
       reworked_from:

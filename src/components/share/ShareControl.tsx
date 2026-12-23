@@ -9,6 +9,7 @@ import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { trackEvent } from '@/lib/analytics';
 import { SHARE_TEXT, VISIBLE_CHANNELS, channelLink, shareEnabled, shouldUseNativeShare, type ShareChannel, type ShareTarget } from '@/lib/share';
 import { CARD_SIZES, cardCopy, cardFileName, drawShareCard, toolCardCopy, type ListKind } from '@/lib/share-card';
+import { loadCardAssets } from '@/lib/share-card-assets';
 
 /** A list card (wishlist or collection) for the Instagram channel. Used only while the card switch is on. */
 export type ListCard = { kind: ListKind; count: number };
@@ -35,7 +36,8 @@ async function saveInstagramCard(title: string, listCard?: ListCard): Promise<bo
     if (!ctx) return false;
     // With the card switch off, the tool card is drawn exactly as before.
     const card = FEATURE_FLAGS.shareCardImage ? listCard : undefined;
-    drawShareCard(ctx, 'story', card ? cardCopy(card.kind, card.count) : toolCardCopy(title));
+    const copy = card ? cardCopy(card.kind, card.count) : toolCardCopy(title);
+    drawShareCard(ctx, 'story', copy, await loadCardAssets(copy.mascot));
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) return false;
     const href = URL.createObjectURL(blob);
@@ -55,6 +57,8 @@ async function saveInstagramCard(title: string, listCard?: ListCard): Promise<bo
 export function ShareControl({ target, listCard }: { target: ShareTarget; listCard?: ListCard }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // Sharing rule 3 (22 Dec 2026): when copy fails, the link is also shown as text the visitor can select.
+  const [copyFailed, setCopyFailed] = useState(false);
 
   if (!shareEnabled(FEATURE_FLAGS)) return null;
 
@@ -81,12 +85,14 @@ export function ShareControl({ target, listCard }: { target: ShareTarget; listCa
     // One tap, one event. Counts the tap, not a completed share.
     trackEvent('click_share', { page_type: target.pageType, tool: target.id, channel });
     setNote(null);
+    setCopyFailed(false);
 
     if (channel === 'copy') {
       try {
         await navigator.clipboard.writeText(url);
         setNote(SHARE_TEXT.copied);
       } catch {
+        setCopyFailed(true);
         setNote(SHARE_TEXT.failureGeneral);
       }
       return;
@@ -136,8 +142,17 @@ export function ShareControl({ target, listCard }: { target: ShareTarget; listCa
           </div>
 
           {note && <p role="status" className="mt-3 text-sm">{note}</p>}
+          {copyFailed && (
+            <input
+              readOnly
+              aria-label={url}
+              value={url}
+              onFocus={(e) => e.currentTarget.select()}
+              className="mt-2 w-full rounded border px-2 py-1 text-xs"
+            />
+          )}
 
-          <button type="button" onClick={() => { setOpen(false); setNote(null); }} className="mt-3 text-sm underline">
+          <button type="button" onClick={() => { setOpen(false); setNote(null); setCopyFailed(false); }} className="mt-3 text-sm underline">
             Close
           </button>
         </div>

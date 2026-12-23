@@ -1,4 +1,5 @@
 import { clsx, type ClassValue } from 'clsx';
+import { isBricksetUrl } from '@/lib/visitor-pictures';
 import { twMerge } from 'tailwind-merge';
 import { storeDisplayName } from './store-display-names';
 
@@ -82,8 +83,9 @@ const PROXIED_IMG_HOSTS = new Set([
   'images.brickset.com', 'cdn.rebrickable.com', 'rebrickable.com',
   'i.ytimg.com', 'img.youtube.com', 'www.lego.com',
 ]);
-export function socialCardImage(src: string | null | undefined): string | null {
-  if (!src) return null;
+// A brickset.com address never goes out on a share card: the section's fallback is used instead (23 Dec 2026).
+export function socialCardImage(src: string | null | undefined, fallback: string | null = null): string | null {
+  if (!src || isBricksetUrl(src)) return fallback;
   try {
     const u = new URL(src);
     if (PROXIED_IMG_HOSTS.has(u.hostname)) {

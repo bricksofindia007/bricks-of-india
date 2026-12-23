@@ -1,6 +1,6 @@
 """
 quiet_panic_script_gen.py -- shared script-generation function for the Quiet
-Panic format (briefs/VID-QP-02.md section 2, never built until now --
+Panic format (the VID-QP-02 brief (private repository) section 2, never built until now --
 video-generate-quiet-panic.yml's own comments record that every prior
 segment script, including RB20's and WALL-E's, was hand-authored).
 
@@ -92,7 +92,7 @@ def _gemini_pace() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Persona rules -- distilled from briefs/VID-QP-01.md sections 2-3 (locked
+# Persona rules -- distilled from the VID-QP-01 brief (private repository) sections 2-3 (locked
 # decisions only; the brief's own narrative/history around each decision is
 # left out of the prompt). Kept as a module constant, not re-read from the
 # brief file at runtime, so a prompt change is a reviewable code diff.
@@ -472,7 +472,7 @@ do not round, estimate, or restate it differently.
 
 
 # Few-shot reference scripts -- the 3 originally operator-approved tone
-# examples from briefs/VID-QP-01.md section 12, plus RB20 and WALL-E's
+# examples from the VID-QP-01 brief (private repository) section 12, plus RB20 and WALL-E's
 # real operator-approved final scripts (quiet_panic_posts rows d6531082
 # and 443b9159, fetched and confirmed live 2026-07-31, not re-derived from
 # a draft/test json). Kept as a fixed module constant -- these are curated

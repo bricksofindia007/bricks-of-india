@@ -53,11 +53,13 @@ jobs:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run retention-cleanup.mjs" <<'QUIET'
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             node scripts/retention-cleanup.mjs --dry-run
           else
             node scripts/retention-cleanup.mjs
           fi
+          QUIET
 
       # DB-size issue (2026-09-25): this job is what keeps the Free-plan
       # database under its 500 MB read-only limit, so a failure must be
@@ -71,15 +73,27 @@ jobs:
           BRIEF_EMAIL:    ${{ secrets.BRIEF_EMAIL }}
           WORKFLOW_NAME:  retention-cleanup
           STEP_OUTCOMES:  '{"Run retention-cleanup.mjs": "${{ steps.retention.outcome }}"}'
-        run: node scripts/workflow-failure-notify.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Send failure alert" <<'QUIET'
+          node scripts/workflow-failure-notify.mjs
+          QUIET
 
       # continue-on-error above would otherwise leave the job green on a
       # real failure; this step is the sole authority on pass/fail.
       - name: Fail job if retention step failed
         if: always()
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fail job if retention step failed" <<'QUIET'
           if [ "${{ steps.retention.outcome }}" = "failure" ]; then
             echo "::error::retention-cleanup.mjs failed -- see step log above; alert email already sent"
             exit 1
           fi
           echo "retention-cleanup.mjs completed successfully."
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

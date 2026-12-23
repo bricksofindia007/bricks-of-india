@@ -1,3 +1,5 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { enabledStoreIds } from '@/lib/stores';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { createServerClient } from '@/lib/supabase';
@@ -49,10 +51,11 @@ export type SeriesData = {
 
 export default async function MinifigHqPage() {
   const supabase = createServerClient();
+  const enabled = await enabledStoreIds();
 
   // Fetch individual figures from cmf_figures (populated by
   // sync-cmf-figures.mjs, images backfilled from Brickset where available
-  // by sync-cmf-figure-images-brickset.mjs — see image_source column)
+  // (the brickset backfill script is retired; see image_source column)
   const { data: rawRows } = await supabase
     .from('cmf_figures')
     .select('figure_number, series_set_number, name, year, image_url, series_name, figure_index')
@@ -95,7 +98,7 @@ export default async function MinifigHqPage() {
       .not('price_inr', 'is', null)
       .in('set_id', allSeriesNums);
 
-    for (const p of (priceRows ?? []) as { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[]) {
+    for (const p of keepEnabled((priceRows ?? []) as { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[], enabled)) {
       const idx = seriesSetToIdx.get(p.set_id);
       if (idx !== undefined) seriesList[idx].prices.push({ store_id: p.store_id, price_inr: p.price_inr, compare_at_price_inr: p.compare_at_price_inr });
     }

@@ -1,3 +1,6 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { visitorPictureSrcs } from '@/lib/visitor-pictures';
+import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -41,6 +44,7 @@ export default async function BudgetCalculatorPage(
   const max = Math.max(min, parseInt(searchParams.max ?? '5000', 10) || 5000);
 
   const supabase = createServerClient();
+  const enabled = await enabledStoreIds();
 
   // Paginate store_prices — PostgREST caps at 1000 rows
   const PAGE = 1000;
@@ -53,7 +57,7 @@ export default async function BudgetCalculatorPage(
       .not('price_inr', 'is', null)
       .range(offset, offset + PAGE - 1);
     if (!data || data.length === 0) break;
-    allPrices.push(...(data as typeof allPrices));
+    allPrices.push(...keepEnabled(data as typeof allPrices, enabled));
     if (data.length < PAGE) break;
   }
 
@@ -157,8 +161,8 @@ export default async function BudgetCalculatorPage(
                 }}>
                   {/* Image */}
                   <div style={{ background: '#F8F9FA', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 130 }}>
-                    {r.image_url
-                      ? <img src={r.image_url} alt={r.name} style={{ maxHeight: 110, maxWidth: '90%', objectFit: 'contain' }} />
+                    {visitorPictureSrcs([r.image_url])[0]
+                      ? <img src={visitorPictureSrcs([r.image_url])[0]!} alt={r.name} style={{ maxHeight: 110, maxWidth: '90%', objectFit: 'contain' }} />
                       : <span style={{ fontSize: '2.5rem' }}>🧱</span>}
                   </div>
 

@@ -1,3 +1,4 @@
+import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -6,7 +7,7 @@ import { createServerClient } from '@/lib/supabase';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { formatPrice } from '@/lib/utils';
-import { SALE_START_MS, SALE_END_MS, getSaleRows, salePhase } from '@/lib/brickmas-bash';
+import { SALE_START_MS, SALE_END_MS, BRICKMAS_STORE_ID, getSaleRows, salePhase } from '@/lib/brickmas-bash';
 import { SaleCountdown } from './SaleCountdown';
 
 export const metadata: Metadata = buildMetadata({
@@ -24,7 +25,8 @@ export default async function BrickmasBashPage() {
 
   const now = Date.now();
   const phase = salePhase(now);
-  const rows = phase === 'before' ? [] : await getSaleRows(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS }), now);
+  const enabled = await enabledStoreIds();
+  const rows = phase === 'before' || !enabled.has(BRICKMAS_STORE_ID) ? [] : await getSaleRows(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS }), now);
 
   return (
     <div className="bg-white min-h-screen">
