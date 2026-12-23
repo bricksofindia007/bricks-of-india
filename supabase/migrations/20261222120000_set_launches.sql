@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS public.set_launches (
 );
 
 ALTER TABLE public.set_launches ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON TABLE public.set_launches TO service_role;
 
 DO $$
 BEGIN

@@ -19,7 +19,9 @@ describe('migration and seed', () => {
   });
   it('turns row security on, adds no client policy, and gives backup_reader the same read policy pattern', () => {
     expect(mig).toMatch(/ENABLE ROW LEVEL SECURITY/);
+    expect(mig).toMatch(/GRANT SELECT ON TABLE public\.set_launches TO service_role;/);
     expect(mig).not.toMatch(/TO anon|TO authenticated|TO public/);
+    expect(mig).not.toMatch(/TO (anon|authenticated|public)\b/);
     expect(mig).toMatch(/GRANT SELECT ON TABLE public\.set_launches TO backup_reader/);
     expect(mig).toMatch(/CREATE POLICY "backup_reader read" ON public\.set_launches FOR SELECT TO backup_reader USING \(true\)/);
   });
