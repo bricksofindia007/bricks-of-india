@@ -1,6 +1,6 @@
 """
 generate_quiet_panic_video.py -- standalone script-gen-to-video pipeline for
-the Quiet Panic format (Phase 2b, briefs/VID-QP-02.md sections 1-6).
+the Quiet Panic format (Phase 2b, the VID-QP-02 brief (private repository) sections 1-6).
 
 Deliberately imports nothing from engine.py, publish.py, or gates.py --
 same isolation precedent as publish_quiet_panic.py. The moviepy Ken Burns
@@ -41,7 +41,7 @@ from postgrest.exceptions import APIError as PostgrestAPIError  # noqa: E402
 from supabase import create_client  # noqa: E402
 from elevenlabs.client import ElevenLabs  # noqa: E402
 
-# Shared script-gen function (briefs/VID-QP-02.md section 2, built
+# Shared script-gen function (the VID-QP-02 brief (private repository) section 2, built
 # 2026-07-31) -- the one deliberate exception to this file's own
 # zero-import isolation from engine.py/publish.py: quiet_panic_script_gen
 # is Quiet-Panic-only, imported here (fresh mode) and by
@@ -109,7 +109,7 @@ ELEVENLABS_API_KEY_ASMR = get_secret('ELEVENLABS_API_KEY_ASMR')
 BRICKSET_API_KEY = get_secret('BRICKSET_API_KEY')
 REBRICKABLE_API_KEY = get_secret('REBRICKABLE_API_KEY')
 
-VOICE_ID = 'thNHFcPYszCz6ZPG6mUp'  # Mira Whisper -- locked, briefs/VID-QP-01.md section 8
+VOICE_ID = 'thNHFcPYszCz6ZPG6mUp'  # Mira Whisper -- locked, the VID-QP-01 brief (private repository) section 8
 TTS_MODEL_ID = 'eleven_flash_v2_5'
 TTS_VOICE_SETTINGS = {
     'stability': 0.5,
@@ -158,7 +158,7 @@ FG_Y = (TARGET_H - FG_SIZE) // 2
 
 DURATION_TARGET_MIN = 45.0
 DURATION_TARGET_MAX = 55.0
-DURATION_TOLERANCE = 0.10  # +-10% per briefs/VID-QP-02.md section 3
+DURATION_TOLERANCE = 0.10  # +-10% per the VID-QP-02 brief (private repository) section 3
 
 # Minimum on-screen duration floor for voice:false segments, driven by
 # caption reading speed rather than the SFX asset's own (often much
@@ -203,9 +203,9 @@ BANNED_PATTERNS = [
     r"\bcommands attention\b",
 ]
 
-# New for Quiet Panic -- small manually curated list per briefs/VID-QP-01.md
+# New for Quiet Panic -- small manually curated list per the VID-QP-01 brief (private repository)
 # section 2's rule ("no words like 'hubris' that need a dictionary") and
-# briefs/VID-QP-02.md section 3's vocabulary-complexity gate. Start small,
+# the VID-QP-02 brief (private repository) section 3's vocabulary-complexity gate. Start small,
 # refine once there's real failure data (per the brief's own instruction).
 VOCAB_COMPLEXITY_BANNED_WORDS = [
     'hubris', 'quintessential', 'juxtaposition', 'ephemeral', 'ubiquitous',
@@ -426,7 +426,7 @@ def resolve_candidate_images(set_number: str, fallback_url: str, dest_dir: Path)
 
 # ---------------------------------------------------------------------------
 # TTS per segment -- ElevenLabs, measure real output duration (design note,
-# briefs/VID-QP-02.md section 0: target_duration is a planning estimate,
+# the VID-QP-02 brief (private repository) section 0: target_duration is a planning estimate,
 # never authoritative).
 # ---------------------------------------------------------------------------
 
@@ -857,7 +857,7 @@ def burn_captions(video_clip, segments_timed: list):
 
 
 # ---------------------------------------------------------------------------
-# Gates -- lighter set per briefs/VID-QP-02.md section 3.
+# Gates -- lighter set per the VID-QP-02 brief (private repository) section 3.
 # ---------------------------------------------------------------------------
 
 _ONES = {'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7,
