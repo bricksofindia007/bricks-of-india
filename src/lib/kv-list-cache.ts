@@ -38,6 +38,8 @@ export const LIST_CLOCKS = {
   /** Deals and the whole store price list: capped at 4 h by the 48-hour bound on a shown price (price-freshness.ts). */
   deals: PRICE_SHARED_COPY_HOURS * HOUR_MS,
   priceList: PRICE_SHARED_COPY_HOURS * HOUR_MS,
+  /** The upcoming sets list: the table and the prices, read together (D-2026-12-23-05). */
+  upcomingSets: HOUR_MS,
   /** Price drops: the computed result, from the shared price list and the price history. */
   priceDrops: PRICE_SHARED_COPY_HOURS * HOUR_MS,
 } as const;

@@ -25,7 +25,8 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/_not-found': STATIC,
   '/about': STATIC,
   '/bot': STATIC,
-  '/calendar': STATIC,
+  // The upcoming sets page refreshes by itself every hour (its export is a literal 3600).
+  '/upcoming-sets': 3600,
   '/contact': STATIC,
   '/lab': STATIC,
   '/lab/biryani-index': STATIC,
