@@ -1,4 +1,5 @@
 """The weekly social slot stays quiet while posting is on hold (stdlib unittest, no network, no database)."""
+import os
 import unittest
 from datetime import datetime, timezone
 
@@ -40,6 +41,21 @@ class PostingOnRule(unittest.TestCase):
     def test_read_without_state_is_on(self):
         self.assertTrue(sc.posting_on_from_workflow({'ok': True}))
         self.assertTrue(sc.posting_on_from_workflow(None))
+
+
+class WorkflowPassesTheToken(unittest.TestCase):
+    """The watchdog job must pass the token to its social read, with read-only permissions (23 Dec 2026)."""
+    path = os.path.join(os.path.dirname(__file__), '..', '..', '.github', 'workflows', 'video-missed-slot-watchdog.yml')
+
+    def setUp(self):
+        with open(self.path, encoding='utf-8') as f:
+            self.text = f.read()
+
+    def test_the_step_passes_the_github_token(self):
+        self.assertIn('GITHUB_TOKEN: ${{ github.token }}', self.text)
+
+    def test_the_job_is_read_only_for_contents_and_actions(self):
+        self.assertIn('permissions:\n      contents: read\n      actions: read', self.text)
 
 
 if __name__ == '__main__':

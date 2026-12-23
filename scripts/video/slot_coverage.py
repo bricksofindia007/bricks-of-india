@@ -155,7 +155,7 @@ def decide(key: str, slot_start: datetime, now_utc: datetime, facts: Facts) -> A
         return None
     if facts.posted:
         return None
-    # Posting on hold (the social workflow is switched off): the weekly social slot stays quiet (A-7, 23 Dec 2026).
+    # Posting on hold (the social workflow is switched off): the weekly social slot stays quiet (23 Dec 2026).
     if key == 'SOCIAL' and facts.posting_on is False:
         return None
 

@@ -136,8 +136,10 @@ def check_and_send(sb, key: str, now_utc: datetime, send, dry_run: bool = False)
     already = already_alerted_keys(sb, lookback_start)
     watch_from = first_run_marker(sb, now_utc, dry_run)
 
-    # One read per run, for the social slot only (A-7, 23 Dec 2026).
+    # One read per run, for the social slot only (23 Dec 2026).
     social_on = sc.posting_on_from_workflow(read_social_workflow_state()) if key == 'SOCIAL' else None
+    if key == 'SOCIAL' and social_on is False:
+        return [{'pipeline': key, 'action': 'on hold: weekly social posting is switched off (social-automation.yml is not active), so no social alert is sent'}]
 
     def facts_for(slot, end):
         facts = load_facts(sb, key, slot, end, lookback_start, now_utc)
