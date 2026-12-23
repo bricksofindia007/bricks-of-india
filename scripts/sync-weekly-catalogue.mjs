@@ -13,7 +13,7 @@ import { gunzipSync } from 'node:zlib';
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import {
-  parseCsv, pickEntries, themeNames, planWeekly, checkSource, checkLimits, countLines, RECENT_FROM_YEAR, buildWriteCalls,
+  parseCsv, pickEntries, entriesByBase, themeNames, planWeekly, checkSource, checkLimits, countLines, RECENT_FROM_YEAR, buildWriteCalls,
 } from './lib/catalogue-weekly.mjs';
 
 const SETS_URL = 'https://cdn.rebrickable.com/media/downloads/sets.csv.gz';
@@ -23,6 +23,7 @@ const CHUNK = 500;
 
 const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
 const diffFile = (process.env.DIFF_FILE ?? '').trim();
+const newFile = (process.env.NEW_MULTI_FILE ?? '').trim();
 const allowLarge = process.env.ALLOW_LARGE === 'true';
 const traffic = { downloaded: 0, read: 0, wouldWrite: 0 };
 
@@ -72,6 +73,7 @@ async function main() {
   const themeRows = parseCsv(themesText);
   if (setRows.length === 0 || themeRows.length === 0) stop('a source file is empty');
   const picked = pickEntries(setRows);
+  const entries = entriesByBase(setRows);
   const themes = themeNames(themeRows);
 
   const stored = await pageAll(() => supabase.from('sets').select('set_number').order('set_number'));
@@ -85,7 +87,7 @@ async function main() {
   if (!source.ok) stop(source.reason);
 
   const nowIso = new Date().toISOString();
-  const plan = planWeekly({ picked, themes, storedNumbers, storedRecent, nowIso });
+  const plan = planWeekly({ picked, entries, themes, storedNumbers, storedRecent, nowIso });
   const limit = checkLimits({ newCount: plan.counts.new_sets, changedCount: plan.counts.changed_sets, allowLarge });
   const writes = [...plan.newRows, ...plan.changedRows];
   const calls = buildWriteCalls(writes, CHUNK);
@@ -97,6 +99,10 @@ async function main() {
   if (dryRun && diffFile) {
     fs.writeFileSync(diffFile, JSON.stringify(plan.changedDetail, null, 1), 'utf8');
     console.log(`per-set detail saved to the given local file (${plan.changedDetail.length} sets)`);
+  }
+  if (dryRun && newFile) {
+    fs.writeFileSync(newFile, JSON.stringify(plan.newMulti, null, 1), 'utf8');
+    console.log(`new sets with more than one file entry saved to the given local file (${plan.newMulti.length} sets)`);
   }
 
   if (!limit.ok) stop(limit.reason);

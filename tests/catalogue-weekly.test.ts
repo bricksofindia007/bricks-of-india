@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  parseCsv, baseNumber, pickEntries, themeNames, toDbRow, changedColumns, planWeekly, payloadFor, buildWriteCalls,
+  parseCsv, baseNumber, pickEntries, entriesByBase, entryFor, themeNames, toDbRow, changedColumns, planWeekly, payloadFor, buildWriteCalls,
   checkSource, checkLimits, countLines, ROW_LIMIT,
 } from '../scripts/lib/catalogue-weekly.mjs';
 
@@ -83,7 +83,7 @@ describe('what is written', () => {
   });
 
   it('never plans a delete: the plan has no field for one', () => {
-    expect(Object.keys(plan).sort()).toEqual(['changedDetail', 'changedRows', 'counts', 'newRows']);
+    expect(Object.keys(plan).sort()).toEqual(['changedDetail', 'changedRows', 'counts', 'newMulti', 'newRows']);
   });
 
   it('an unchanged 2026 set is not written', () => {
@@ -226,5 +226,57 @@ describe('the dry run counts the differences per column and keeps the old and ne
       columns: { name: { old: 'Old name', new: 'New name' }, pieces: { old: 100, new: 120 } },
     });
     expect(countLines(plan, { downloaded: 1, read: 2, wouldWrite: 3 }).join('\n')).toContain('changed, column name: 1');
+  });
+});
+
+describe('a piece count of 0 means not counted yet', () => {
+  it('0 becomes empty: never sent, never a difference, so a stored count above 0 stays', () => {
+    const row = toDbRow(csv('40992-1', '2026', '158', 'Set', '0', 'https://img/x.jpg'), THEMES);
+    expect(row.pieces).toBeNull();
+    const stored = { name: 'Set', theme: 'Star Wars', year: 2026, pieces: 611, image_url: 'https://img/x.jpg', rebrickable_id: '40992-1' };
+    expect(changedColumns(row, stored)).not.toContain('pieces');
+    expect(payloadFor(row, NOW)).not.toHaveProperty('pieces');
+  });
+
+  it('a real count still counts as a difference', () => {
+    const row = toDbRow(csv('40992-1', '2026', '158', 'Set', '620', 'https://img/x.jpg'), THEMES);
+    const stored = { name: 'Set', theme: 'Star Wars', year: 2026, pieces: 611, image_url: 'https://img/x.jpg', rebrickable_id: '40992-1' };
+    expect(changedColumns(row, stored)).toEqual(['pieces']);
+  });
+});
+
+describe('a set we already hold keeps its own file entry', () => {
+  const file = [
+    csv('71051-1', '2026', '158', 'Series entry one', '100', ''),
+    csv('71051-5', '2026', '158', 'Series entry five', '120', ''),
+  ];
+  const entries = entriesByBase(file);
+  const picked = pickEntries(file);
+
+  it('uses the entry whose number is the stored catalogue number', () => {
+    expect(entryFor('71051', '71051-5', entries, picked).name).toBe('Series entry five');
+  });
+
+  it('uses the -1 entry only when the stored entry is no longer in the file', () => {
+    expect(entryFor('71051', '71051-9', entries, picked).name).toBe('Series entry one');
+  });
+
+  it('a stored set whose own entry matches is unchanged, even though the -1 entry differs', () => {
+    const stored = { name: 'Series entry five', theme: 'Star Wars', year: 2026, pieces: 120, image_url: null, rebrickable_id: '71051-5' };
+    const plan = planWeekly({ picked, entries, themes: THEMES, storedNumbers: new Set(['71051']), storedRecent: new Map([['71051', stored]]), nowIso: NOW });
+    expect(plan.changedRows).toEqual([]);
+    expect(plan.counts.unchanged_sets).toBe(1);
+  });
+});
+
+describe('new sets with more than one file entry are listed, not decided', () => {
+  it('lists every entry and the one the pick rule chose', () => {
+    const file = [csv('11111-1', '2026', '158', 'First', '10', ''), csv('11111-2', '2026', '158', 'Second', '10', '')];
+    const plan = planWeekly({ picked: pickEntries(file), entries: entriesByBase(file), themes: THEMES, storedNumbers: new Set(), storedRecent: new Map(), nowIso: NOW });
+    expect(plan.newMulti).toEqual([{
+      set_number: '11111',
+      entries: [{ rebrickable_id: '11111-1', name: 'First' }, { rebrickable_id: '11111-2', name: 'Second' }],
+      picked: '11111-1',
+    }]);
   });
 });

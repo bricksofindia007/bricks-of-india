@@ -1,7 +1,10 @@
 // Pure rules for the weekly catalogue update (scripts/sync-weekly-catalogue.mjs). No network, no database here.
 //
 // Rules:
-// - One row per set number. The entry ending -1 is preferred; otherwise the first entry in the file.
+// - One row per set number. For a new set the entry ending -1 is preferred, otherwise the first entry in the file.
+//   For a set we already hold, its own entry is used: the file entry whose number equals the stored catalogue
+//   number. The -1 rule applies only when that entry is no longer in the file.
+// - A piece count of 0 in the file means not counted yet: it is never sent and is never a difference.
 // - New sets of any year are written. Changed sets are written only when the set is from 2026 or later.
 // - updated_at is sent only with new or changed rows. Unchanged rows are not sent at all.
 // - A value that is empty in the file (name, year, piece count, picture address, theme) is never sent, so it can
@@ -47,16 +50,30 @@ export function baseNumber(setNum) {
   return String(setNum).replace(/-\d+$/, '');
 }
 
-/** One file entry per base set number: the -1 entry if there is one, else the first entry seen. */
-export function pickEntries(csvRows) {
+/** Every file entry per base set number: base -> [entry, ...] in file order. */
+export function entriesByBase(csvRows) {
   const byBase = new Map();
   for (const r of csvRows) {
     const base = baseNumber(r.set_num);
-    const isOne = /-1$/.test(r.set_num);
-    const current = byBase.get(base);
-    if (!current || (isOne && !/-1$/.test(current.set_num))) byBase.set(base, r);
+    if (!byBase.has(base)) byBase.set(base, []);
+    byBase.get(base).push(r);
   }
   return byBase;
+}
+
+/** One file entry per base set number: the -1 entry if there is one, else the first entry seen. */
+export function pickEntries(csvRows) {
+  const picked = new Map();
+  for (const [base, list] of entriesByBase(csvRows)) {
+    picked.set(base, list.find((r) => /-1$/.test(r.set_num)) ?? list[0]);
+  }
+  return picked;
+}
+
+/** The file entry for a set we already hold: the one whose number is the stored catalogue number, else the pick. */
+export function entryFor(base, storedCatalogueNumber, entries, picked) {
+  const own = (entries.get(base) ?? []).find((e) => e.set_num === storedCatalogueNumber);
+  return own ?? picked.get(base);
 }
 
 export function themeNames(themeRows) {
@@ -69,13 +86,14 @@ export function toDbRow(csv, themes) {
   const known = themes.has(themeId);
   const year = Number(csv.year);
   const pieces = Number(csv.num_parts);
+  // 0 means the piece count is not counted yet: it is treated as empty.
   return {
     set_number: baseNumber(csv.set_num),
     name: csv.name,
     theme: known ? themes.get(themeId) : null,
     themeKnown: known,
     year: Number.isFinite(year) && csv.year !== '' ? year : null,
-    pieces: Number.isFinite(pieces) && csv.num_parts !== '' ? pieces : null,
+    pieces: Number.isFinite(pieces) && pieces > 0 ? pieces : null,
     image_url: csv.img_url || null,
     rebrickable_id: csv.set_num,
   };
@@ -138,26 +156,36 @@ export function buildWriteCalls(rows, chunkSize = 500) {
  * storedRecent: Map set_number -> stored row (tracked columns) for sets from RECENT_FROM_YEAR on.
  * Returns the rows to write (new and changed) and the counts. Nothing else.
  */
-export function planWeekly({ picked, themes, storedNumbers, storedRecent, nowIso }) {
+export function planWeekly({ picked, entries = new Map([...picked].map(([b, c]) => [b, [c]])), themes, storedNumbers, storedRecent, nowIso }) {
   const newRows = [];
   const changedRows = [];
   const changedDetail = [];
+  const newMulti = [];
   const diffByColumn = Object.fromEntries(TRACKED.map((c) => [c, 0]));
   let outOfScope = 0;
   let unchanged = 0;
   for (const [base, csv] of picked) {
-    const row = toDbRow(csv, themes);
     if (!storedNumbers.has(base)) {
-      newRows.push(payloadFor(row, nowIso));
+      const list = entries.get(base) ?? [];
+      if (list.length > 1) {
+        newMulti.push({
+          set_number: base,
+          entries: list.map((e) => ({ rebrickable_id: e.set_num, name: e.name })),
+          picked: csv.set_num,
+        });
+      }
+      newRows.push(payloadFor(toDbRow(csv, themes), nowIso));
       continue;
     }
     const stored = storedRecent.get(base);
-    const recentInFile = row.year !== null && row.year >= RECENT_FROM_YEAR;
+    const recentInFile = toDbRow(csv, themes).year >= RECENT_FROM_YEAR;
     if (!stored) {
       // Stored with a year before RECENT_FROM_YEAR: outside the rule for changes. Left alone.
       if (recentInFile) outOfScope += 1; else unchanged += 1;
       continue;
     }
+    const own = entryFor(base, stored.rebrickable_id, entries, picked);
+    const row = toDbRow(own, themes);
     const diff = changedColumns(row, stored);
     if (diff.length === 0) { unchanged += 1; continue; }
     for (const col of diff) diffByColumn[col] += 1;
@@ -171,6 +199,7 @@ export function planWeekly({ picked, themes, storedNumbers, storedRecent, nowIso
     newRows,
     changedRows,
     changedDetail,
+    newMulti,
     counts: {
       file_sets: picked.size,
       stored_sets: storedNumbers.size,
