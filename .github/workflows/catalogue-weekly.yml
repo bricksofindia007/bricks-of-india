@@ -1,7 +1,6 @@
 name: Weekly catalogue update (started by hand)
 
-# No schedule yet. The owner-approved weekly update is started by hand: first a dry run (counts only), then one real run
-# on Chat's word, then the schedule. The full catalogue sync (sync-catalogue.yml) stays in the repository, switched off.
+# Started by hand. A dry run prints counts and writes nothing.
 on:
   workflow_dispatch:
     inputs:

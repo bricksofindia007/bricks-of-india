@@ -1,16 +1,19 @@
 /**
- * Weekly catalogue update, started by hand (no schedule yet). Source: the public sets file and themes file.
- * No pages. Writes only new sets (any year) and changed sets from 2026 on. See scripts/lib/catalogue-weekly.mjs.
+ * Weekly catalogue update. Source: the public sets file and themes file; no pages.
+ * Writes only new sets (any year) and changed sets from 2026 on. See scripts/lib/catalogue-weekly.mjs.
  *
  * Environment:
  *   NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  (the key is used for writes only; a dry run never writes)
  *   DRY_RUN            'true' (default) prints counts only; 'false' writes
  *   ALLOW_LARGE        'true' lets a run add or change more than the row limit
+ *   DIFF_FILE          optional local path: a dry run saves the old and new value per column of each changed set there
+ *                      (a private file for review; the workflow does not set it)
  */
 import { gunzipSync } from 'node:zlib';
+import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import {
-  parseCsv, pickEntries, themeNames, planWeekly, checkSource, checkLimits, countLines, RECENT_FROM_YEAR,
+  parseCsv, pickEntries, themeNames, planWeekly, checkSource, checkLimits, countLines, RECENT_FROM_YEAR, buildWriteCalls,
 } from './lib/catalogue-weekly.mjs';
 
 const SETS_URL = 'https://cdn.rebrickable.com/media/downloads/sets.csv.gz';
@@ -19,6 +22,7 @@ const PAGE = 1000;
 const CHUNK = 500;
 
 const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+const diffFile = (process.env.DIFF_FILE ?? '').trim();
 const allowLarge = process.env.ALLOW_LARGE === 'true';
 const traffic = { downloaded: 0, read: 0, wouldWrite: 0 };
 
@@ -84,10 +88,16 @@ async function main() {
   const plan = planWeekly({ picked, themes, storedNumbers, storedRecent, nowIso });
   const limit = checkLimits({ newCount: plan.counts.new_sets, changedCount: plan.counts.changed_sets, allowLarge });
   const writes = [...plan.newRows, ...plan.changedRows];
+  const calls = buildWriteCalls(writes, CHUNK);
   traffic.wouldWrite = JSON.stringify(writes).length;
 
   for (const line of countLines(plan, traffic)) console.log(line);
+  console.log(`database calls for the writes: ${calls.length}`);
   console.log(`total bytes this run (downloads and reads): ${traffic.downloaded + traffic.read}`);
+  if (dryRun && diffFile) {
+    fs.writeFileSync(diffFile, JSON.stringify(plan.changedDetail, null, 1), 'utf8');
+    console.log(`per-set detail saved to the given local file (${plan.changedDetail.length} sets)`);
+  }
 
   if (!limit.ok) stop(limit.reason);
   if (dryRun) {
@@ -96,11 +106,10 @@ async function main() {
   }
 
   let written = 0;
-  for (let i = 0; i < writes.length; i += CHUNK) {
-    const part = writes.slice(i, i + CHUNK);
-    const { error } = await supabase.from('sets').upsert(part, { onConflict: 'set_number', defaultToNull: false });
+  for (const call of calls) {
+    const { error } = await supabase.from('sets').upsert(call.rows, { onConflict: 'set_number', defaultToNull: false });
     if (error) stop(`database write failed after ${written} rows: ${error.message}`);
-    written += part.length;
+    written += call.rows.length;
   }
   console.log(`written: ${written} rows`);
 }

@@ -4,8 +4,10 @@
 // - One row per set number. The entry ending -1 is preferred; otherwise the first entry in the file.
 // - New sets of any year are written. Changed sets are written only when the set is from 2026 or later.
 // - updated_at is sent only with new or changed rows. Unchanged rows are not sent at all.
-// - No price column is ever in a payload. A theme that is not in the file never overwrites a stored theme.
-// - Nothing is deleted. Nothing is written for a set outside the rules above.
+// - A value that is empty in the file (name, year, piece count, picture address, theme) is never sent, so it can
+//   never replace a stored value. A theme that is not in the file is never sent either.
+// - Rows that send different columns are never written in the same database call.
+// - No price column is ever in a payload. Nothing is deleted. Nothing is written outside the rules above.
 // - The run stops before any write when the source is too small, or when a run would add or change more than
 //   the limit (unless the manual input allows it).
 
@@ -79,26 +81,55 @@ export function toDbRow(csv, themes) {
   };
 }
 
-// Stored and incoming values are compared as text, so year 2020 (number) equals "2020" (text); null equals null.
+// Stored and incoming values are compared as text, so year 2020 (number) equals "2020" (text).
 function sameValue(a, b) {
-  const aNull = a === null || a === undefined;
-  const bNull = b === null || b === undefined;
-  if (aNull || bNull) return aNull && bNull;
   return String(a) === String(b);
 }
 
-/** Columns that differ between the incoming row and the stored row. A theme that is not known is not compared. */
+function isEmpty(v) {
+  return v === null || v === undefined || v === '';
+}
+
+/** Columns that differ. An empty or unknown incoming value is not a difference: it is never sent. */
 export function changedColumns(incoming, stored) {
   return TRACKED.filter((col) => {
     if (col === 'theme' && !incoming.themeKnown) return false;
+    if (isEmpty(incoming[col])) return false;
     return !sameValue(incoming[col], stored[col]);
   });
 }
 
-function payloadFor(row, nowIso) {
-  const { themeKnown, ...columns } = row;
-  if (!themeKnown) delete columns.theme;
-  return { ...columns, updated_at: nowIso };
+/** The columns to send for one row: only the values that are present, the theme only when it is known. */
+export function payloadFor(row, nowIso) {
+  /** @type {Record<string, any>} */
+  const out = { set_number: row.set_number, rebrickable_id: row.rebrickable_id };
+  for (const col of ['name', 'year', 'pieces', 'image_url']) {
+    if (!isEmpty(row[col])) out[col] = row[col];
+  }
+  if (row.themeKnown) out.theme = row.theme;
+  out.updated_at = nowIso;
+  return out;
+}
+
+/**
+ * Groups rows into database calls by their column list. Each call holds rows with the same columns only, so a
+ * column that one row does not send is never filled in by the library for the others.
+ */
+export function buildWriteCalls(rows, chunkSize = 500) {
+  const groups = new Map();
+  for (const r of rows) {
+    const columns = Object.keys(r).sort();
+    const key = columns.join(',');
+    if (!groups.has(key)) groups.set(key, { columns, rows: [] });
+    groups.get(key).rows.push(r);
+  }
+  const calls = [];
+  for (const g of groups.values()) {
+    for (let i = 0; i < g.rows.length; i += chunkSize) {
+      calls.push({ columns: g.columns, rows: g.rows.slice(i, i + chunkSize) });
+    }
+  }
+  return calls;
 }
 
 /**
@@ -110,6 +141,8 @@ function payloadFor(row, nowIso) {
 export function planWeekly({ picked, themes, storedNumbers, storedRecent, nowIso }) {
   const newRows = [];
   const changedRows = [];
+  const changedDetail = [];
+  const diffByColumn = Object.fromEntries(TRACKED.map((c) => [c, 0]));
   let outOfScope = 0;
   let unchanged = 0;
   for (const [base, csv] of picked) {
@@ -127,11 +160,17 @@ export function planWeekly({ picked, themes, storedNumbers, storedRecent, nowIso
     }
     const diff = changedColumns(row, stored);
     if (diff.length === 0) { unchanged += 1; continue; }
+    for (const col of diff) diffByColumn[col] += 1;
     changedRows.push(payloadFor(row, nowIso));
+    changedDetail.push({
+      set_number: row.set_number,
+      columns: Object.fromEntries(diff.map((col) => [col, { old: stored[col] ?? null, new: row[col] ?? null }])),
+    });
   }
   return {
     newRows,
     changedRows,
+    changedDetail,
     counts: {
       file_sets: picked.size,
       stored_sets: storedNumbers.size,
@@ -139,6 +178,7 @@ export function planWeekly({ picked, themes, storedNumbers, storedRecent, nowIso
       changed_sets: changedRows.length,
       unchanged_sets: unchanged,
       out_of_scope: outOfScope,
+      changed_by_column: diffByColumn,
     },
   };
 }
@@ -168,6 +208,7 @@ export function countLines(plan, traffic) {
     `stored sets: ${c.stored_sets}`,
     `new sets: ${c.new_sets}`,
     `changed sets (2026 on): ${c.changed_sets}`,
+    ...TRACKED.map((col) => `  changed, column ${col}: ${c.changed_by_column[col]}`),
     `unchanged sets: ${c.unchanged_sets}`,
     `out of scope: ${c.out_of_scope}`,
     `bytes downloaded: ${traffic.downloaded}`,

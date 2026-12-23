@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  parseCsv, baseNumber, pickEntries, themeNames, toDbRow, changedColumns, planWeekly,
+  parseCsv, baseNumber, pickEntries, themeNames, toDbRow, changedColumns, planWeekly, payloadFor, buildWriteCalls,
   checkSource, checkLimits, countLines, ROW_LIMIT,
 } from '../scripts/lib/catalogue-weekly.mjs';
 
@@ -83,7 +83,7 @@ describe('what is written', () => {
   });
 
   it('never plans a delete: the plan has no field for one', () => {
-    expect(Object.keys(plan).sort()).toEqual(['changedRows', 'counts', 'newRows']);
+    expect(Object.keys(plan).sort()).toEqual(['changedDetail', 'changedRows', 'counts', 'newRows']);
   });
 
   it('an unchanged 2026 set is not written', () => {
@@ -155,5 +155,76 @@ describe('the dry run prints counts only', () => {
     const lines = countLines(plan, { downloaded: 10, read: 20, wouldWrite: 30 });
     expect(lines.join('\n')).not.toContain('Secret Castle Name');
     for (const l of lines) expect(l).toMatch(/: \d+$/);
+  });
+});
+
+describe('writes are grouped by column list, so a theme is never sent as empty to a row without one', () => {
+  const withTheme = { set_number: '1', rebrickable_id: '1-1', name: 'A', theme: 'Star Wars', themeKnown: true, year: 2026, updated_at: NOW };
+  const withoutTheme = { set_number: '2', rebrickable_id: '2-1', name: 'B', year: 2026, updated_at: NOW };
+
+  it('a call never mixes a row that sends a theme with a row that does not', () => {
+    const calls = buildWriteCalls([withTheme, withoutTheme]);
+    expect(calls.length).toBe(2);
+    for (const call of calls) {
+      const hasTheme = call.columns.includes('theme');
+      for (const row of call.rows) expect(Object.keys(row).includes('theme')).toBe(hasTheme);
+    }
+  });
+
+  it('the call itself lists the columns: no theme column in a call for rows without one', () => {
+    const calls = buildWriteCalls([withoutTheme]);
+    expect(calls[0].columns).not.toContain('theme');
+    expect(calls[0].columns).toEqual(['name', 'rebrickable_id', 'set_number', 'updated_at', 'year']);
+  });
+
+  it('every row in a call has exactly the call\'s columns', () => {
+    const rows = [withTheme, withoutTheme, { ...withTheme, set_number: '3', rebrickable_id: '3-1' }];
+    for (const call of buildWriteCalls(rows)) {
+      for (const row of call.rows) expect(Object.keys(row).sort()).toEqual(call.columns);
+    }
+  });
+
+  it('splits a long group into calls of the chunk size', () => {
+    const rows: Record<string, unknown>[] = Array.from({ length: 1201 }, (_, i) => ({ set_number: String(i), rebrickable_id: `${i}-1`, updated_at: NOW }));
+    const calls = buildWriteCalls(rows, 500);
+    expect(calls.map((c) => c.rows.length)).toEqual([500, 500, 201]);
+  });
+});
+
+describe('an empty value in the file never replaces a stored value', () => {
+  const stored = { name: 'Old name', theme: 'Star Wars', year: 2026, pieces: 100, image_url: 'https://img/old.jpg', rebrickable_id: '75192-1' };
+
+  it('an empty name, year, piece count or picture is not sent', () => {
+    const row = toDbRow(csv('75192-1', '', '158', '', '', ''), THEMES);
+    const payload = payloadFor(row, NOW);
+    expect(payload).not.toHaveProperty('name');
+    expect(payload).not.toHaveProperty('year');
+    expect(payload).not.toHaveProperty('pieces');
+    expect(payload).not.toHaveProperty('image_url');
+  });
+
+  it('an empty value is not counted as a change', () => {
+    const row = toDbRow(csv('75192-1', '2026', '158', '', '', ''), THEMES);
+    expect(changedColumns(row, stored)).toEqual([]);
+  });
+
+  it('a set with only an empty value differing is left unchanged in the plan', () => {
+    const picked = pickEntries([csv('75192-1', '2026', '158', '', '100', 'https://img/old.jpg')]);
+    const plan = planWeekly({ picked, themes: THEMES, storedNumbers: new Set(['75192']), storedRecent: new Map([['75192', stored]]), nowIso: NOW });
+    expect(plan.changedRows).toEqual([]);
+  });
+});
+
+describe('the dry run counts the differences per column and keeps the old and new values', () => {
+  it('counts each changed column and gives the old and new value per set', () => {
+    const picked = pickEntries([csv('75192-1', '2026', '158', 'New name', '120', 'https://img/old.jpg')]);
+    const stored = new Map([['75192', { set_number: '75192', name: 'Old name', theme: 'Star Wars', year: 2026, pieces: 100, image_url: 'https://img/old.jpg', rebrickable_id: '75192-1' }]]);
+    const plan = planWeekly({ picked, themes: THEMES, storedNumbers: new Set(['75192']), storedRecent: stored, nowIso: NOW });
+    expect(plan.counts.changed_by_column).toMatchObject({ name: 1, pieces: 1, theme: 0, year: 0 });
+    expect(plan.changedDetail[0]).toEqual({
+      set_number: '75192',
+      columns: { name: { old: 'Old name', new: 'New name' }, pieces: { old: 100, new: 120 } },
+    });
+    expect(countLines(plan, { downloaded: 1, read: 2, wouldWrite: 3 }).join('\n')).toContain('changed, column name: 1');
   });
 });
