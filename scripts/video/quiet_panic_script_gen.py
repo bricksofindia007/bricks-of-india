@@ -594,7 +594,7 @@ def _load_trimmed_codex() -> str:
     return TRIMMED_CODEX_PATH.read_text(encoding='utf-8')
 
 
-SYSTEM_PROMPT_TEMPLATE = """You are the script-writing engine for Bricks of India's "Quiet Panic" \
+_SYSTEM_PROMPT_TEMPLATE_PUBLIC = """You are the script-writing engine for Bricks of India's "Quiet Panic" \
 short-video format on Instagram Reels / YouTube Shorts.
 
 Below is BOI_Codex_v2.md, the site's full brand-voice document (the \
@@ -624,6 +624,11 @@ segments total, 3-4 with voice:true (following the rule above), the last \
 voice:true segment being the verdict line.
 
 G19: """ + G19_RULE.replace('{', '{{').replace('}', '}}')
+
+import sys as _sys_qp
+_sys_qp.path.insert(0, str(Path(__file__).resolve().parent))
+from private_values import load_text as _load_text_qp
+SYSTEM_PROMPT_TEMPLATE = _load_text_qp('BOI_QUIET_PANIC_PROMPT_PATH', _SYSTEM_PROMPT_TEMPLATE_PUBLIC)
 
 
 def _build_reference_block() -> str:

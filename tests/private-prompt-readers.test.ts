@@ -1,0 +1,81 @@
+import { describe, it, expect } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const ROOT = process.cwd();
+const dir = mkdtempSync(join(tmpdir(), 'prompt-readers-'));
+
+function py(cwd: string, code: string, env: Record<string, string>) {
+  return spawnSync('python', ['-c', code], {
+    cwd: join(ROOT, cwd),
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...env },
+    encoding: 'utf8',
+  });
+}
+
+function fileWith(name: string, text: string): string {
+  const p = join(dir, name);
+  writeFileSync(p, text, 'utf8');
+  return p;
+}
+
+const readers = [
+  { cwd: 'scripts/video', mod: 'prompts', attr: 'SYSTEM_PROMPT', env: 'BOI_VIDEO_PROMPT_PATH', starts: 'You write video scripts' },
+  { cwd: 'scripts/video', mod: 'quiet_panic_script_gen', attr: 'SYSTEM_PROMPT_TEMPLATE', env: 'BOI_QUIET_PANIC_PROMPT_PATH', starts: 'You are the script-writing engine' },
+  { cwd: 'social-automation', mod: 'caption_writer', attr: 'SYSTEM_PROMPT', env: 'BOI_SOCIAL_PROMPT_PATH', starts: 'You are the content writer' },
+];
+
+describe('prompts read from a private file when the variable is set', () => {
+  for (const r of readers) {
+    it(`${r.mod}: unset uses today's text`, () => {
+      const res = py(r.cwd, `import ${r.mod} as m; print(m.${r.attr})`, {});
+      expect(res.status).toBe(0);
+      expect(res.stdout).toContain(r.starts);
+    });
+    it(`${r.mod}: set to a readable file uses that file's text`, () => {
+      const f = fileWith(`${r.mod}.txt`, 'PRIVATE TEXT {x}\n');
+      const res = py(r.cwd, `import ${r.mod} as m; print(m.${r.attr}, end='')`, { [r.env]: f });
+      expect(res.status).toBe(0);
+      expect(res.stdout.replace(/\r\n/g, '\n')).toBe('PRIVATE TEXT {x}\n');
+    });
+    it(`${r.mod}: a set path that is missing stops with the fixed line`, () => {
+      const res = py(r.cwd, `import ${r.mod}`, { [r.env]: join(dir, 'missing.txt') });
+      expect(res.status).not.toBe(0);
+      expect(res.stderr).toContain(`${r.env} is set but its file cannot be read; stopped`);
+    });
+  }
+});
+
+describe('thresholds read from a private file when the variable is set', () => {
+  it('gates opener threshold: unset 0.85; file 0.5 used; out of range stops', () => {
+    expect(py('scripts/video', 'import gates; print(gates.OPENER_SIMILARITY_THRESHOLD)', {}).stdout.trim()).toBe('0.85');
+    const ok = fileWith('opener.txt', '0.5');
+    expect(py('scripts/video', 'import gates; print(gates.OPENER_SIMILARITY_THRESHOLD)', { BOI_OPENER_THRESHOLD_PATH: ok }).stdout.trim()).toBe('0.5');
+    const bad = fileWith('opener-bad.txt', '7');
+    const res = py('scripts/video', 'import gates', { BOI_OPENER_THRESHOLD_PATH: bad });
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toContain('out of range; stopped');
+  });
+
+  it('rework escalation threshold: unset 2; file 3 used; not a whole number stops', () => {
+    expect(py('scripts/video', 'import rework_quiet_panic as r; print(r.ESCALATION_THRESHOLD)', {}).stdout.trim()).toBe('2');
+    const ok = fileWith('esc.txt', '3');
+    expect(py('scripts/video', 'import rework_quiet_panic as r; print(r.ESCALATION_THRESHOLD)', { BOI_ESCALATION_THRESHOLD_PATH: ok }).stdout.trim()).toBe('3');
+    const bad = fileWith('esc-bad.txt', '2.5');
+    const res = py('scripts/video', 'import rework_quiet_panic', { BOI_ESCALATION_THRESHOLD_PATH: bad });
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toContain('not a readable number; stopped');
+  });
+
+  it('deal threshold: unset 0.30; file 0.2 used; missing file stops', () => {
+    expect(py('social-automation', 'import social_deals as s; print(s.THRESHOLD)', {}).stdout.trim()).toBe('0.3');
+    const ok = fileWith('deal.txt', '0.2');
+    expect(py('social-automation', 'import social_deals as s; print(s.THRESHOLD)', { BOI_DEAL_THRESHOLD_PATH: ok }).stdout.trim()).toBe('0.2');
+    const res = py('social-automation', 'import social_deals', { BOI_DEAL_THRESHOLD_PATH: join(dir, 'nope.txt') });
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toContain('BOI_DEAL_THRESHOLD_PATH is set but');
+    expect(res.stderr).toContain('; stopped');
+  });
+});
