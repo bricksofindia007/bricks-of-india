@@ -19,7 +19,7 @@ export default function MyPage() {
   return (
     <main className="max-w-6xl mx-auto px-4 py-8">
       <h1 className="font-heading text-dark text-4xl mb-2">My Collection</h1>
-      <p className="text-sm text-gray-500 mb-6">Saved on this device only. Clearing your browser data clears these lists. <Link href="/wishlist" className="underline">Wishlist page</Link></p>
+      <p className="text-sm text-gray-500 mb-6">Saved on this device only. Clearing your browser data clears these lists. <Link href="/wishlist" className="underline">My Wishlist</Link></p>
       <MyCollection />
     </main>
   );

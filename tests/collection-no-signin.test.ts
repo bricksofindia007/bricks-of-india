@@ -42,7 +42,7 @@ describe('C4 and C5: the wishlist card moves a set in one step; the empty states
   it('"I own this now" moves the set: the collection write, then the wishlist removal, and not when the shelf is full', () => {
     expect(page).toMatch(/I own this now/);
     expect(page).toMatch(/const ownWishSet = /);
-    expect(page).toMatch(/status === 'limit'\) return;/);
+    expect(page).toMatch(/setOwnNote\(VOICE\.limitReached\)/);
     expect(page).toMatch(/removeFromWish\(w\.set\);/);
   });
   it('an empty wishlist links to Deals and Sets', () => {
@@ -62,5 +62,11 @@ describe('C6: the Brick Portfolio tile leads to My Collection and is no longer s
     expect(block).toMatch(/href: "\/my"/);
     expect(block).toMatch(/status: "live"/);
     expect(block).not.toMatch(/coming_soon/);
+  });
+});
+
+describe('the shared wishlist page keeps no My Collection link (order 38, C3 fix)', () => {
+  it('a shared list does not offer the visitor their own collection', () => {
+    expect(read('src/app/wishlist/[sets]/page.tsx')).not.toMatch(/My Collection/);
   });
 });
