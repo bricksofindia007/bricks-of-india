@@ -18,6 +18,18 @@ for (const [name, impl] of [['site helper', { readPageText, readPageJson }], ['s
       expect(await impl.readPageText(new Response('<p>hello</p>'))).toBe('<p>hello</p>');
     });
 
+    it('drops a leading byte-order mark, as res.text() does', async () => {
+      const bom = '\uFEFF<rss><channel/></rss>';
+      const out = await impl.readPageText(new Response(bom));
+      expect(out.charCodeAt(0)).not.toBe(0xfeff);
+      expect(out).toBe('<rss><channel/></rss>');
+    });
+
+    it('drops a byte-order mark in a JSON feed, so JSON.parse works', async () => {
+      const bytes = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('{"ok":true}')]);
+      expect(await impl.readPageJson(new Response(bytes))).toEqual({ ok: true });
+    });
+
     it('reads a JSON body', async () => {
       expect(await impl.readPageJson(new Response('{"a":1}'))).toEqual({ a: 1 });
     });

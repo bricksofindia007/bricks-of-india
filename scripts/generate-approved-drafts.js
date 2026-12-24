@@ -1,5 +1,5 @@
-const { readPageText, readPageJson } = require('./lib/page-read.cjs');
 'use strict';
+const { readPageText, readPageJson } = require('./lib/page-read.cjs');
 /**
  * RADAR-04 (batch) — Generate article bodies for all approved pending_drafts
  * that have no draft_body yet.

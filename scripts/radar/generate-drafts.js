@@ -1,5 +1,5 @@
-const { readPageText } = require('../lib/page-read.cjs');
 'use strict';
+const { readPageText } = require('../lib/page-read.cjs');
 /**
  * RADAR-04 — Pipeline drafter
  *

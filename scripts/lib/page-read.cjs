@@ -17,7 +17,8 @@ async function readPageText(res, { maxBytes = MAX_BYTES, timeoutMs = TIME_LIMIT_
   if (!res.body) return '';
   const reader = res.body.getReader();
   const deadline = Date.now() + timeoutMs;
-  const chunks = [];
+  const decoder = new TextDecoder('utf-8');
+  let text = '';
   let total = 0;
   for (;;) {
     const remaining = deadline - Date.now();
@@ -26,9 +27,9 @@ async function readPageText(res, { maxBytes = MAX_BYTES, timeoutMs = TIME_LIMIT_
     if (done) break;
     total += value.byteLength;
     if (total > maxBytes) { await reader.cancel(); throw new Error('page is over the size limit; stopped reading'); }
-    chunks.push(Buffer.from(value));
+    text += decoder.decode(value, { stream: true });
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return text + decoder.decode();
 }
 
 async function readPageJson(res, options) {
