@@ -1,0 +1,60 @@
+name: Drafting text: real build check (build only, no deploy)
+
+# Test workflow for ORDER 36 Amendment 24 item 3. Started by hand on one branch. It builds the site the way the
+# pull request's own check does (local Supabase stub, never production), with the PRIVATE drafting text written in,
+# then runs the drafting-text check on the browser files. Nothing is deployed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL:       http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY:  ci-stub
+      SUPABASE_SERVICE_ROLE_KEY:      ci-stub
+      NEXT_PUBLIC_SITE_URL:           https://bricksofindia.com
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+
+      - name: Fetch the private drafting text (pinned, names only)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 24bd606fbfc78199ffe409e3bb95520ae61a6ac9 prompts/drafting-text.ts
+          test -s "$RUNNER_TEMP/boi-jobs-files/prompts/drafting-text.ts" && echo "private drafting text fetched"
+
+      - name: Write the private drafting text into the build
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/write-drafting-text.mjs
+
+      - name: Start Supabase stub (build never touches production)
+        run: |
+          nohup node scripts/ci/supabase-stub.mjs > /tmp/supabase-stub.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf -o /dev/null http://127.0.0.1:54321/rest/v1/health && break; sleep 0.5; done
+          curl -sf -o /dev/null http://127.0.0.1:54321/rest/v1/health && echo "stub up"
+
+      - name: Build
+        env:
+          REVALIDATE_AUDIT: '1'
+        run: npm run build
+
+      - name: Drafting text check on the browser files (counts only)
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/check-drafting-text.mjs .next/static
+
+      - name: Proof the server build holds the private text (counts only, expected above zero)
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/check-drafting-text.mjs .next/server || true
