@@ -38,7 +38,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
           ALLOW_LARGE: ${{ inputs.allow_large && 'true' || 'false' }}
         run: node scripts/sync-weekly-catalogue.mjs
-      # Last step (Amendment 23): list prices against the current full price. Dry run only: prints counts and
+      # Last step: list prices against the current full price. Dry run only: prints counts and
       # writes nothing to the database. A stop (too few matches, or an empty store list) makes the run red.
       - name: Check saved list prices (dry run, counts only)
         env:

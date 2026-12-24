@@ -3,7 +3,7 @@
 // listed for Chat and not written. Unverified sets and sets with no current full price are skipped.
 // store_prices.set_id holds the SET NUMBER (text), not the internal sets.id, so prices are matched by set_number.
 export const MAX_CORRECTION = 0.15;
-export const MIN_MATCH_SHARE = 1 / 3; // of ALL verified sets (Amendment 23): today 505 of 839
+export const MIN_MATCH_SHARE = 1 / 3; // of ALL verified sets (today 505 of 839)
 
 /** Full price for a store row: compare_at_price_inr, or price_inr when compare_at is empty. */
 export function fullPriceOf(row) {
