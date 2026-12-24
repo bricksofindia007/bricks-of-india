@@ -71,7 +71,8 @@ async function measure(path: string): Promise<{ status: number; seconds: number 
     const c = ROUTE_CADENCE[route];
     if (c === undefined) { rows.push({ route, kind: '?', intended: 'MISSING from route-cadence.ts', effective: '-', ok: false }); continue; }
     // Export-checked routes take this branch too: /wishlist/[sets] has no generateStaticParams, so it is not in dynamicRoutes.
-    if (isrParams.has(route) || EXPORT_CHECKED_ROUTES[route]) {
+    // A per-param route that is static by design is checked from the build's own record below, like any other static page.
+    if ((isrParams.has(route) && !(c === STATIC && built.has(route))) || EXPORT_CHECKED_ROUTES[route]) {
       const parts: (undefined | 'priced' | 'unpriced')[] = typeof c === 'object' ? ['priced', 'unpriced'] : [undefined];
       for (const part of parts) {
         const key = part ? `${route}#${part}` : route;

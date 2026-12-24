@@ -59,20 +59,18 @@ GROQ_API_KEY = get_secret('GROQ_API_KEY')
 CEREBRAS_API_KEY = get_secret('CEREBRAS_API_KEY')
 
 # Condensed, voice-only extract (not the full BOI_Codex_v2.md) -- see
-# docs/codex/BOI_Codex_v2_qp_condensed.md's header for the full rationale
+# the condensed codex's header (the private copy) for the full rationale
 # and exactly what was kept/cut. Added 2026-08-19: the full codex (~9,573
 # est. tokens) was the confirmed dominant driver of Cerebras token cost for
 # this pipeline, most of it article-format mechanics VID-QP's own gates
 # never check (India Paragraph, affiliate codes, article lint gates, etc.).
-CODEX_PATH = BASE_DIR.parent.parent / 'docs' / 'codex' / 'BOI_Codex_v2_qp_condensed.md'
 
 # Groq-fallback-path-only codex, added 2026-08-22 (qwen rollout). The full
-# CODEX_PATH document above exceeds Groq's free-tier 8,000 TPM cap (confirmed
+# condensed codex document above exceeds Groq's free-tier 8,000 TPM cap (confirmed
 # live, 413 on every model tried) -- this trimmed copy is used ONLY when
 # _call_groq() is the active provider; Gemini's primary call always uses the
-# full, untrimmed codex. See TRIMMED_CODEX_PATH's own file header for the
+# full, untrimmed codex. See the trimmed codex's own file header for the
 # real trim rationale and provenance.
-TRIMMED_CODEX_PATH = BASE_DIR.parent.parent / 'docs' / 'codex' / 'BOI_Codex_v2_qp_trimmed.md'
 
 # Same rate-limiter shape as engine.py's _gemini_pace() -- duplicated
 # constant/logic, not imported, per this format's standing isolation
@@ -321,156 +319,6 @@ def check_caption_length_budget(segments: list) -> dict:
     return {'pass': False, 'detail': detail, 'estimated_total': estimated_total, 'segments': segment_breakdown}
 
 
-_PERSONA_RULES_PUBLIC = """
-PERSONA: "The Overly Serious Whisperer" -- series banner "The Quiet Panic".
-
-Core rule: grandiosity of DELIVERY, not vocabulary. Simple, common
-Indian-English/Hinglish words only -- no words that need a dictionary
-(nothing like "hubris", "quintessential", "juxtaposition", "paradigm",
-"grandiloquent"). The joke is museum-tour gravitas applied to a toy, at
-whisper volume, using words everyone already knows.
-
-Three script-writing rules:
-1. Never break whisper for the punchline -- tone stays constant, the words
-   do the work.
-2. Treat an ordinary toy purchase like a monumental, weighty decision,
-   every time.
-3. Price is a punchline PROP for comparison, never a financial verdict.
-
-VERDICT RULE (hard gate, never a real judgment call): always resolves to
-"Verdict: buy it." (that exact phrase, verbatim, unmodified), followed by
-an absurd, ideally set-specific reason. Try a themed pun first; if nothing
-strong and set-specific comes to mind, fall back to one of:
-- "Your weekends are overrated anyway."
-- "Retirement is a myth invented by people who don't collect LEGO."
-- "Financial advisors are just wallets with trust issues."
-- "Diwali bonus exists for exactly this kind of regret."
-- "Some questions don't need answers."
-
-PRICE-TIER COMPARISON BANK -- pick the device matching the set's actual
-price, proportionality matters (a comparison true at one price tier reads
-as nonsense at another):
-- Low (~Rs.1,000-4,000): a single small everyday spend -- one Swiggy
-  order, one movie ticket, one coffee-shop visit.
-- Mid (~Rs.5,000-15,000): a recurring monthly cost -- a full month of
-  Swiggy, a month's phone EMI.
-- High (~Rs.15,000-40,000): a trip or significant one-off -- a Goa round
-  trip, a flight.
-- Very high (Rs.40,000+): life-event scale -- a shagun envelope, a
-  wedding-season expense.
-
-OPENING-LINE VARIETY: "This is not a [object]." is one available device,
-NOT the default opener every time. Vary the opening structure across
-scripts -- some open on the price, some on a piece-count fact, some on a
-direct comparison, some on the "this is not a X" device only when it
-genuinely fits (e.g. a flagship set where the grandiosity lands hardest).
-
-OPENER QUALITY (added 2026-08-01 -- "Epic clash." as an opener for a
-vs.-fight set is a flat restatement of the premise, not a joke): a generic
-single-clause opener that just states what the set literally is is NOT
-the signature move -- it's describing the box, not doing the format's
-actual joke. Every opener should attempt the core device instead: an
-ordinary object measured against something absurdly OVERSIZED or
-CONSEQUENTIAL. Same scale-jump as the reference scripts' openers -- RB20's
-"Two hundred fifty one pieces. This is a Formula One team's marketing
-budget... on your coffee table" (a toy vs. an entire team's budget) or
-WALL-E's "Two robots. One wasteland. Zero people asking if you're single"
-(an absurd escalation from robot to your love life), not a restatement
-like "Two robots fighting." If the opening line doesn't reach for that
-oversized comparison, it isn't doing the joke yet -- vary the STRUCTURE
-per OPENING-LINE VARIETY above, but never drop the scale-jump itself.
-
-CONCRETE-DETAIL RULE (added 2026-07-31 -- generic phrasing keeps slipping
-in): every line, voice:true or voice:false, must anchor in something
-CONCRETE and SPECIFIC -- a real comparison, a real cultural reference, a
-real physical detail about the set. Do NOT reach for abstract inspirational
-or stock-marketing phrasing. Banned-style constructions (illustrative, not
-exhaustive -- if a line could be pasted onto a completely different set
-unchanged, it's too generic): "a monument to [X]", "reaching for your
-dreams", "assembling the [character]", "a testament to [X]", "a symbol of
-[X]", "an ode to [X]", anything of the shape "[abstract noun] of [abstract
-noun]". Compare: "Assembling the incredible Hulk" (generic, could describe
-any Hulk set) vs. "Two hundred fifty one pieces. This is a Formula One
-team's marketing budget... on your coffee table" (specific -- exact piece
-count, a real-world comparison anchored to THIS set's actual theme). Every
-line should read like it was written for this exact set, not a template
-with the set name dropped in.
-
-SEGMENT-COUNT / WORD-BUDGET RULE (calibrated from real render data --
-telegraphic word-compression was tried and rejected, it broke delivery
-cadence and read as choppy rather than deadpan; do NOT compress wording to
-hit a duration target):
-- Total 8 segments in the script.
-- Exactly 3-4 of them carry voice (voice:true): the opening hook, one
-  strong mid-script beat, optionally one more, and the closer (always
-  "Verdict: buy it." plus its reason). Write these at FULL, natural,
-  uncompressed wording -- never shortened for pacing.
-- The remaining segments are voice:false -- no spoken line for TTS, the
-  segment's audio is entirely its sfx_tag cue. Still give each a "text"
-  string (this becomes the burned-in caption, at full original wording --
-  captions aren't TTS-bound, so they don't need to shrink either).
-- WORD CAPS BELOW APPLY ONLY TO voice:true SEGMENTS (clarified 2026-07-31
-  -- this was ambiguous before and nearby caps were bleeding into caption
-  quality). voice:false captions have no WORD-count constraint -- their
-  timing comes from the SFX asset's native length / reading-speed floor,
-  never from word count. Write voice:false captions with the SAME wit,
-  specificity, and full joke-carrying weight as voice:true lines -- do
-  not write them shorter or blander just because they sit next to a
-  capped segment. A caption is not a placeholder; it's read on-screen and
-  needs to land on its own.
-  CAPTION LENGTH (added 2026-08-16 -- closed a real gap where long
-  voice:false captions alone pushed real renders over the duration
-  ceiling): a caption read at ~15 characters/second must not run
-  noticeably longer than its sfx_tag's own native length, or its reading
-  time becomes the actual binding duration instead of the SFX cue --
-  quietly inflating total runtime even though every voice:true word cap
-  passed. Keep voice:false captions to roughly 60-70 characters or fewer
-  as a safe default (most cues in the library run 2-4.5s native, which is
-  the room that buys); if pairing with brick_snap_short (0.7s) or
-  brick_snap_body (1.1s), keep that specific caption noticeably shorter
-  still. This is a guideline for you to self-check against, not something
-  you can compute exactly -- the pipeline verifies the real number after
-  you write it and will send back specific feedback if it's over.
-- HARD WORD CEILING, voice:true segments only (recalibrated 2026-07-31
-  against real measured TTS/SFX durations -- a first test on Rapunzel's
-  Castle (43297) at the old 26-42 word range measured 72.50s total, 12s
-  over the 60.5s ceiling, because that range never accounted for fixed
-  bumper overhead or voice-off SFX floor time): total word count across
-  ALL voice:true segments combined must be 16 WORDS OR FEWER (aim for
-  10-16). See the WORD_CEILING_DERIVATION comment above PERSONA_RULES in
-  this file for the full math if this ever needs re-deriving (e.g. after
-  a bumper or SFX library change).
-- PER-SEGMENT CAP, voice:true segments only (added 2026-07-31 after a
-  script put 16 words -- the ENTIRE total budget -- into a single opener
-  segment): no individual voice:true segment may exceed 7 WORDS. The
-  price-token segment realistically needs close to this (a 4-digit INR
-  price + "rupees" runs 5-7 words) -- every other voice:true segment
-  should be noticeably shorter than that, not equal to it. This is a
-  secondary check alongside the 16-word total, not a replacement for it.
-- Pacing budget for voice:true segments only: flowing declarative
-  sentences run about 0.65s/word when spoken by the TTS voice; short,
-  punchy, ellipsis-heavy fragments (lines with "..." or comma pauses) run
-  slower, about 0.95s/word. The 16-word ceiling above already assumes the
-  slower 0.95s/word rate throughout as a safety margin, so a script using
-  more flowing phrasing will typically render with room to spare, not
-  just barely inside the band.
-- target_duration in the output is a planning estimate only, not
-  authoritative -- actual timing comes from measured TTS/SFX duration
-  downstream. Still fill it in as your best estimate.
-
-SFX TAGS -- every segment needs one; valid values: bag_tear, brick_snap,
-brick_pour, sorting_rummage, separator_pry, soft_whoosh. Pick the cue that
-matches that segment's beat (e.g. brick_snap for an assembly-effort joke,
-brick_pour for a piece-count reveal, bag_tear for an opening/unboxing
-beat).
-
-PRICE TOKEN (hard gate downstream): the script must include the exact
-verified price spoken out as English number words, ending in "rupees",
-matching EXACTLY the phrase given to you in the candidate data below --
-do not round, estimate, or restate it differently.
-""".strip()
-
-
 # Few-shot reference scripts -- the 3 originally operator-approved tone
 # examples from the VID-QP-01 brief (private repository) section 12, plus RB20 and WALL-E's
 # real operator-approved final scripts (quiet_panic_posts rows d6531082
@@ -585,54 +433,23 @@ import codex_source as _codex_source  # noqa: E402
 
 def _load_codex() -> str:
     # BOI_CODEX_QP_CONDENSED_PATH, when set, names a private copy (scripts/lib/codex_source.py).
-    return _codex_source.load_text('BOI_CODEX_QP_CONDENSED_PATH', CODEX_PATH)
+    return _codex_source.load_text('BOI_CODEX_QP_CONDENSED_PATH')
 
 
 def _load_trimmed_codex() -> str:
     """Groq-fallback-path-only variant of _load_codex() -- see
-    TRIMMED_CODEX_PATH's docstring. Deliberately a separate function (not a
+    the trimmed codex loader's docstring. Deliberately a separate function (not a
     param on _load_codex()) so every call site is explicit about which
     codex it's building against."""
     # BOI_CODEX_QP_TRIMMED_PATH, when set, names a private copy (scripts/lib/codex_source.py).
-    return _codex_source.load_text('BOI_CODEX_QP_TRIMMED_PATH', TRIMMED_CODEX_PATH)
+    return _codex_source.load_text('BOI_CODEX_QP_TRIMMED_PATH')
 
-
-_SYSTEM_PROMPT_TEMPLATE_PUBLIC = """You are the script-writing engine for Bricks of India's "Quiet Panic" \
-short-video format on Instagram Reels / YouTube Shorts.
-
-Below is BOI_Codex_v2.md, the site's full brand-voice document (the \
-Clarkson-style persona used across the main written content) -- read it \
-for tone/rhythm/banned-construction grounding. The Quiet Panic format is a \
-DISTINCT persona layered on top of it, described in PERSONA RULES below; \
-where the two conflict, PERSONA RULES below wins for this task.
-
-=== BOI_Codex_v2.md (brand voice DNA, base layer) ===
-{codex}
-=== end BOI_Codex_v2.md ===
-
-=== PERSONA RULES (Quiet Panic format, this task's binding spec) ===
-{persona_rules}
-=== end PERSONA RULES ===
-
-=== REFERENCE SCRIPTS (operator-approved tone, few-shot examples) ===
-{references}
-=== end REFERENCE SCRIPTS ===
-
-OUTPUT CONTRACT -- respond with ONLY a strict JSON array, no prose, no \
-markdown code fence, no explanation before or after. Each element:
-{{"text": "...", "target_duration": 2.5, "voice": true, "sfx_tag": "brick_snap"}}
-"voice" is a boolean (true/false per the segment-count rule above). \
-"sfx_tag" must be one of the six valid tags listed above. Exactly 8 \
-segments total, 3-4 with voice:true (following the rule above), the last \
-voice:true segment being the verdict line.
-
-G19: """ + G19_RULE.replace('{', '{{').replace('}', '}}')
 
 import sys as _sys_qp
 _sys_qp.path.insert(0, str(Path(__file__).resolve().parent))
 from private_values import load_text as _load_text_qp
-SYSTEM_PROMPT_TEMPLATE = _load_text_qp('BOI_QUIET_PANIC_PROMPT_PATH', _SYSTEM_PROMPT_TEMPLATE_PUBLIC)
-PERSONA_RULES = _load_text_qp('BOI_QUIET_PANIC_PERSONA_PATH', _PERSONA_RULES_PUBLIC)
+SYSTEM_PROMPT_TEMPLATE = _load_text_qp('BOI_QUIET_PANIC_PROMPT_PATH')
+PERSONA_RULES = _load_text_qp('BOI_QUIET_PANIC_PERSONA_PATH')
 
 
 def _build_reference_block() -> str:
@@ -1081,7 +898,7 @@ def generate_quiet_panic_script(candidate: dict, revision_context: dict = None) 
     -- see GeneratedScript's docstring.)"""
     # Gemini's primary call always gets the full, untrimmed codex. The Groq
     # fallback path gets a separate, smaller system prompt built from the
-    # trimmed codex (see TRIMMED_CODEX_PATH) -- persona_rules/references are
+    # trimmed codex (see the trimmed codex loader) -- persona_rules/references are
     # identical in both; only the codex portion differs, since that's what
     # blew Groq's TPM budget. Built once here, not inside _call_groq(), so
     # a Cerebras-fallback caller further down still gets the full codex
