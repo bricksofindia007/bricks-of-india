@@ -4,6 +4,8 @@ name: Drafting text: real build check (build only, no deploy)
 # pull request's own check does (local Supabase stub, never production), with the PRIVATE drafting text written in,
 # then runs the drafting-text check on the browser files. Nothing is deployed.
 on:
+  push:
+    branches: [t1/drafting-real-build]
   workflow_dispatch:
 
 permissions:
