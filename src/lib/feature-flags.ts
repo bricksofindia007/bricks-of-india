@@ -161,5 +161,5 @@ export const FEATURE_FLAGS = {
   brickmasBashPage: true,
   // The Brick Stories section (/brick-stories). Off = not found, no menu or footer link, not in the sitemap.
   // Mirrored in config/feature_flags.py (brick_stories); keep in sync.
-  brickStories: false,
+  brickStories: true,
 } as const;
