@@ -56,6 +56,12 @@ def main() -> int:
                else datetime.now(timezone.utc))
     sb = get_supabase()
 
+    # Posting switched off (the weekly social workflow is not active): no missed-slot mail for either pipeline (24 Dec 2026).
+    # A failed read leaves posting on, as before.
+    import slot_coverage as sc
+    import slot_coverage_db
+    posting_on = sc.posting_on_from_workflow(slot_coverage_db.read_social_workflow_state())
+
     def send(p, day, blocked):
         if args.dry_run:
             print(f'[dry-run] WOULD ALERT {p.label} missed slot {day}: {json.dumps(blocked, default=str, indent=2)}')
@@ -73,10 +79,13 @@ def main() -> int:
     for p in (cadence.VIDP4, cadence.VIDQP):
         # VID-QP has no fixed slot (D-2026-12-01-07): no missed-slot alert. Its stuck-rendered check still runs.
         if p is cadence.VIDP4:
-            try:
-                summary = cadence.check_missed_slot(sb, p, now_utc, send)
-            except _DryRunStop:
-                summary = {'pipeline': p.key, 'action': 'would_alert (dry-run, nothing recorded)'}
+            if not posting_on:
+                summary = {'pipeline': p.key, 'action': 'on hold: posting is switched off, so no missed-slot alert'}
+            else:
+                try:
+                    summary = cadence.check_missed_slot(sb, p, now_utc, send)
+                except _DryRunStop:
+                    summary = {'pipeline': p.key, 'action': 'would_alert (dry-run, nothing recorded)'}
             print(json.dumps(summary, default=str))
         try:
             stuck = cadence.check_stuck_rendered(sb, p, now_utc, send_stuck)
@@ -85,8 +94,6 @@ def main() -> int:
         print(json.dumps(stuck, default=str))
 
     # Planned-slot check: one email per slot that passed with no post.
-    import slot_coverage_db
-
     def send_slot(alert):
         if args.dry_run:
             print(f'[dry-run] WOULD SEND {alert.subject}')
@@ -96,6 +103,9 @@ def main() -> int:
 
     # VID-QP has no planned slot (D-2026-12-01-07), so no planned-slot alert is checked for it.
     for key in ('VID-P4', 'SOCIAL'):
+        if key == 'VID-P4' and not posting_on:
+            print(json.dumps({'pipeline': key, 'action': 'on hold: posting is switched off, so no planned-slot alert'}))
+            continue
         print(json.dumps(slot_coverage_db.check_and_send(sb, key, now_utc, send_slot, dry_run=args.dry_run),
                          default=str))
     return 0

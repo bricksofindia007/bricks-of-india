@@ -25,6 +25,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Read-only: the quota guard state, so a job the guard is holding is not reported as stale (24 Dec 2026).
+      - name: Read the quota guard state
+        uses: actions/cache/restore@v4
+        with:
+          path: .quota-state
+          key: quota-state-watchdog-${{ github.run_id }}
+          restore-keys: |
+            quota-state-
+
       - name: Check workflow freshness
         id: check
         env:
@@ -33,6 +42,9 @@ jobs:
           node -e '
             const { execSync } = require("child_process");
             const repo = process.env.GITHUB_REPOSITORY;
+            // Jobs the quota guard is holding (its state file, read only): these are not reported as stale.
+            let held = [];
+            try { held = Object.keys(JSON.parse(require("fs").readFileSync(".quota-state/state.json", "utf8")).guard?.held ?? {}); } catch { /* no state: nothing held */ }
 
             // filename -> [expected interval hours, alert multiple]. Interval
             // read directly off each workflow'"'"'s own cron schedule; multiple
@@ -71,6 +83,10 @@ jobs:
             const stale = [];
             const errors = [];
             for (const [file, [hours, mult]] of Object.entries(WATCHLIST)) {
+              if (held.includes(file.replace(/\.yml$/, ""))) {
+                console.log(`  HELD by the quota guard (not alerted): ${file}`);
+                continue;
+              }
               if (PAUSED[file]) {
                 console.log(`  PAUSED (not alerted): ${file} -- ${PAUSED[file]}`);
                 continue;

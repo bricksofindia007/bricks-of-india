@@ -24,8 +24,9 @@ import { dirname } from 'path';
 import { createClient } from '@supabase/supabase-js';
 import { readUsage, mayUpload, mayWriteNonEssential, mayReadNonEssential } from './lib/quota-guard.mjs';
 import {
-  resolveEgress, takeUnreadableNotice, unreadableNotice, noVideoTodayNotice, isVideoGeneration,
+  resolveEgress, takeUnreadableNotice, unreadableNotice, isVideoGeneration,
 } from './lib/quota-unreadable.mjs';
+import { nextGuard } from './lib/guard-notices.mjs';
 import { sendAlert } from './lib/alert.mjs';
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
@@ -111,25 +112,27 @@ async function main() {
   for (const [n, d] of decisions) console.log(`[quota-gate]   ${n}: ${d.allowed ? 'OK' : 'CLOSED'} (${d.level}) ${d.detail}`);
 
   const blocked = decisions.filter(([, d]) => !d.allowed);
-  saveState(state);
-  if (blocked.length === 0) return output(true);
+
+  // One mail per guard change (scripts/lib/guard-notices.mjs): the close, its 3-day repeat, and the open. Never one per job.
+  if (blocked.length === 0) {
+    const g = nextGuard(state.guard, { now, job, blocked: false });
+    state.guard = g.next;
+    saveState(state);
+    if (g.mail) await sendAlert(g.mail.subject, g.mail.body).catch((e) => console.error('[quota-gate] alert send failed:', e?.message ?? e));
+    return output(true);
+  }
 
   const uploadBlocked = blocked.some(([n]) => n === 'upload');
   const cleanup = uploadBlocked ? await dispatchCleanup() : null;
   const lines = blocked.map(([n, d]) => `- ${n}: ${d.detail}${d.reason === 'usage-unreadable' ? ` (${usage.error})` : ''}`).join('\n');
 
-  if (isVideoGeneration(job)) {
-    // Rule (c): a blocked generation run is never silent. Say there is no video today, and why.
-    const note = noVideoTodayNotice({ job, now, reasonLines: lines.replace(/\n/g, '; ') });
-    await sendAlert(note.subject, note.body + (cleanup ? `\nStorage cleanup: ${cleanup}.` : '')).catch((e) => console.error('[quota-gate] alert send failed:', e?.message ?? e));
-  } else {
-    await sendAlert(
-      `🚨 BOI quota guard paused ${job}${tag}`,
-      `${job} did not run: a Free-plan quota guard is closed (FP6.4).\n${lines}\n` +
-      (cleanup ? `\nStorage upload guard closed: ${cleanup}.\n` : '') +
-      `\nNon-essential jobs pause at these lines; essential paths (scrapers, price writes, page renders, health check, retention and storage cleanup) keep running. The Free-plan grace period is used up, so going over restricts the project immediately.` +
-      (usage.simulated ? '\n\nThis reading is SIMULATED (BOI_QUOTA_SIMULATE) -- a proof run, not a real breach.' : ''),
-    ).catch((e) => console.error('[quota-gate] alert send failed:', e?.message ?? e));
+  const g = nextGuard(state.guard, { now, job, blocked: true, detail: lines.replace(/\n/g, '; '), video: isVideoGeneration(job) });
+  state.guard = g.next;
+  saveState(state);
+  if (g.mail) {
+    const simulated = usage.simulated ? '\n\nThis reading is SIMULATED (BOI_QUOTA_SIMULATE) -- a proof run, not a real breach.' : '';
+    const cleanupLine = cleanup ? `\nStorage upload guard closed: ${cleanup}.` : '';
+    await sendAlert(g.mail.subject + tag, g.mail.body + cleanupLine + simulated).catch((e) => console.error('[quota-gate] alert send failed:', e?.message ?? e));
   }
   if (cleanup) console.log(`[quota-gate] ${cleanup}`);
   return output(false, blocked.map(([n, d]) => `${n}: ${d.detail}`).join('; '));

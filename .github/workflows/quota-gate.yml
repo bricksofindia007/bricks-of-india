@@ -41,6 +41,10 @@ jobs:
     runs-on: ubuntu-24.04
     # Two small RPCs + an optional email/dispatch; the ceiling covers npm ci.
     timeout-minutes: 5
+    # One gate at a time: each run restores the state the previous one saved, so two jobs in the same minute cannot both send the guard mail.
+    concurrency:
+      group: quota-gate-state
+      cancel-in-progress: false
     outputs:
       proceed: ${{ steps.gate.outputs.proceed }}
     steps:
