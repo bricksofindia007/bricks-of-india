@@ -25,6 +25,7 @@ const { createClient } = require('@supabase/supabase-js');
 const UA           = 'BricksOfIndia-RadarBot/1.0 (+https://bricksofindia.com)';
 const SOURCES_PATH = path.join(__dirname, '../../config/sources.json');
 const { loadSources, privateMode } = require('./private-values.js');
+const { readPageText, readPageJson } = require('../lib/page-read.cjs');
 const PRIVATE = privateMode();
 // In private mode no source name is printed: a tier label only (the list is private).
 const label = (s) => (PRIVATE ? `tier ${s.tier} source` : s.name);
@@ -166,7 +167,7 @@ async function handleRss(source, tier) {
     signal : AbortSignal.timeout(15000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${source.url}`);
-  const xml  = sanitizeXml(await res.text());
+  const xml  = sanitizeXml(await readPageText(res));
   const feed = await rssParser.parseString(xml);
   const items   = feed.items.slice(0, LIMIT);
   const signals = items.map(item => buildSignal({
@@ -218,7 +219,7 @@ async function handleBloggerJson(source, tier) {
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${source.url}`);
 
-  const data    = await res.json();
+  const data    = await readPageJson(res);
   const entries = (data.feed?.entry || []).slice(0, LIMIT);
 
   const signals = entries.map(entry => {
@@ -251,7 +252,7 @@ async function handleRebrickable(source) {
     headers: { 'User-Agent': UA, 'Authorization': `key ${REBRICKABLE_KEY}` },
   });
   if (!res.ok) throw new Error(`Rebrickable API HTTP ${res.status}`);
-  const data    = await res.json();
+  const data    = await readPageJson(res);
   const items   = (data.results || []).slice(0, LIMIT);
   const signals = items.map(set => buildSignal({
     sourceName  : source.name,
@@ -274,7 +275,7 @@ async function handleRebrickable(source) {
 async function handleLEGONewSets(source) {
   const res  = await fetch(source.url, { headers: { 'User-Agent': UA } });
   if (!res.ok) throw new Error(`LEGO New Sets HTTP ${res.status}`);
-  const html = await res.text();
+  const html = await readPageText(res);
   const $    = cheerio.load(html);
 
   const seen  = new Set();
@@ -321,7 +322,7 @@ async function handleReddit(source) {
     return { fetched: 0, signals: [], skipped: true };
   }
   if (!res.ok) throw new Error(`Reddit HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await readPageJson(res);
 
   const excludeFlairs = new Set(source.filters?.exclude_flairs || []);
   const minScore      = source.filters?.min_upvotes || 0;
@@ -358,7 +359,7 @@ async function handleYouTube(source) {
     signal : AbortSignal.timeout(15000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${source.url}`);
-  const xml  = await res.text();
+  const xml  = await readPageText(res);
   const feed = await rssParser.parseString(xml);
   const items   = feed.items.slice(0, LIMIT);
   const signals = items.map(item => {
@@ -390,7 +391,7 @@ async function handleTier5Rss(source) {
     signal : AbortSignal.timeout(15000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${source.url}`);
-  const xml  = await res.text();
+  const xml  = await readPageText(res);
   const feed = await rssParser.parseString(xml);
   const items   = feed.items.slice(0, LIMIT);
   const signals = items.map(item => buildSignal({
@@ -412,7 +413,7 @@ async function handleTier5Rss(source) {
 async function handleTier5Scrape(source) {
   const res  = await fetch(source.url, { headers: { 'User-Agent': UA } });
   if (!res.ok) throw new Error(`Scrape HTTP ${res.status}`);
-  const html = await res.text();
+  const html = await readPageText(res);
   const $    = cheerio.load(html);
   const base = new URL(source.url);
 
