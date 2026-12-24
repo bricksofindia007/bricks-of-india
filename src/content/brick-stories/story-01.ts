@@ -69,7 +69,7 @@ export const story01: BrickStory = {
   title: 'From Carpenter to LEGO: How Ole Kirk Kristiansen Built an Empire From a Village Workshop (1932–1949)',
   series: 'Origins',
   description: 'How Danish carpenter Ole Kirk Kristiansen started making toys in 1932, turned LEG GODT into LEGO, survived the 1942 fire and launched his first plastic bricks in 1949.',
-  publishedOn: null, // the day it goes live, YYYY-MM-DD
+  publishedOn: '2026-12-25',
   hero: {
     src: '/images/brick-stories/story-01/hero.webp',
     alt: 'Illustration of a 1930s Danish carpentry workshop with wooden ducks and yo-yos beside a 1940s moulding machine and a tray of plastic bricks',

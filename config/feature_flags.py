@@ -166,7 +166,7 @@ FEATURE_FLAGS = {
     "brickmas_bash_page": True,
     # The Brick Stories section (/brick-stories). Off = not found, no menu or footer link, not in the sitemap.
     # Mirrored in src/lib/feature-flags.ts (brickStories); keep in sync.
-    "brick_stories": False,
+    "brick_stories": True,
     # "Today in LEGO India" homepage strip (release 6, D-2026-12-18-01). Off: no strip. Mirrored in src/lib/feature-flags.ts (todayStripHomepage); keep in sync.
     "today_strip_homepage": True,
     # The two duplicate-review redirects are switched in config/review-redirect-switch.json (next.config.mjs reads it).
