@@ -75,14 +75,16 @@ SYSTEM_PROMPT = _load_text_cw('BOI_SOCIAL_PROMPT_PATH', _SYSTEM_PROMPT_PUBLIC)
 # BOI_Codex_v2.md itself -- that file is a shared source used by other call
 # sites (newsletter, RADAR) where the verdict system is legitimate; editing
 # it to ban something only wrong for THIS call site would break it there.
-CAPTION_SCOPE_NOTE = """This caption has no rating, score, or verdict data attached to it. Do not \
+_CAPTION_SCOPE_NOTE_PUBLIC = """This caption has no rating, score, or verdict data attached to it. Do not \
 include a VERDICT line, a rating, a score, or any other structured all-caps \
 label — write flowing caption prose only, ending with the required sign-off."""
 
 # Used when source is lego_coming_soon / lego_com — set hasn't released in India.
-DISCLAIMER = """🛑 Please do not ask when this set releases in India. \
+_DISCLAIMER_PUBLIC = """🛑 Please do not ask when this set releases in India. \
 I don't know. LEGO doesn't know. Nobody knows. \
 One day it will come. One day. 🤫"""
+CAPTION_SCOPE_NOTE = _load_text_cw('BOI_SOCIAL_SCOPE_PATH', _CAPTION_SCOPE_NOTE_PUBLIC)
+DISCLAIMER = _load_text_cw('BOI_SOCIAL_DISCLAIMER_PATH', _DISCLAIMER_PUBLIC)
 
 # Used when source is rebrickable / brickset (emergency fallback) — availability unknown.
 NEUTRAL_SIGN_OFF = "🧱 Follow Bricks of India for LEGO news, prices & deals in India. \
