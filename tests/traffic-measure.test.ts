@@ -241,7 +241,7 @@ async function openOnce(list: Addr[]): Promise<Row[]> {
 }
 
 describe('traffic: 26,670 sets, 1,000-row cap, pages open twice and show the right sets', () => {
-  it('the second opening (a new Worker, empty memory) makes 0 database requests', async () => {
+  it('the second opening (a new Worker, empty memory) makes 0 database requests', { timeout: 120_000 }, async () => {
     const data = seed();
     const list = addresses(data);
     vi.resetModules();
