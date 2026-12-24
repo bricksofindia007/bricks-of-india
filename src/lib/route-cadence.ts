@@ -91,6 +91,8 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/wishlist': STATIC,
   '/wishlist/[sets]': 3600,
   '/api/guest-wishlist': DYNAMIC,
+  // /api/cmf-figures reads the ids in its query string per request (a visitor's saved list; never kept in a copy).
+  '/api/cmf-figures': DYNAMIC,
   '/blog': DYNAMIC,
   '/brick-rush': DYNAMIC, // sale-hub short URL: a route handler that redirects to the article
   '/compare': DYNAMIC,

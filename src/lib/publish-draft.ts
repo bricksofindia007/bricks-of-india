@@ -6,7 +6,7 @@ import { resolveDisclaimerVariant, disclaimerTextFor, addUnlistedDisclaimerLine,
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AFFILIATE_NOTE } from './affiliate-disclosure';
 import { storeDisplayName } from './store-display-names';
-import { requireEnabledStoreIdsFrom } from './store-filter';
+import { requireEnabledStoreIdsFrom } from './store-list-read';
 
 const TOYCRA = storeDisplayName('toycra');
 const LEGO_IN = storeDisplayName('mybrickhouse');
@@ -864,7 +864,7 @@ export type PublishOneDraftOptions = {
   /** Called once if lint fails, before throwing. Optional — omit in batch/generation contexts to avoid spamming alerts per-failure. */
   onLintFail?: (draftTitle: string, gateMessage: string) => Promise<void>;
   /** Called once after a successful publish, with the published path. Optional — only meaningful inside a Next.js Server Action request context. */
-  onPublished?: (path: string) => void;
+  onPublished?: (path: string) => void | Promise<void>;
 };
 
 export class LintFailedError extends Error {
@@ -1125,7 +1125,7 @@ export async function publishOneDraft(
     console.error('[supabase-write] table=pending_drafts op=update(publishOneDraft) error:', markErr);
   }
 
-  if (options.onPublished) options.onPublished(path);
+  if (options.onPublished) await options.onPublished(path);
 
   return { path, slug, table, reviewVerdict, reviewSetNumber };
 }

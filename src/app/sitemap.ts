@@ -9,7 +9,7 @@ import { hasIndianPrice } from '@/lib/indexing-price';
 import { themeIsThin } from '@/lib/theme-metadata';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
-import { readStorePriceRows } from '@/lib/store-price-copy';
+import { readStorePriceRows } from '@/lib/price-index';
 
 // Real bug, found in a Netlify credit-usage audit (2026-08-14): this route
 // had no revalidate export at all, so it was purely build-time static --

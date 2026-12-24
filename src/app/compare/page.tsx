@@ -1,10 +1,11 @@
+import { loadSetRowByNumber, loadSetSearchList, matchSets } from '@/lib/compare-sets';
+import { readPriceIndex, inStockPriceRows } from '@/lib/price-index';
 import { keepEnabled } from '@/lib/store-filter';
 import { enabledStoreIds } from '@/lib/stores';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import Image from 'next/image';
 import Link from 'next/link';
-import { createServerClient } from '@/lib/supabase';
 import { searchSets } from '@/lib/rebrickable';
 import { SetCard } from '@/components/sets/SetCard';
 import { SearchBar } from '@/components/ui/SearchBar';
@@ -57,7 +58,6 @@ export default async function ComparePage(props: Props) {
   let total            = 0;
   let usedRebrickable  = false;
 
-  const supabase = createServerClient();
   const enabled = await enabledStoreIds();
 
   // ── Rebrickable-first for plain-text search (no theme/price filter) ──────────
@@ -68,13 +68,10 @@ export default async function ComparePage(props: Props) {
       const rbResult = await searchSets(q, page, PAGE_SIZE);
       if (rbResult.results.length > 0) {
         const setNumbers = rbResult.results.map((s) => stripSuffix(s.set_num));
-        const { data: supabaseSets } = await supabase
-          .from('sets')
-          .select('id, set_number, lego_mrp_inr, mrp_verified, age_range, theme, subtheme, minifigs')
-          .in('set_number', setNumbers);
+        const supabaseSets = (await Promise.all(setNumbers.map((n) => loadSetRowByNumber(n)))).filter((x) => x != null);
 
         const supabaseMap = new Map<string, any>(
-          (supabaseSets ?? []).map((s) => [s.set_number, s]),
+          supabaseSets.map((x) => [x.set_number, x]),
         );
 
         sets = rbResult.results.map((rb) => {
@@ -110,27 +107,23 @@ export default async function ComparePage(props: Props) {
   const priceMap: Record<string, { price_inr: number; store_name: string; buy_url: string | null; in_stock: boolean; scraped_at: string }> = {};
 
   // ── Supabase path ────────────────────────────────────────────────────────────
+  // The search reads the shared list of set names, themes and years in memory; the page's own rows are read by set number.
   if (!usedRebrickable) {
+    const list = await loadSetSearchList();
     if (priceFilter) {
-      // When price filter is active: drive from store_prices, not sets
+      // When price filter is active: the in-stock prices in the range come from the shared price list, not the sets.
       const range = PRICE_RANGES.find((r) => r.label === priceFilter);
       if (range) {
-        let spQuery = supabase
-          .from('store_prices')
-          .select('set_id, store_id, price_inr, in_stock, product_url, scraped_at')
-          .eq('in_stock', true) // PR-A: best price = in-stock rows only
-          .gte('price_inr', range.min);
-        if (range.max !== Infinity) spQuery = spQuery.lte('price_inr', range.max);
-
-        const { data: matchingPrices } = await spQuery;
+        const inRange = (await inStockPriceRows()).filter((row) =>
+          row.price_inr != null && row.price_inr >= range.min && (range.max === Infinity || row.price_inr <= range.max));
 
         // Build tempMap from in-range results
         const tempMap: Record<string, { price_inr: number; store_name: string; buy_url: string | null; in_stock: boolean; scraped_at: string }> = {};
-        for (const row of keepEnabled(matchingPrices ?? [], enabled)) {
+        for (const row of keepEnabled(inRange, enabled)) {
           const existing = tempMap[row.set_id];
-          if (!existing || row.price_inr < existing.price_inr) {
+          if (!existing || (row.price_inr as number) < existing.price_inr) {
             tempMap[row.set_id] = {
-              price_inr: row.price_inr,
+              price_inr: row.price_inr as number,
               store_name: row.store_id,
               buy_url: row.product_url ?? null,
               in_stock: row.in_stock,
@@ -139,62 +132,33 @@ export default async function ComparePage(props: Props) {
           }
         }
 
-        const matchingSetIds = Object.keys(tempMap);
-        if (matchingSetIds.length > 0) {
-          let setsQuery = supabase
-            .from('sets')
-            .select('*', { count: 'exact' })
-            .in('set_number', matchingSetIds)
-            .order('year', { ascending: false })
-            .range(from, to);
+        const matched = matchSets(list, { q, theme: themeFilter, numbers: new Set(Object.keys(tempMap)) });
+        total = matched.length;
+        sets = (await Promise.all(matched.slice(from, to + 1).map((r) => loadSetRowByNumber(r.set_number)))).filter((x) => x != null);
 
-          if (q)           setsQuery = setsQuery.or(`name.ilike.%${q}%,theme.ilike.%${q}%,set_number.ilike.%${q}%`);
-          if (themeFilter) setsQuery = setsQuery.ilike('theme', `%${themeFilter}%`);
-
-          const { data, count } = await setsQuery;
-          sets  = data ?? [];
-          total = count ?? 0;
-
-          // Seed priceMap with in-range prices; secondary query below may update with cheaper rows
-          Object.assign(priceMap, tempMap);
-        } else {
-          sets  = [];
-          total = 0;
-        }
+        // Seed priceMap with in-range prices; the store prices below may update with cheaper rows
+        Object.assign(priceMap, tempMap);
       }
     } else {
       // No price filter — standard path
-      let query = supabase
-        .from('sets')
-        .select('*', { count: 'exact' })
-        .order('year', { ascending: false })
-        .range(from, to);
-
-      if (q)           query = query.or(`name.ilike.%${q}%,theme.ilike.%${q}%,set_number.ilike.%${q}%`);
-      if (themeFilter) query = query.ilike('theme', `%${themeFilter}%`);
-
-      const { data, count } = await query;
-      sets  = data ?? [];
-      total = count ?? 0;
+      const matched = matchSets(list, { q, theme: themeFilter });
+      total = matched.length;
+      sets = (await Promise.all(matched.slice(from, to + 1).map((r) => loadSetRowByNumber(r.set_number)))).filter((x) => x != null);
     }
   }
 
   // ── Live store prices for the resolved set list ───────────────────────────
   const setNumbers = sets.map((s: any) => s.set_number);
-  const { data: storePrices } = setNumbers.length
-    ? await supabase
-        .from('store_prices')
-        .select('set_id, store_id, price_inr, in_stock, product_url, scraped_at')
-        .in('set_id', setNumbers)
-    : { data: [] };
+  const idx = await readPriceIndex();
+  const storePrices = setNumbers.flatMap((n: string) => idx.bySet.get(n) ?? []);
 
-  // Merge secondary query into priceMap (cheapest IN-STOCK price wins across all stores)
-  for (const row of keepEnabled(storePrices ?? [], enabled)) {
+  // Merge store prices into priceMap (cheapest IN-STOCK price wins across all stores)
+  for (const row of keepEnabled(storePrices, enabled)) {
     if (!row.in_stock) continue;
     const existing = priceMap[row.set_id];
-    if (!existing || row.price_inr < existing.price_inr) {
+    if (!existing || (row.price_inr as number) < existing.price_inr) {
       priceMap[row.set_id] = {
-        price_inr: row.price_inr,
+        price_inr: row.price_inr as number,
         store_name: row.store_id,
         buy_url: row.product_url ?? null,
         in_stock: row.in_stock,
@@ -203,7 +167,7 @@ export default async function ComparePage(props: Props) {
     }
   }
 
-  const summaries = await getPriceSummaries(supabase, setNumbers);
+  const summaries = await getPriceSummaries(null, setNumbers);
   // Registry display names for the store ids in the card links (never typed here).
   const compareStoreNames = storeLabels(await getStores());
 

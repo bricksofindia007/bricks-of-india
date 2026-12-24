@@ -1,3 +1,6 @@
+import { inStockPriceRows } from '@/lib/price-index';
+import { must } from '@/lib/read-result';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { keepEnabled } from '@/lib/store-filter';
 import { visitorPicture } from '@/lib/visitor-pictures';
 import { enabledStoreIds } from '@/lib/stores';
@@ -5,6 +8,8 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { createServerClient } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { slugify } from '@/lib/utils';
 import { getStores, storeLabels } from '@/lib/stores';
 import { abhinav12Price } from '@/lib/abhinav12';
@@ -50,18 +55,26 @@ interface RetSet {
   compare_at: number | null;
 }
 
-export default async function RetiringSoonPage() {
-  // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
-  const STORE_LABELS = storeLabels(await getStores());
+// The retiring sets and their in-stock prices: one shared copy on the price clock (4 h).
+// The retiring sets (no prices in this copy): one shared copy for 24 hours.
+const loadRetiringBase = storedCache(async () => {
   const supabase = createServerClient();
-  const enabled = await enabledStoreIds();
-
-  const { data: setsRaw } = await supabase
+  const setsRaw = must(await supabase
     .from('sets')
     .select('set_number, name, theme, pieces, image_url, lego_mrp_inr, retirement_date')
     .eq('is_retiring_soon', true)
     .not('retirement_date', 'is', null)
-    .order('retirement_date', { ascending: true });
+    .order('retirement_date', { ascending: true }));
+  return { setsRaw: setsRaw ?? [] };
+}, ['retiring_base'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
+
+export default async function RetiringSoonPage() {
+  // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
+  const STORE_LABELS = storeLabels(await getStores());
+  const enabled = await enabledStoreIds();
+  const { setsRaw } = await loadRetiringBase();
+  // The prices of these sets, from the one shared price list (in stock, with a price).
+  const pricesData = await inStockPriceRows((setsRaw as { set_number: string }[]).map((x) => x.set_number));
 
   const sets = (setsRaw ?? []) as {
     set_number: string; name: string; theme: string | null; pieces: number | null;
@@ -72,13 +85,6 @@ export default async function RetiringSoonPage() {
 
   const bestPrices = new Map<string, { price: number; store_id: string; compare_at: number | null }>();
   if (setNumbers.length > 0) {
-    const { data: pricesData } = await supabase
-      .from('store_prices')
-      .select('set_id, store_id, price_inr, compare_at_price_inr')
-      .eq('in_stock', true)
-      .not('price_inr', 'is', null)
-      .in('set_id', setNumbers);
-
     for (const p of keepEnabled((pricesData ?? []) as { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[], enabled)) {
       const cur = bestPrices.get(p.set_id);
       if (!cur || p.price_inr < cur.price) {

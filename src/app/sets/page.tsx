@@ -9,6 +9,7 @@ import { storedCache } from '@/lib/no-storage-render';
 import { createServerClient } from '@/lib/supabase';
 import { loadAllSetsOrder } from '@/lib/sets-order';
 import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { SetCard } from '@/components/sets/SetCard';
 import { MASCOTS, THEMES } from '@/lib/brand'; // THEMES used as fallback only
@@ -17,7 +18,7 @@ import { buildItemListSchema } from '@/lib/schemas';
 import { getPriceSummaries } from '@/lib/price-summary';
 import { orderSetsForDefault } from '@/lib/sets-default-order';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
-import { readStorePriceRows } from '@/lib/store-price-copy';
+import { readStorePriceRows } from '@/lib/price-index';
 
 export const metadata: Metadata = buildMetadata({
   title: 'All LEGO Sets in India',
@@ -95,6 +96,64 @@ type PriceRow = {
 };
 // the whole price list is one shared KV copy (LIST_CLOCKS.priceList, 4 h: the 48-hour bound on a shown price, see
 // price-freshness.ts). The enabled-store filter runs on every read. A failed read throws, so a partial list is never stored.
+// The theme names for the dropdown: one shared copy for 24 hours (the list changes when a set is added).
+const loadDistinctThemes = storedCache(async () => {
+  const { data, error } = await createServerClient().rpc('get_distinct_themes');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown[];
+}, ['distinct_themes'], { revalidate: ARTICLE_COPY_SECONDS });
+
+// The rows of one page of sets, by set number: shared for 4 hours on the price clock. The ids come from the cached order,
+// so the copies are bounded by the sort, theme and page, not by what a visitor types.
+const loadSetsByIds = storedCache(async (ids: string[]) => {
+  const { data, error } = await createServerClient()
+    .from('sets')
+    .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
+    .in('set_number', ids);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}, ['sets_by_ids'], { revalidate: ARTICLE_COPY_SECONDS }); // set rows hold no price: 24 h
+
+// The set numbers of one theme: shared for 4 hours on the price clock. Only called for a theme in the theme list.
+async function fetchThemeSetNumbers(theme: string): Promise<string[]> {
+  const supabase = createServerClient();
+  const nums: string[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase.from('sets').select('set_number').eq('theme', theme).range(offset, offset + 999);
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) break;
+    for (const r of data as { set_number: string }[]) nums.push(r.set_number);
+    if (data.length < 1000) break;
+  }
+  return nums;
+}
+// The set numbers of one theme: shared for 24 hours (set membership, no prices).
+const loadThemeSetNumbers = storedCache(fetchThemeSetNumbers, ['theme_set_numbers'], { revalidate: ARTICLE_COPY_SECONDS });
+
+// One page of sets, sorted by pieces or by year then set number, with the total: shared for 4 hours, and kept only when the
+// page has rows (a page past the end is read each time, not kept).
+async function fetchSetsSortedPage(theme: string, byPieces: boolean, from: number): Promise<{ data: any[]; count: number }> {
+    const supabase = createServerClient();
+    let q = supabase.from('sets').select(
+      'id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified',
+      { count: 'exact' },
+    );
+    if (theme) q = q.eq('theme', theme);
+    q = byPieces
+      ? q.order('pieces', { ascending: false, nullsFirst: false })
+      : q.order('year', { ascending: false }).order('set_number', { ascending: false });
+    const { data, count, error } = await q.range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    return { data: data ?? [], count: count ?? 0 };
+}
+// One page of sets (no prices in it): shared for 24 hours, and kept only when the page has rows.
+const loadSetsSortedPage = storedCache(
+  fetchSetsSortedPage,
+  ['sets_sorted_page'],
+  { revalidate: ARTICLE_COPY_SECONDS },
+  (v) => (v.data.length > 0 ? ARTICLE_COPY_SECONDS : 0),
+);
+
 const getAllSetsStorePrices = async (): Promise<PriceRow[]> => {
   const enabled = await requireEnabledStoreIds();
   return keepEnabled((await readStorePriceRows()) as unknown as PriceRow[], enabled);
@@ -102,7 +161,6 @@ const getAllSetsStorePrices = async (): Promise<PriceRow[]> => {
 
 export default async function SetsPage(props: Props) {
   const searchParams = await props.searchParams;
-  const supabase    = createServerClient();
   const pageNum     = Math.max(1, parseInt(searchParams.page || '1') || 1);
   const themeFilter = searchParams.theme || '';
   // The theme pages spell the price sorts with hyphens (price-asc); accept those here too.
@@ -115,15 +173,19 @@ export default async function SetsPage(props: Props) {
     instockOnly || !!priceBand || sortKey === 'price_asc' || sortKey === 'price_desc';
 
   // ── 0. Distinct themes for dropdown (RPC, fallback to curated list) ───────
-  let themes: string[];
+  // When the theme list cannot be read, the theme counts as known and nothing is stored for it (the reads run directly).
+  let themes: string[] = [];
+  let themesFailed = false;
   try {
-    const { data, error } = await supabase.rpc('get_distinct_themes');
-    if (error) throw error;
-    themes = ((data ?? []) as { theme: string }[]).map(r => r.theme).filter(Boolean);
+    const data = await loadDistinctThemes(); // one shared copy for 24 hours; throws on a failed read
+    themes = (data as { theme: string }[]).map(r => r.theme).filter(Boolean);
     if (themes.length === 0) throw new Error('RPC returned empty list');
   } catch {
+    themesFailed = true;
     themes = THEMES.map(t => t.name);
   }
+
+  const themeKnown = !themeFilter || themesFailed || themes.includes(themeFilter);
 
   // ── 1. All store_prices (filtering + card display) ────────────────────────
   const allPrices = await getAllSetsStorePrices();
@@ -163,15 +225,8 @@ export default async function SetsPage(props: Props) {
 
     // Intersect with theme if active
     if (themeFilter && allIds.length > 0) {
-      const themeNums = new Set<string>();
-      for (let offset = 0; ; offset += 1000) {
-        const { data } = await supabase
-          .from('sets').select('set_number').eq('theme', themeFilter)
-          .range(offset, offset + 999);
-        if (!data || data.length === 0) break;
-        for (const r of data as { set_number: string }[]) themeNums.add(r.set_number);
-        if (data.length < 1000) break;
-      }
+      // A theme outside the theme list has no sets, so it is not read.
+      const themeNums = new Set<string>(themeKnown ? await (themesFailed ? fetchThemeSetNumbers(themeFilter) : loadThemeSetNumbers(themeFilter)) : []);
       allIds = allIds.filter(id => themeNums.has(id));
     }
 
@@ -179,10 +234,7 @@ export default async function SetsPage(props: Props) {
     const pageIds = allIds.slice(from, from + PAGE_SIZE);
 
     if (pageIds.length > 0) {
-      const { data } = await supabase
-        .from('sets')
-        .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
-        .in('set_number', pageIds);
+      const data = await loadSetsByIds(pageIds);
       const byNum = new Map((data ?? []).map((s: any) => [s.set_number, s]));
       sets = pageIds.map(id => byNum.get(id)).filter(Boolean);
     }
@@ -195,32 +247,19 @@ export default async function SetsPage(props: Props) {
     total = ids.length;
     const pageIds = ids.slice(from, from + PAGE_SIZE);
     if (pageIds.length > 0) {
-      const { data } = await supabase
-        .from('sets')
-        .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
-        .in('set_number', pageIds);
+      const data = await loadSetsByIds(pageIds);
       const byNum = new Map((data ?? []).map((x: any) => [x.set_number, x]));
       sets = pageIds.map((id) => byNum.get(id)).filter(Boolean);
     }
 
   } else {
     // DB sort: pieces (or an unknown value) — Supabase handles ordering and pagination
-    let q = supabase
-      .from('sets')
-      .select(
-        'id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified',
-        { count: 'exact' },
-      );
-
-    if (themeFilter) q = q.eq('theme', themeFilter);
-
-    q = sortKey === 'pieces'
-      ? q.order('pieces', { ascending: false, nullsFirst: false })
-      : q.order('year', { ascending: false }).order('set_number', { ascending: false });
-
-    const { data, count } = await q.range(from, from + PAGE_SIZE - 1);
-    sets  = data ?? [];
-    total = count ?? 0;
+    // A theme outside the theme list has no sets, so it is not read. Sorted by pieces, or by year then set number.
+    const sortedPage = themeKnown
+      ? await (themesFailed ? fetchSetsSortedPage(themeFilter, sortKey === 'pieces', from) : loadSetsSortedPage(themeFilter, sortKey === 'pieces', from))
+      : { data: [], count: 0 };
+    sets  = sortedPage.data;
+    total = sortedPage.count;
   }
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
@@ -237,7 +276,7 @@ export default async function SetsPage(props: Props) {
     sortKey !== 'newest' ? sortKey : '',
   ].filter(Boolean).length;
 
-  const summaries = await getPriceSummaries(supabase, sets.map((x: any) => x.set_number));
+  const summaries = await getPriceSummaries(null, sets.map((x: any) => x.set_number));
 
   return (
     <div className="bg-white min-h-screen">

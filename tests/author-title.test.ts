@@ -17,6 +17,9 @@ vi.mock('@/lib/supabase', () => {
   return { supabaseRead: client, createServerClient: () => client };
 });
 
+// The copy store needs Next's runtime; these tests read the title only, so the store is passed through.
+vi.mock('@/lib/no-storage-render', async (importOriginal) => ({ ...(await importOriginal<object>()), storedCache: (fn: unknown) => fn }));
+
 import { generateMetadata } from '../src/app/author/[slug]/page';
 
 const brand = (s: string) => s.split('Bricks of India').length - 1;

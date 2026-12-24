@@ -11,57 +11,36 @@ function codeOnly(src: string): string {
 }
 
 describe('reviews page: server-side price reads (service role, server only)', () => {
-  const page = codeOnly(readFileSync(join(root, 'src/app/reviews/[slug]/page.tsx'), 'utf8'));
-
-  it('reads through the server client (the price functions are service_role only since 20261022180000)', () => {
-    expect(page).toMatch(/createServerClient\(/);
-    expect(page).not.toMatch(/createPublicClient\(/);
-  });
+  const page = readFileSync(join(root, 'src/app/reviews/[slug]/page.tsx'), 'utf8');
 
   it('does not name the service key in the page (the client helper reads it)', () => {
     expect(page).not.toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
   });
 
-  it('reads prices only through the price functions, never a price table', () => {
-    expect(page).toMatch(/rpc\('get_set_prices'/);
+  it('reads the store prices from the shared price list, and the stock history through the price function', () => {
+    expect(page).toMatch(/readPriceIndex\(/);
     expect(page).toMatch(/rpc\('get_price_history'/);
     expect(page).not.toMatch(/\.from\('store_prices'\)/);
     expect(page).not.toMatch(/\.from\('price_history'\)/);
   });
 
   it('takes only the deal tier from the summary (no reference price, no price source)', () => {
-    expect(page).toMatch(/getReviewDealTiers\(/);
+    expect(page).toMatch(/deal_tier/);
     expect(page).not.toMatch(/getPriceSummaries\(/);
     expect(page).not.toMatch(/anchor_source|anchor_mrp_inr|best_store_ids/);
   });
 });
 
-describe('price summary helpers: the reviews path uses the narrow function', () => {
-  const summary = codeOnly(readFileSync(join(root, 'src/lib/price-summary.ts'), 'utf8'));
-  const reviewPart = summary.slice(summary.indexOf('export async function getReviewDealTiers'));
-
-  it('the reviews helper reads one set at a time through get_price_summary_for_set', () => {
-    expect(reviewPart).toMatch(/rpc\('get_price_summary_for_set'/);
-    expect(reviewPart).not.toMatch(/rpc\('get_price_summaries'/);
+describe('price summary helpers: the summary list is read from the database once, in the shared list', () => {
+  it('the summary list reads the summary view (other pages render more fields)', () => {
+    const list = codeOnly(readFileSync(join(root, 'src/lib/price-summary-copy.ts'), 'utf8'));
+    expect(list).toMatch(/from\('set_price_summary'\)/);
   });
-
-  it('the shared helper keeps reading the summary view (other pages render more fields)', () => {
-    const shared = summary.slice(summary.indexOf('export async function getPriceSummaries'), summary.indexOf('/** The one summary field'));
-    expect(shared).toMatch(/from\('set_price_summary'\)/);
-  });
-});
-
-describe('getReviewDealTiers: no-MRP sets get no tier, and only the deal tier is read', () => {
-  it('drops a no-MRP set and returns only deal_tier', async () => {
-    const { getReviewDealTiers } = await import('../src/lib/price-summary');
-    const rows = [
-      { set_id: '42670', deal_tier: 'hot' },
-      { set_id: '10449', deal_tier: 'deal' },
-    ];
-    const sb: any = { rpc: async () => ({ data: rows, error: null }) };
-    const m = await getReviewDealTiers(sb, ['42670', '10449']);
-    expect(m.has('42670')).toBe(false);
-    expect(m.get('10449')).toEqual({ deal_tier: 'deal' });
+  it('the price summary helper reads the shared list, not the view', () => {
+    const helper = codeOnly(readFileSync(join(root, 'src/lib/price-summary.ts'), 'utf8'));
+    const shared = helper.slice(helper.indexOf('export async function getPriceSummaries'), helper.indexOf('/** The one summary field'));
+    expect(shared).toMatch(/readPriceIndex\(/);
+    expect(shared).not.toMatch(/from\('set_price_summary'\)/);
   });
 });
 
