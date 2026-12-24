@@ -9,7 +9,7 @@ import { hasIndianPrice } from '@/lib/indexing-price';
 import { themeIsThin } from '@/lib/theme-metadata';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
-import { readStorePriceRows } from '@/lib/store-price-copy';
+import { readStorePriceRows } from '@/lib/price-index';
 
 // Real bug, found in a Netlify credit-usage audit (2026-08-14): this route
 // had no revalidate export at all, so it was purely build-time static --
@@ -152,8 +152,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const publishedBy = new Date().toISOString();
 
   // News articles
-  const { data: news } = await supabase.from('news_articles').select('slug, published_at')
-    .not('published_at', 'is', null).lte('published_at', publishedBy);
+  // Read a page at a time: a request returns at most 1,000 rows (24 Dec 2026).
+  const news = await readAllRows<any>((from, to) => supabase.from('news_articles').select('slug, published_at')
+    .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const newsPages = (news || []).map((n: any) => ({
     url: `${base}/news/${n.slug}`,
     lastModified: new Date(n.published_at),
@@ -162,8 +163,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Reviews
-  const { data: reviews } = await supabase.from('reviews').select('slug, published_at')
-    .not('published_at', 'is', null).lte('published_at', publishedBy);
+  const reviews = await readAllRows<any>((from, to) => supabase.from('reviews').select('slug, published_at')
+    .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const reviewPages = (reviews || []).map((r: any) => ({
     url: `${base}/reviews/${r.slug}`,
     lastModified: new Date(r.published_at),

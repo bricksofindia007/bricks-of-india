@@ -1,3 +1,5 @@
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
 import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -19,6 +21,15 @@ export const metadata: Metadata = buildMetadata({
 // Cached like the other price pages: at most one read of LEGO.in's prices per window, shared by every visitor.
 export const revalidate = 300; // = PUBLISH_REVALIDATE_SECONDS (segment config must be a literal)
 
+const HOUR_MS = 3600 * 1000;
+
+// An empty result (no sale rows, or a failed read) is not stored, so a failed read is retried on the next request.
+const loadSaleRowsForHour = storedCache(
+  (hour: number) => getSaleRows(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS }), hour * HOUR_MS),
+  ['brickmas_sale_rows'],
+  { revalidate: LIST_PAGE_COPY_SECONDS },
+);
+
 export default async function BrickmasBashPage() {
   // Off until the owner approves the copy in staging (D-2026-12-20-05). Off = not found.
   if (!FEATURE_FLAGS.brickmasBashPage) notFound();
@@ -26,7 +37,8 @@ export default async function BrickmasBashPage() {
   const now = Date.now();
   const phase = salePhase(now);
   const enabled = await enabledStoreIds();
-  const rows = phase === 'before' || !enabled.has(BRICKMAS_STORE_ID) ? [] : await getSaleRows(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS }), now);
+  // The sale rows of the current clock hour: one shared copy per hour, so the price window never lags by more than an hour.
+  const rows = phase === 'before' || !enabled.has(BRICKMAS_STORE_ID) ? [] : await loadSaleRowsForHour(Math.floor(now / HOUR_MS));
 
   return (
     <div className="bg-white min-h-screen">

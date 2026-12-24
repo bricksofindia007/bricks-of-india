@@ -8,7 +8,8 @@ import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { EXACT_NAME_MATCH, rawThemesFor } from '@/lib/themeMapping';
 import { fetchAllRows, mergeThemeRows } from '@/lib/theme-paging';
 import { cachedThemeIndex } from '@/lib/theme-index-cache';
-import { readStorePriceRows, type StorePriceCopyRow } from '@/lib/store-price-copy';
+import { readStorePriceRows } from '@/lib/price-index';
+import type { StorePriceCopyRow } from '@/lib/store-price-copy';
 
 export type ThemeIndexRow = { set_number: string; year: number | null; pieces: number | null };
 

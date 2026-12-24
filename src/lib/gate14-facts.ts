@@ -24,7 +24,7 @@
 import type { Gate14Facts, Gate14Finding } from './gate14';
 import { abhinav12Price } from './abhinav12';
 import { NO_MRP_SETS } from './price-summary';
-import { requireEnabledStoreIdsFrom } from './store-filter';
+import { requireEnabledStoreIdsFrom } from './store-list-read';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sb = { from: (t: string) => any };

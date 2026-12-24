@@ -28,7 +28,7 @@ describe('the layout applies the rule to every route', () => {
   it('the helper calls unstable_noStore only on the flag, and storedCache uses the in-memory window only on the flag', () => {
     const h = read('src/lib/no-storage-render.ts');
     expect(h).toMatch(/if \(NO_STORAGE_BUILD\) unstable_noStore\(\);/);
-    expect(h).toMatch(/if \(NO_STORAGE_BUILD\) return memoryWindow\(fn, keyParts, options\.revalidate\);/);
+    expect(h).toMatch(/if \(NO_STORAGE_BUILD\) return memoryWindow\(sharedLayer\(fn, keyParts, options\.revalidate, lifeFor\), keyParts, options\.revalidate, Date\.now, \(v\) => isNotFound\(v, lifeFor\)\);/);
     expect(h).toMatch(/return unstable_cache\(fn, keyParts, options\);/);
   });
 });
