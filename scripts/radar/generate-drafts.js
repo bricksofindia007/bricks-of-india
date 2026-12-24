@@ -25,6 +25,7 @@ const cheerio = require('cheerio');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { createClient }       = require('@supabase/supabase-js');
 const { setTagFault }        = require('./set-tag-guard');
+const { loadDraftingRules } = require('./drafting-rules.cjs');
 
 // ── CLI flags ─────────────────────────────────────────────────────────────────
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -129,81 +130,8 @@ const sb       = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { pers
 
 // ── Prompt construction (ported from draft-articles.js) ───────────────────────
 
-const FORMAT_ADDENDUM = {
-  news: `
----
-FORMAT RULES — NEWS ARTICLE (these override any conflicting Codex defaults):
-- Length: 300–400 words in the BODY. Count carefully.
-- Title: MUST include the set number (if provided above) and the word "India".
-  Example formula: "LEGO [SET_NUMBER] [Set Name] in India: [angle in BOI voice]"
-  If no set number was provided, include India context prominently instead.
-- Opening: Start on something Indian (wallet pain, EMI, chai, traffic, cricket,
-  Bollywood). Pivot to the LEGO topic in the next 1–2 sentences. Then proceed.
-  Do NOT open with any host introduction. Do NOT say "Hello Brickfans."
-  Do NOT say "welcome to Bricks of India."
-- Sign-off: End with a variation of "On that bombshell..." ONLY.
-  Never "Bubyee." Never "I'll see you on the next one." Never "Until next time."
-- STRUCTURE REQUIREMENT — SIGN-OFF: Every article MUST end with one closing line
-  that signals the piece is over. Use "On that bombshell, it's time to say goodbye."
-  or a close variant. The sign-off is a separate paragraph after the main body.
-- STRUCTURE REQUIREMENT — VERDICT IN BODY: The verdict (BUY / WAIT FOR SALE /
-  IMPORT ONLY / SKIP) must appear as a clear statement in the article body, not
-  just in the structured metadata. Place it in the second-to-last paragraph
-  (before the sign-off).`,
-
-  review: `
----
-FORMAT RULES — SET REVIEW (these override any conflicting Codex defaults):
-- Length: 500–700 words in the BODY.
-- Title formula: "Worth ₹[INR price] in India?" — always this exact structure.
-- Opening: Start on something Indian, pivot to LEGO in 1–2 sentences. No host intro.
-- Sign-off: "On that bombshell..." variants only. Never YouTube sign-offs.
-- STRUCTURE REQUIREMENT — SIGN-OFF: Every article MUST end with one closing line
-  that signals the piece is over. The sign-off is a separate paragraph after the main body.
-- STRUCTURE REQUIREMENT — VERDICT IN BODY: The verdict (BUY / WAIT FOR SALE /
-  IMPORT ONLY / SKIP) must appear as a clear statement in the article body.`,
-
-  opinion: `
----
-FORMAT RULES — OPINION PIECE (these override any conflicting Codex defaults):
-- Length: 400–500 words in the BODY.
-- Title: Freeform but MUST reference India or an Indian wallet/price context.
-- Opening: Start on something Indian, pivot to LEGO in 1–2 sentences. No host intro.
-- Sign-off: "On that bombshell..." variants only. Never YouTube sign-offs.
-- STRUCTURE REQUIREMENT — SIGN-OFF: Every article MUST end with one closing line
-  that signals the piece is over. The sign-off is a separate paragraph after the main body.
-- STRUCTURE REQUIREMENT — VERDICT IN BODY: The verdict (BUY / WAIT FOR SALE /
-  IMPORT ONLY / SKIP) must appear as a clear statement in the article body.`,
-};
-
-const INDIA_PARAGRAPH_SPEC = `
----
-INDIA PARAGRAPH — MANDATORY RULES:
-Every article MUST contain exactly one India Paragraph as a single consolidated block.
-Place <!-- INDIA_PARAGRAPH --> on its own line immediately before this block. Write the block as normal prose.
-The block MUST contain ALL FOUR components in order:
-  (a) INR price: USD MSRP × 1.35 × current USD/INR rate. Show working. Estimate if unknown.
-  (b) Indian availability: name stores (Toycra, MyBrickHouse) or "import only".
-  (c) India lag: 4–6 week lag after global launch, or "no official India launch" if import-only.
-  (d) One relatable Indian comparison: kg of mangoes, biryani plates, Spotify months, EMI, etc.`;
-
-const GROUNDING_RULE = `
----
-GROUNDING RULE:
-Do not state piece counts, minifig counts, theme names, designer names, year of release,
-or any verifiable factual specific unless that EXACT fact appears in the SOURCE block below.
-Speculation framed as speculation is allowed. Asserting facts without grounding is not.`;
-
-const ANTI_PATTERNS = `
----
-ANTI-PATTERNS — DO NOT USE:
-• "Hello Brickfans" / "welcome to Bricks of India" / any host introduction
-• "Bubyee" / "see you on the next one" — YouTube-only. Website ends with "On that bombshell..."
-• "Today's random set" / "today we're talking about" / source site's framing
-• Asserting set facts (theme, piece count, year, designer) without grounding
-• "my friends" / "folks" / "guys" — Clarkson register is aloof, not folksy
-• "Yes, you read that right" / "let me be frank" / "diving into" / "let's explore"
-• Do not announce what you are about to do. Just do it.`;
+// The rule text is read from the private file named by BOI_RADAR_RULES_PATH (scripts/radar/drafting-rules.cjs).
+const { FORMAT_ADDENDUM, INDIA_PARAGRAPH_SPEC, GROUNDING_RULE, ANTI_PATTERNS } = loadDraftingRules();
 
 function buildSystemPrompt(format) {
   const codex = fs.readFileSync(CODEX_PATH, 'utf8');
