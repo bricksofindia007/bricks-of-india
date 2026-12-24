@@ -37,14 +37,22 @@ function fmtInr(n: number) {
   return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
 
-// The best in-stock price of every set and the sets' names, one shared copy on the price clock (4 h). Read in full, a page at a
-// time (PostgREST caps a request at 1,000 rows). Enabled stores only.
-// The set rows (no prices in this copy): one shared copy for 24 hours.
-const loadBudgetSets = storedCache(async () => {
-  const supabase = createServerClient();
-  const data = must(await supabase.from('sets').select('set_number, name, theme, pieces, image_url'));
-  return data ?? [];
-}, ['budget_sets'], { revalidate: ARTICLE_COPY_SECONDS });
+// The set rows of the budget calculator (no prices in these copies). Read only for the sets that have an in-stock price in an
+// enabled store: their numbers, sorted, 150 at a time, because a request returns at most 1,000 rows and the catalogue has 26,670
+// sets. Each chunk is one shared copy for 24 hours, keyed by its own numbers.
+const BUDGET_CHUNK = 150;
+function loadBudgetChunk(numbers: string[]) {
+  return storedCache(async () => {
+    const data = must(await createServerClient().from('sets').select('set_number, name, theme, pieces, image_url').in('set_number', numbers));
+    return data ?? [];
+  }, ['budget_sets_chunk', ...numbers], { revalidate: ARTICLE_COPY_SECONDS })();
+}
+async function loadBudgetSets(numbers: string[]) {
+  const sorted = [...numbers].sort();
+  const out: any[] = [];
+  for (let i = 0; i < sorted.length; i += BUDGET_CHUNK) out.push(...(await loadBudgetChunk(sorted.slice(i, i + BUDGET_CHUNK))));
+  return out;
+}
 
 // The best in-stock price of every set, from the one shared price list (price-index), then the sets of those prices.
 async function loadBudgetBase() {
@@ -61,7 +69,7 @@ async function loadBudgetBase() {
   }
   const best = Array.from(bestBySet.entries()).map(([set_id, v]) => ({ set_id, ...v }));
   const bestIds = new Set(best.map((b) => b.set_id));
-  const sets = (await loadBudgetSets()).filter((x) => bestIds.has(x.set_number));
+  const sets = await loadBudgetSets([...bestIds]);
   return { best, sets };
 }
 

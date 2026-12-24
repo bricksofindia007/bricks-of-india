@@ -134,7 +134,7 @@ export default async function ComparePage(props: Props) {
 
         const matched = matchSets(list, { q, theme: themeFilter, numbers: new Set(Object.keys(tempMap)) });
         total = matched.length;
-        sets = (await Promise.all(matched.slice(from, to + 1).map((r) => loadSetRowByNumber(r.set_number)))).filter((x) => x != null);
+        sets = (await Promise.all(matched.slice(from, to + 1).map((r) => loadSetRowByNumber(r.n)))).filter((x) => x != null);
 
         // Seed priceMap with in-range prices; the store prices below may update with cheaper rows
         Object.assign(priceMap, tempMap);
@@ -143,7 +143,7 @@ export default async function ComparePage(props: Props) {
       // No price filter — standard path
       const matched = matchSets(list, { q, theme: themeFilter });
       total = matched.length;
-      sets = (await Promise.all(matched.slice(from, to + 1).map((r) => loadSetRowByNumber(r.set_number)))).filter((x) => x != null);
+      sets = (await Promise.all(matched.slice(from, to + 1).map((r) => loadSetRowByNumber(r.n)))).filter((x) => x != null);
     }
   }
 

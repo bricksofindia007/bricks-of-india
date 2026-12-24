@@ -423,12 +423,21 @@ async function matchLocalSetByTitle(
   supabase: SupabaseClient,
 ): Promise<{ set_number: string; image_url: string } | null> {
   if (!title) return null;
-  const { data } = await supabase
-    .from('sets')
-    .select('set_number, name, image_url, theme')
-    .not('image_url', 'is', null)
-    .gte('year', 2024);
-  const rows = (data ?? []) as { set_number: string; name: string; image_url: string; theme: string | null }[];
+  // Every set from 2024 on, a page at a time (a request returns at most 1,000 rows).
+  type SetRow = { set_number: string; name: string; image_url: string; theme: string | null };
+  const rows: SetRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error: pageError } = await supabase
+      .from('sets')
+      .select('set_number, name, image_url, theme')
+      .not('image_url', 'is', null)
+      .gte('year', 2024)
+      .order('set_number', { ascending: true })
+      .range(from, from + 999);
+    if (pageError) throw new Error(pageError.message);
+    rows.push(...((page ?? []) as SetRow[]));
+    if (!page || page.length < 1000) break;
+  }
 
   const matches: { set_number: string; image_url: string }[] = [];
   for (const row of rows) {
