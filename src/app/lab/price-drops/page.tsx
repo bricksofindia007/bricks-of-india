@@ -1,6 +1,6 @@
 import { keepEnabled } from '@/lib/store-filter';
 import { cachedValue, LIST_CLOCKS } from '@/lib/kv-list-cache';
-import { readStorePriceRows } from '@/lib/store-price-copy';
+import { readStorePriceRows } from '@/lib/price-index';
 import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import { requireEnabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
@@ -129,11 +129,11 @@ async function computePriceDrops(): Promise<{ allRows: DropRow[]; allThemes: str
     // ── 4. Fetch set metadata for matched set_ids ─────────────────────────────────
     const setIds = Array.from(new Set(rawDrops.map(d => d.set_id)));
     const setsMap = new Map<string, { name: string; theme: string | null; image_url: string | null }>();
-    for (let i = 0; i < setIds.length; i += 200) {
+    for (let i = 0; i < setIds.length; i += 150) {
       const { data, error } = await supabase
         .from('sets')
         .select('set_number, name, theme, image_url')
-        .in('set_number', setIds.slice(i, i + 200));
+        .in('set_number', setIds.slice(i, i + 150));
       if (error) throw new Error(error.message); 
       for (const s of (data ?? []) as { set_number: string; name: string; theme: string | null; image_url: string | null }[]) {
         setsMap.set(s.set_number, { name: s.name, theme: s.theme, image_url: s.image_url });

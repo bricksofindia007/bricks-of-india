@@ -27,45 +27,26 @@ MODEL_NAME = 'gemini-3.1-flash-lite'
 # for "codex"/"voice"/the filename and finding nothing but incidental uses of
 # the word "voice" in this file's own header comment and SYSTEM_PROMPT text.
 #
-# Unlike newsletter/llm.py (boi-growth-engine, Phase 3.7), this repo does NOT
-# need a manually-synced duplicate copy: social-automation.yml's checkout@v4
-# already pulls the whole bricks-of-india repo, and the codex already lives
-# in it at docs/codex/BOI_Codex_v2.md -- one directory up from this file.
-# Referencing it directly avoids a second copy that could drift out of sync.
-CODEX_PATH = os.path.normpath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'codex', 'BOI_Codex_v2.md')
-)
-
+# The codex is read only from the private copy that BOI_CODEX_PATH names
+# (scripts/lib/codex_source.py). No public copy is kept in the code.
+import sys as _sys
+_sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts', 'lib'))
+import codex_source as _codex_source  # noqa: E402
 
 def _load_codex() -> str:
     """Raises loudly if the codex is missing rather than silently falling
     back to an ungrounded prompt -- same reasoning as newsletter/llm.py's
     _load_codex(): a silent fallback here would be worse than the original
     bug, since nobody would know voice grounding had quietly stopped
-    working."""
-    if not os.path.isfile(CODEX_PATH):
-        raise FileNotFoundError(
-            f'BOI Voice Codex not found at {CODEX_PATH} -- refusing to generate '
-            'a caption without voice grounding. Restore docs/codex/BOI_Codex_v2.md '
-            'before running pipeline.py again.'
-        )
-    with open(CODEX_PATH, 'r', encoding='utf-8') as f:
-        return f.read()
+    working. BOI_CODEX_PATH, when set, names a private copy (see
+    scripts/lib/codex_source.py)."""
+    return _codex_source.load_text('BOI_CODEX_PATH')
 
-_SYSTEM_PROMPT_PUBLIC = """You are the content writer for Bricks of India, India's only LEGO price \
-comparison platform. Voice: Jeremy Clarkson meets Indian wallet anxiety. \
-Dry, witty, precise. Short sentences after long ones. For impact. Never \
-start with "LEGO has announced". Open with something Indian — chai, traffic, \
-EMIs, cricket, price comparisons — then pivot to LEGO in two sentences. \
-Never reference weather, seasons, or monsoon. Never explain the joke. \
-The wallet is always a character.
-Output format: Instagram caption only. No preamble. No "Here is your \
-caption:". Just the caption text."""
 
 import sys as _sys_cw
 _sys_cw.path.insert(0, str(_Path(__file__).resolve().parent))
 from private_values import load_text as _load_text_cw  # noqa: E402
-SYSTEM_PROMPT = _load_text_cw('BOI_SOCIAL_PROMPT_PATH', _SYSTEM_PROMPT_PUBLIC)
+SYSTEM_PROMPT = _load_text_cw('BOI_SOCIAL_PROMPT_PATH')
 
 # Scope constraint, added 2026-08-16 (Phase 4d): a real caption (40902-1 da
 # Vinci, Phase 4c's verification sample) came back with a "VERDICT: IMPORT
@@ -77,14 +58,10 @@ SYSTEM_PROMPT = _load_text_cw('BOI_SOCIAL_PROMPT_PATH', _SYSTEM_PROMPT_PUBLIC)
 # BOI_Codex_v2.md itself -- that file is a shared source used by other call
 # sites (newsletter, RADAR) where the verdict system is legitimate; editing
 # it to ban something only wrong for THIS call site would break it there.
-CAPTION_SCOPE_NOTE = """This caption has no rating, score, or verdict data attached to it. Do not \
-include a VERDICT line, a rating, a score, or any other structured all-caps \
-label — write flowing caption prose only, ending with the required sign-off."""
 
 # Used when source is lego_coming_soon / lego_com — set hasn't released in India.
-DISCLAIMER = """🛑 Please do not ask when this set releases in India. \
-I don't know. LEGO doesn't know. Nobody knows. \
-One day it will come. One day. 🤫"""
+CAPTION_SCOPE_NOTE = _load_text_cw('BOI_SOCIAL_SCOPE_PATH')
+DISCLAIMER = _load_text_cw('BOI_SOCIAL_DISCLAIMER_PATH')
 
 # Used when source is rebrickable / brickset (emergency fallback) — availability unknown.
 NEUTRAL_SIGN_OFF = "🧱 Follow Bricks of India for LEGO news, prices & deals in India. \

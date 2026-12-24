@@ -1,10 +1,11 @@
+import { readPageText } from './page-read';
 /**
  * Shared article generation logic — no Next.js imports.
  * Used by: src/app/admin/pending/actions.ts (Server Action context)
  * Mirrored by: scripts/generate-approved-drafts.ts (Node.js / GHA context)
  */
 
-import { resolveSourceSet } from './set-identity';
+import { resolveSourceSet } from './set-identity-read';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   buildSystemPrompt,
@@ -13,7 +14,7 @@ import {
   MODEL_CONFIG,
 } from './prompts/draft-prompt';
 import { storeDisplayName } from './store-display-names';
-import { requireEnabledStoreIdsFrom } from './store-filter';
+import { requireEnabledStoreIdsFrom } from './store-list-read';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -57,7 +58,7 @@ export async function fetchFullBody(url: string): Promise<string | null> {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return null;
-    const html = await res.text();
+    const html = await readPageText(res);
     const $ = load(html);
 
     $('nav, header, footer, aside, script, style, iframe, figure').remove();

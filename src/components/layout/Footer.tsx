@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { BRAND } from '@/lib/brand';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
 
 function YouTubeIcon() {
@@ -117,7 +118,9 @@ export function Footer() {
                 { href: '/reviews', label: 'Reviews'  },
                 { href: '/news',    label: 'News'     },
                 { href: '/guides',  label: 'Guides'   },
+                ...(FEATURE_FLAGS.brickStories ? [{ href: '/brick-stories', label: 'Brick Stories' }] : []),
                 { href: '/lab',     label: 'The Lab'  },
+                ...(FEATURE_FLAGS.guestWishlistPage ? [{ href: '/wishlist', label: 'My Wishlist' }] : []),
               ].map(({ href, label }) => (
                 <li key={href}>
                   <Link

@@ -36,7 +36,8 @@ describe('reviews page: store-click tracking', () => {
   });
 
   it('the price history request asks for the function cap (200 rows)', () => {
-    expect(page).toMatch(/p_limit: 200\b/);
+    // The price history read moved to its own module (a page file may export only page fields).
+    expect(readFileSync(join(root, 'src/lib/review-prices.ts'), 'utf8')).toMatch(/p_limit: 200\b/);
     expect(page).not.toMatch(/p_limit: 500\b/);
   });
 });

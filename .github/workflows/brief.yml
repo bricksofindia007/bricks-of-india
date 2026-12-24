@@ -11,22 +11,8 @@ on:
         type: string
 
 jobs:
-  # FP6.4 quota gate (P4 Step 2): non-essential workflow -- pauses when a
-  # Free-plan guard is closed (storage >= 800 MB / DB >= 400 MB / egress
-  # projected >= 4.0 GB) or usage is unreadable. See quota-gate.yml.
-  quota-gate:
-    uses: ./.github/workflows/quota-gate.yml
-    permissions:
-      contents: read
-      actions: write
-    with:
-      job: brief
-      needs: 'read'
-    secrets: inherit
-
+  # The brief runs while the quota guard is closed (24 Dec 2026): it reads little, and it carries one line about the guard.
   same-day:
-    needs: [quota-gate]
-    if: needs.quota-gate.outputs.proceed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -55,8 +41,8 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"
 
   brief:
-    needs: [quota-gate, same-day]
-    if: needs.quota-gate.outputs.proceed == 'true' && needs.same-day.outputs.run == 'true'
+    needs: [same-day]
+    if: needs.same-day.outputs.run == 'true'
     name: Send daily morning brief
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -76,6 +62,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Read-only: the quota guard's state (closed since, jobs waiting) for the one line in the brief. Nothing is saved from here.
+      - name: Read the quota guard state
+        uses: actions/cache/restore@v4
+        with:
+          path: .quota-state
+          key: quota-state-brief-${{ github.run_id }}
+          restore-keys: |
+            quota-state-
+
       - name: Send morning brief
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -83,6 +78,7 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           BRIEF_EMAIL: ${{ secrets.BRIEF_EMAIL }}
           GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
+          QUOTA_STATE_FILE: .quota-state/state.json
         run: |
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Send morning brief" <<'QUIET'
           node scripts/morning-brief.mjs

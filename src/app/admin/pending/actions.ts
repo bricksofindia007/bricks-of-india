@@ -6,6 +6,7 @@ import { ADMIN_COOKIE, ADMIN_SESSION_SECONDS, adminPasswordMatches, createAdminS
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { clearCopiesForPath } from '@/lib/copy-clear';
 import { adminFormTokenValid } from '@/lib/admin-form';
 import { limitKey, loginBlocked, recordLoginFailure, clearLoginFailures } from '@/lib/login-limit';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
@@ -270,7 +271,10 @@ export async function publishDraft(formData: FormData) {
 
   const { path } = await publishOneDraft(draft, supabase, {
     onLintFail:  sendLintAlert,
-    onPublished: (publishedPath) => revalidatePath(publishedPath),
+    onPublished: async (publishedPath) => {
+      revalidatePath(publishedPath);
+      await clearCopiesForPath(publishedPath); // the page's shared copies, cleared before the redirect (a failure is logged only)
+    },
   });
   redirect(redirectTo);
 }

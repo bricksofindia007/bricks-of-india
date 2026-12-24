@@ -1,8 +1,11 @@
+import { must } from '@/lib/read-result';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
 import { ArticleCard } from '@/components/content/ArticleCard';
 import { MASCOTS } from '@/lib/brand';
 
@@ -14,12 +17,18 @@ export const metadata: Metadata = buildMetadata({
 
 const BLOG_CATEGORIES = ['Buying Guides', 'How-To', 'Gift Guides', 'Value Picks'];
 
+// The post list for one category ('' = all), one copy per filter for an hour (the list clock).
+const loadBlogPosts = storedCache(async (category: string) => {
+  let query = supabase.from('blog_posts').select('*').neq('category', 'Opinion').order('published_at', { ascending: false });
+  if (category) query = query.eq('category', category);
+  const data = must(await query);
+  return data ?? [];
+}, ['blog_list'], { revalidate: LIST_PAGE_COPY_SECONDS });
+
 export default async function BlogPage(props: { searchParams: Promise<{ category?: string }> }) {
   const searchParams = await props.searchParams;
   const category = searchParams.category || '';
-  let query = supabase.from('blog_posts').select('*').neq('category', 'Opinion').order('published_at', { ascending: false });
-  if (category) query = query.eq('category', category);
-  const { data: posts } = await query;
+  const posts = await loadBlogPosts(category);
 
   return (
     <div className="bg-white min-h-screen">

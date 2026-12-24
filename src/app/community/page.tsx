@@ -1,3 +1,4 @@
+import { must } from '@/lib/read-result';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -28,11 +29,11 @@ interface Spotlight {
 }
 
 export default async function CommunityPage() {
-  const { data: spotlights } = await supabase
+  const spotlights = must(await supabase
     .from('community_spotlights')
     .select('id, slug, builder_name, location, bio, photos, published_at')
     .eq('published', true)
-    .order('published_at', { ascending: false });
+    .order('published_at', { ascending: false }));
 
   return (
     <div className="bg-white min-h-screen">

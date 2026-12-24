@@ -235,11 +235,23 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python day_ai_total.py
 
+      - name: Fetch the private drafting codex (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting codex (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 2d6c758c6a6165fba31b7973e0185d46de6d1e34 codex/BOI_Codex_v2_qp_condensed.md codex/BOI_Codex_v2_qp_trimmed.md prompts/quiet-panic-system.txt prompts/quiet-panic-persona.txt
+          QUIET
+
       - name: Render Quiet Panic video
         id: render
         if: steps.validate.outputs.no_candidate != 'true'
         working-directory: scripts/video
         env:
+          BOI_CODEX_QP_CONDENSED_PATH: ${{ runner.temp }}/boi-jobs-files/codex/BOI_Codex_v2_qp_condensed.md
+          BOI_CODEX_QP_TRIMMED_PATH: ${{ runner.temp }}/boi-jobs-files/codex/BOI_Codex_v2_qp_trimmed.md
+          BOI_QUIET_PANIC_PROMPT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/quiet-panic-system.txt
+          BOI_QUIET_PANIC_PERSONA_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/quiet-panic-persona.txt
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ELEVENLABS_API_KEY_ASMR: ${{ secrets.ELEVENLABS_API_KEY_ASMR }}

@@ -1,4 +1,4 @@
-import { staticParamsForBuild } from '@/lib/no-storage-render';
+import { staticParamsForBuild, memoryWindow } from '@/lib/no-storage-render';
 import Image from 'next/image';
 import Link from 'next/link';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
@@ -9,7 +9,7 @@ import { cache } from 'react';
 import { buildMetadata } from '@/lib/metadata';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase';
-import { SET_PAGE_REVALIDATE_SECONDS, UNPRICED_SET_REVALIDATE_SECONDS, bestInStock, isPriceFresh, formatIst } from '@/lib/price-freshness';
+import { SET_PAGE_REVALIDATE_SECONDS, UNPRICED_SET_REVALIDATE_SECONDS, NO_STORAGE_BUILD, bestInStock, isPriceFresh, formatIst } from '@/lib/price-freshness';
 import { storedCache } from '@/lib/no-storage-render';
 import { getSet } from '@/lib/rebrickable';
 import { formatPrice, whatsappShareUrl, socialCardImage, setMetaDescription } from '@/lib/utils';
@@ -27,8 +27,13 @@ import { SetImage } from '@/components/sets/SetImage';
 import { JsonLd } from '@/components/JsonLd';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { buildProductSchema, buildFAQSchema } from '@/lib/schemas';
+import { answerFaqsSafe, loadAnswerList } from '@/lib/set-answers-copy';
 import { getStores, requireEnabledStoreIds, storeLabels } from '@/lib/stores';
 import { keepEnabled } from '@/lib/store-filter';
+import { assembleSetPagePrices, type SetPagePrices } from '@/lib/set-page-prices';
+import { readPriceIndex } from '@/lib/price-index';
+import { readChangeList } from '@/lib/change-list';
+import { readSetFacts } from '@/lib/set-facts-copy';
 import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor, setAddress } from '@/lib/set-slug';
 import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
@@ -71,19 +76,19 @@ type SetPageData = {
   // PR-B: public.set_price_summary rows (R2-R6), folded into the same call.
   summary: SetPriceSummary | null;
   related_summaries: SetPriceSummary[];
-  // When this data was read (ISO). Shown as "as of {time}" (FP1.6 §2 wording).
-  as_of: string;
 };
 
-const readRpc = (setNumber: string, slug: string) =>
+// ---- The storing build: the windows this page has always had (the audit measures them). ----
+
+const readRpcStored = (setNumber: string, slug: string) =>
   storedCache(async () => {
     const { data, error } = await createServerClient().rpc('set_page_data', { p_set_number: setNumber, p_slug: slug });
     if (error) throw error;  // thrown results are never cached
-    return { d: data as Omit<SetPageData, 'as_of'>, at: new Date().toISOString() };
+    return { d: data as SetPageData };
   }, ['set_page_data', setNumber, slug], { revalidate: UNPRICED_SET_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
 
 // Priced page: the offers and summary on the 6 h clock, under their own key.
-const readPriceSide = (setNumber: string) =>
+const readPriceSideStored = (setNumber: string) =>
   storedCache(async () => {
     const sb = createServerClient();
     const enabled = await requireEnabledStoreIds();
@@ -93,37 +98,47 @@ const readPriceSide = (setNumber: string) =>
     ]);
     if (sp.error) throw sp.error;
     if (sum.error) throw sum.error;
-    return { store_prices: keepEnabled(sp.data ?? [], enabled), summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null, at: new Date().toISOString() };
+    return { store_prices: keepEnabled(sp.data ?? [], enabled), summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null };
   }, ['set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
 
 // A1: which catalogue set a slug names, when its first "-" segment isn't it (set numbers that
 // contain "-"). One extra read, only on that path; the normal page costs nothing more.
-const resolveSetNumber = (slug: string) =>
+const resolveSetNumberStored = (slug: string) =>
   storedCache(async () => {
     const { data, error } = await createServerClient().from('sets').select('set_number, name').in('set_number', setNumberCandidates(slug));
     if (error) throw error;
     return pickSetNumber(slug, data ?? []);
   }, ['set_slug_resolve', slug], { revalidate: UNPRICED_SET_REVALIDATE_SECONDS })();
 
-const getSetPageData = cache(async (slug: string): Promise<SetPageData | null> => {
-  let setNumber = slug.split('-')[0];
-  let { d: rpc, at } = await readRpc(setNumber, slug);
-  if (!(rpc.set && slugMatchesSet(slug, rpc.set)) && slug.includes('-', setNumber.length + 1)) {
-    const resolved = await resolveSetNumber(slug);
-    if (resolved && resolved !== setNumber) {
-      setNumber = resolved;
-      ({ d: rpc, at } = await readRpc(setNumber, slug));
-    }
-  }
-  const d: SetPageData = { ...rpc, as_of: at };
-  if (d.set && d.store_prices?.length) {
-    const p = await readPriceSide(setNumber);
-    d.store_prices = p.store_prices; d.summary = p.summary; d.as_of = p.at;
-  }
-  if (d.set) return d;
+// ---- The no-storage build (24 Dec 2026). ----
 
-  // Fallback: Rebrickable (runtime only — never called at build time since
-  // this route has no generateStaticParams)
+// The facts copy (src/lib/set-facts-copy.ts): one per set number for 7 days, no prices. Kept in this Worker's memory for
+// up to an hour as well, so a page does not read the store on each request.
+const memoFacts = memoryWindow(
+  async (setNumber: string, slug: string) => readSetFacts(createServerClient(), setNumber, slug, await readChangeList()),
+  ['set_facts_memory'],
+  3600,
+);
+
+const readFacts = (setNumber: string, slug: string) => memoFacts(setNumber, slug);
+
+// Which set a slug names, when its first segment is not it. Kept in memory only: an address is not a stored copy.
+const memoResolve = memoryWindow(async (slug: string) => {
+  const { data, error } = await createServerClient().from('sets').select('set_number, name').in('set_number', setNumberCandidates(slug));
+  if (error) throw error;
+  return pickSetNumber(slug, data ?? []);
+}, ['set_slug_resolve_memory'], 3600);
+
+// Every price for this set and its related sets, from the shared price index, filtered to the enabled stores on every read.
+// Never stored with the facts.
+async function readSetPrices(setNumber: string, relatedNumbers: string[]): Promise<SetPagePrices> {
+  const enabled = await requireEnabledStoreIds();
+  const index = await readPriceIndex();
+  return assembleSetPagePrices(setNumber, relatedNumbers, index, enabled);
+}
+
+// Fallback: Rebrickable (runtime only — never called at build time since this route has no generateStaticParams).
+async function withRebrickable(setNumber: string, d: SetPageData): Promise<SetPageData | null> {
   const rbSet = await getSet(`${setNumber}-1`);
   if (!rbSet) return null;
 
@@ -148,7 +163,47 @@ const getSetPageData = cache(async (slug: string): Promise<SetPageData | null> =
       reviews: [],
     },
   };
-});
+}
+
+async function getSetPageDataStored(slug: string): Promise<SetPageData | null> {
+  let setNumber = slug.split('-')[0];
+  let { d: rpc } = await readRpcStored(setNumber, slug);
+  if (!(rpc.set && slugMatchesSet(slug, rpc.set)) && slug.includes('-', setNumber.length + 1)) {
+    const resolved = await resolveSetNumberStored(slug);
+    if (resolved && resolved !== setNumber) {
+      setNumber = resolved;
+      ({ d: rpc } = await readRpcStored(setNumber, slug));
+    }
+  }
+  const d: SetPageData = { ...rpc };
+  if (d.set && d.store_prices?.length) {
+    const p = await readPriceSideStored(setNumber);
+    d.store_prices = p.store_prices; d.summary = p.summary;
+  }
+  if (d.set) return d;
+  return withRebrickable(setNumber, d);
+}
+
+async function getSetPageDataNoStorage(slug: string): Promise<SetPageData | null> {
+  let setNumber = slug.split('-')[0];
+  let rpc = await readFacts(setNumber, slug);
+  if (!(rpc.set && slugMatchesSet(slug, rpc.set)) && slug.includes('-', setNumber.length + 1)) {
+    const resolved = await memoResolve(slug);
+    if (resolved && resolved !== setNumber) {
+      setNumber = resolved;
+      rpc = await readFacts(setNumber, slug);
+    }
+  }
+  if (rpc.set) {
+    const relatedNumbers = ((rpc.related ?? []) as { set_number?: string }[]).map((s) => s.set_number).filter((n): n is string => Boolean(n));
+    const p = await readSetPrices(setNumber, relatedNumbers);
+    return { ...rpc, store_prices: p.store_prices, summary: p.summary, related_prices: p.related_prices, related_summaries: p.related_summaries };
+  }
+  return withRebrickable(setNumber, { ...rpc, store_prices: [], summary: null, related_prices: [], related_summaries: [] });
+}
+
+const getSetPageData = cache(async (slug: string): Promise<SetPageData | null> =>
+  NO_STORAGE_BUILD ? getSetPageDataNoStorage(slug) : getSetPageDataStored(slug));
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
@@ -226,6 +281,9 @@ export default async function SetPage(props: Props) {
   // and its source, the deal tier, and which store(s) hold the fresh
   // in-stock best price. Badges come only from here.
   const summary = pageData.summary ?? null;
+  // The first two questions: their words and rules are in set-answers.ts.
+  // Only a set with a price reads the answer list, so an unpriced page keeps its own cadence.
+  const answerItems = summary?.best_price_inr != null ? await answerFaqsSafe(set, summary, storePrices ?? [], loadAnswerList) : [];
   const label = priceLabel(summary);
   const bestStoreIds = new Set(summary?.best_store_ids ?? []);
   // R5: stores at the lowest price first (alphabetical), then the rest.
@@ -556,6 +614,7 @@ export default async function SetPage(props: Props) {
               <h2 className="font-heading text-dark text-2xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
               <div className="space-y-3">
                 {(() => { const faqs = [
+                  ...answerItems,
                   {
                     q: `Where is ${set.name} cheapest in India?`,
                     // R5: every store at the lowest price is named, alphabetically.

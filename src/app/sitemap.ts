@@ -8,8 +8,9 @@ import { SITE_URL } from '@/lib/metadata';
 import { hasIndianPrice } from '@/lib/indexing-price';
 import { themeIsThin } from '@/lib/theme-metadata';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
+import { STORIES, storyPath } from '@/content/brick-stories';
 import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
-import { readStorePriceRows } from '@/lib/store-price-copy';
+import { readStorePriceRows } from '@/lib/price-index';
 
 // Real bug, found in a Netlify credit-usage audit (2026-08-14): this route
 // had no revalidate export at all, so it was purely build-time static --
@@ -72,6 +73,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages = [
     // Brick-Mas Bash (D-2026-12-20-05): listed only while its switch is on.
     ...(FEATURE_FLAGS.brickmasBashPage ? [{ url: `${base}/brickmas-bash`, priority: 0.8 }] : []),
+    ...(FEATURE_FLAGS.brickStories ? [{ url: `${base}/brick-stories`, priority: 0.8 }] : []),
     // A7 (1 Oct 2026): the homepage exactly as Google inspects it ("https://bricksofindia.com/"),
     // which Search Console reported as having no referring sitemap.
     { url: `${base}/`, priority: 1.0 },
@@ -152,8 +154,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const publishedBy = new Date().toISOString();
 
   // News articles
-  const { data: news } = await supabase.from('news_articles').select('slug, published_at')
-    .not('published_at', 'is', null).lte('published_at', publishedBy);
+  // Read a page at a time: a request returns at most 1,000 rows (24 Dec 2026).
+  const news = await readAllRows<any>((from, to) => supabase.from('news_articles').select('slug, published_at')
+    .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const newsPages = (news || []).map((n: any) => ({
     url: `${base}/news/${n.slug}`,
     lastModified: new Date(n.published_at),
@@ -162,8 +165,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Reviews
-  const { data: reviews } = await supabase.from('reviews').select('slug, published_at')
-    .not('published_at', 'is', null).lte('published_at', publishedBy);
+  const reviews = await readAllRows<any>((from, to) => supabase.from('reviews').select('slug, published_at')
+    .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const reviewPages = (reviews || []).map((r: any) => ({
     url: `${base}/reviews/${r.slug}`,
     lastModified: new Date(r.published_at),
@@ -197,5 +200,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  return [...staticPages, ...setPages, ...newsPages, ...reviewPages, ...guidePages, ...communityPages];
+  // Brick Stories: from the code, no database read. Listed only while the section is on.
+  const storyPages = (FEATURE_FLAGS.brickStories ? STORIES : []).map((s) => ({
+    url: `${base}${storyPath(s.slug)}`,
+    ...(s.publishedOn && { lastModified: new Date(s.publishedOn) }),
+    changeFrequency: 'monthly' as const,
+    priority: 0.8,
+  }));
+
+  return [...staticPages, ...storyPages, ...setPages, ...newsPages, ...reviewPages, ...guidePages, ...communityPages];
 }
