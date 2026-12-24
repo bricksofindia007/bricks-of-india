@@ -112,7 +112,7 @@ const loadSetsByIds = storedCache(async (ids: string[]) => {
     .in('set_number', ids);
   if (error) throw new Error(error.message);
   return data ?? [];
-}, ['sets_by_ids'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+}, ['sets_by_ids'], { revalidate: ARTICLE_COPY_SECONDS }); // set rows hold no price: 24 h
 
 // The set numbers of one theme: shared for 4 hours on the price clock. Only called for a theme in the theme list.
 async function fetchThemeSetNumbers(theme: string): Promise<string[]> {

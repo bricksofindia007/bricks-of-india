@@ -49,7 +49,7 @@ const loadDealSets = storedCache(async (ids: string[]) => {
     out.push(...(data ?? []));
   }
   return out;
-}, ['deal_sets'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
+}, ['deal_sets'], { revalidate: ARTICLE_COPY_SECONDS }); // set rows hold no price: 24 h
 
 export default async function DealsPage() {
   // one shared KV copy (LIST_CLOCKS.deals, 4 h). The load uses the price routes' data-cache lifetime; a read error throws, nothing is stored.
