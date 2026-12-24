@@ -8,7 +8,27 @@ import { scan, windowsOf, WINDOW } from '../scripts/build/check-drafting-text.mj
 const PRIVATE = ('Write the opener in the voice of a seasoned collector who never names the shop and never quotes a price. '.repeat(6));
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'drafting-check-'));
 
+const MIXED = 'Open with the set number, then the price. Never say \'cheap\' \u2014 say what it costs.\nSecond line: the verdict is "buy" or "skip" and the reason follows, always in one sentence here. '.repeat(3);
+
 describe('drafting text check', () => {
+  it('catches text that a built file holds with escaped line breaks, quotes and long dashes', () => {
+    const d = dir();
+    // what a bundler writes: \n, \\', \\\", and \\u2014 for the long dash
+    const built = JSON.stringify(MIXED).slice(1, -1).replace(/\\\"/g, '"').replace(/\u2014/g, '\\u2014');
+    fs.writeFileSync(path.join(d, 'chunk.js'), 'var t="' + built.replace(/\\n/g, '\\n') + '";');
+    expect(scan(MIXED, [d]).hits).toBeGreaterThan(0);
+  });
+
+  it('a built file with unrelated text has no hits for the mixed private text', () => {
+    const d = dir();
+    fs.writeFileSync(path.join(d, 'other.js'), 'var t = "nothing to see — here\\nat all";');
+    expect(scan(MIXED, [d]).hits).toBe(0);
+  });
+
+  it('uses 60-character pieces', () => {
+    expect(WINDOW).toBe(60);
+  });
+
   it('splits the private text into windows of the fixed length, with line endings removed', () => {
     const wins = windowsOf('a'.repeat(WINDOW * 2 + 5) + '\r\n');
     expect(wins.length).toBe(2);

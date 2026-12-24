@@ -6,11 +6,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const WINDOW = 120;
+export const WINDOW = 60;
+
+/** Undo the escapes a built file may hold (\n, \", \uXXXX, \\) so the text compares as written. */
+export function unescapeBuilt(body) {
+  return body
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\n|\\r|\\t/g, ' ')
+    .replace(/\\(['"\\\/])/g, '$1');
+}
+
+function flatten(text) {
+  return text.replace(/\r/g, '').replace(/\s+/g, ' ');
+}
 
 /** Non-overlapping windows of the private text, with whitespace and line endings normalised. */
 export function windowsOf(text) {
-  const flat = text.replace(/\r/g, '').replace(/\s+/g, ' ').trim();
+  const flat = flatten(text).trim();
   const out = [];
   for (let i = 0; i + WINDOW <= flat.length; i += WINDOW) out.push(flat.slice(i, i + WINDOW));
   return out;
@@ -34,10 +46,10 @@ export function scan(privateText, dirs) {
   for (const dir of dirs) {
     for (const file of walk(dir)) {
       files += 1;
-      const body = fs.readFileSync(file, 'latin1');
-      const flat = body.replace(/\r/g, '');
+      const body = fs.readFileSync(file, 'utf8');
+      const flat = flatten(unescapeBuilt(body));
       for (const w of wins) {
-        if (flat.includes(Buffer.from(w, 'utf8').toString('latin1'))) hits += 1;
+        if (flat.includes(w)) hits += 1;
       }
     }
   }

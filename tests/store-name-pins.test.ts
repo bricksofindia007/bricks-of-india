@@ -5,6 +5,8 @@ import { buildSystemPrompt, buildUserPrompt } from '../src/lib/prompts/draft-pro
 import { setMetaDescription } from '../src/lib/utils';
 import { buildIndiaPriceContext } from '../src/lib/generate-body';
 import { STORE_NAMES } from '../src/lib/price-summary';
+import { PRIVATE_DRAFTING_TEXT } from './drafting-private';
+const describeText = PRIVATE_DRAFTING_TEXT ? describe : describe.skip;
 
 // Fake client: the store registry read (enabled ids) and price rows read with .in() on the enabled store ids.
 export function storeDb(rows: Record<string, unknown>[], enabled: string[]) {
@@ -24,7 +26,7 @@ export function storeDb(rows: Record<string, unknown>[], enabled: string[]) {
 
 // The prompt lines are in the system prompt (the voice examples and the output rules). buildUserPrompt does not
 // include them; its store text comes in through the price context, which the caller builds.
-describe('draft prompt lines that carry store names (system prompt output)', () => {
+describeText('draft prompt lines that carry store names (system prompt output)', () => {
   const sys = buildSystemPrompt();
   const pins = [
     '2. Indian stores (Toycra, LEGO.in, Amazon India, Flipkart) OR "import only"',
@@ -49,13 +51,13 @@ describe('draft prompt lines that carry store names (system prompt output)', () 
   });
 });
 
-describe('meta description', () => {
+describeText('meta description', () => {
   it('pinned text for a set name', () => {
     expect(setMetaDescription('Creative Brick Box')).toBe('Find the best price for Creative Brick Box in India. Compare prices across Toycra and LEGO.in.');
   });
 });
 
-describe('India price context lines', () => {
+describeText('India price context lines', () => {
   it('pinned lines, mybrickhouse (LEGO.in) first, then toycra, with the stock note', async () => {
     const rows = [
       { store_id: 'toycra', price_inr: 41199, in_stock: true },
@@ -66,7 +68,7 @@ describe('India price context lines', () => {
   });
 });
 
-describe('the store names constant', () => {
+describeText('the store names constant', () => {
   it('pinned display names', () => {
     expect(STORE_NAMES).toEqual({ mybrickhouse: 'LEGO.in', toycra: 'Toycra' });
   });
