@@ -22,5 +22,14 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '20'
+      # Text check: the list holds hashes only (no text), in the private repository, pinned. If the fetch fails the
+      # report still runs and says the text check was not run.
+      - name: Fetch the text fingerprint list (pinned, names only)
+        continue-on-error: true
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 34f78799da8409e0a12fff6c32138c7639f3b477 fingerprints/drafting-windows.txt
       - name: Report (never fails)
+        env:
+          FINGERPRINTS_PATH: ${{ runner.temp }}/boi-jobs-files/fingerprints/drafting-windows.txt
         run: node scripts/ci/private-leak-report.mjs
