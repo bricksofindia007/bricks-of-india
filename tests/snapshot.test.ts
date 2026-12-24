@@ -8,6 +8,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { buildSystemPrompt, buildUserPrompt, VOICE_EXAMPLES, OUTPUT_FORMAT } from '../src/lib/prompts/draft-prompt';
@@ -75,7 +76,9 @@ const FIXTURES = {
 
 describeText('prompt snapshots', () => {
   it('system prompt matches baseline', () => {
-    expect(buildSystemPrompt()).toBe(read('system.txt'));
+    // The text is private: the baseline is a checksum of the built text (order 39 amendment 2, item 5a).
+    const sha = createHash('sha256').update(buildSystemPrompt(), 'utf8').digest('hex');
+    expect(sha).toBe(read('system.sha256').trim());
   });
 
   it('user prompt (news) matches baseline', () => {
