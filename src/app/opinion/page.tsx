@@ -1,3 +1,4 @@
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import Link from 'next/link';
 import { visitorPicture, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import Image from 'next/image';
@@ -39,7 +40,7 @@ const loadOpinionList = storedCache(async () => {
     .eq('category', 'Opinion')
     .order('published_at', { ascending: false });
   return data ?? [];
-}, ['opinion_list'], { revalidate: LIST_PAGE_COPY_SECONDS });
+}, ['opinion_list'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_PAGE_COPY_SECONDS);
 
 export default async function OpinionPage() {
   const posts = await loadOpinionList();

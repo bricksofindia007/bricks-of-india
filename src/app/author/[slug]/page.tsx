@@ -41,7 +41,7 @@ const loadAuthorNews = storedCache(async () => {
     .order('published_at', { ascending: false })
     .limit(10);
   return data ?? [];
-}, ['author_news'], { revalidate: LIST_PAGE_COPY_SECONDS });
+}, ['author_news'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_PAGE_COPY_SECONDS);
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { slug } = await props.params;

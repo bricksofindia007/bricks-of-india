@@ -1,3 +1,4 @@
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { keepEnabled } from '@/lib/store-filter';
 import { visitorPicture } from '@/lib/visitor-pictures';
 import { enabledStoreIds } from '@/lib/stores';
@@ -73,7 +74,7 @@ const loadRetiringBase = storedCache(async () => {
     pricesData = data ?? [];
   }
   return { setsRaw: setsRaw ?? [], pricesData };
-}, ['retiring_base'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+}, ['retiring_base'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
 
 export default async function RetiringSoonPage() {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).

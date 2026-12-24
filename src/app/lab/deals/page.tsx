@@ -1,3 +1,4 @@
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { keepEnabled } from '@/lib/store-filter';
 import { visitorPicture } from '@/lib/visitor-pictures';
 import { enabledStoreIds } from '@/lib/stores';
@@ -47,7 +48,8 @@ interface DealRow {
 const loadLabDealSummaries = storedCache(
   async () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })),
   ['lab_deal_summaries'],
-  { revalidate: LIST_CLOCKS.priceList / 1000 },
+  { revalidate: ARTICLE_COPY_SECONDS },
+  () => LIST_CLOCKS.priceList / 1000,
 );
 
 const loadLabDealRows = storedCache(async (ids: string[]) => {
@@ -64,7 +66,7 @@ const loadLabDealRows = storedCache(async (ids: string[]) => {
     spRows.push(...(sp ?? []));
   }
   return { setRows, spRows };
-}, ['lab_deal_rows'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+}, ['lab_deal_rows'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
 
 export default async function DealsPage() {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).

@@ -1,3 +1,4 @@
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import Image from 'next/image';
 import Link from 'next/link';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
@@ -47,7 +48,7 @@ const loadDealSets = storedCache(async (ids: string[]) => {
     out.push(...(data ?? []));
   }
   return out;
-}, ['deal_sets'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+}, ['deal_sets'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
 
 export default async function DealsPage() {
   // one shared KV copy (LIST_CLOCKS.deals, 4 h). The load uses the price routes' data-cache lifetime; a read error throws, nothing is stored.
