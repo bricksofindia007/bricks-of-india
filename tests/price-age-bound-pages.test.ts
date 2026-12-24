@@ -20,7 +20,9 @@ const PAGES: Page[] = [
   { page: '/deals', edgeSeconds: routeClass('/deals').ttl, chains: [[h(LIST_CLOCKS.deals)]] },
   // /sets list: the stored copy is served up to 6 h more while a fresh one loads (the stale window).
   { page: '/sets', edgeSeconds: routeClass('/sets').ttl + SETS_LIST_STALE_WINDOW_SECONDS, chains: [[h(LIST_CLOCKS.priceList)]] },
-  { page: '/sets/[slug]', edgeSeconds: routeClass('/sets/x').ttl, chains: [[sec(NO_STORAGE_PRICE_MEMORY_SECONDS)]] },
+  // Set page (24 Dec 2026): the facts copy holds no price. Every price comes from the shared price list or the shared summary
+  // list, both on the 4-hour clock, read in parallel: the longer of the two counts once.
+  { page: '/sets/[slug]', edgeSeconds: routeClass('/sets/x').ttl, chains: [[h(LIST_CLOCKS.priceList)], [h(LIST_CLOCKS.priceList)]] },
   // Price drops: the price list copy (4 h) feeds the computed copy (4 h), so they add up: 24 + 8 + 12 + 1 = 45.
   { page: '/lab/price-drops', edgeSeconds: routeClass('/lab/price-drops').ttl, chains: [[h(LIST_CLOCKS.priceList), h(LIST_CLOCKS.priceDrops)]] },
   { page: '/reviews/[slug]', edgeSeconds: routeClass('/reviews/x').ttl, chains: [[sec(NO_STORAGE_PRICE_MEMORY_SECONDS)]] },

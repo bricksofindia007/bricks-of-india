@@ -28,7 +28,9 @@ import { JsonLd } from '@/components/JsonLd';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { buildProductSchema, buildFAQSchema } from '@/lib/schemas';
 import { getStores, requireEnabledStoreIds, storeLabels } from '@/lib/stores';
-import { keepEnabled } from '@/lib/store-filter';
+import { readStorePriceRows } from '@/lib/store-price-copy';
+import { readSummaryRows } from '@/lib/price-summary-copy';
+import { assembleSetPagePrices } from '@/lib/set-page-prices';
 import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor, setAddress } from '@/lib/set-slug';
 import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
@@ -75,26 +77,30 @@ type SetPageData = {
   as_of: string;
 };
 
+// The facts copy (24 Dec 2026): name, theme, pieces, related sets and the news and review links, one copy per set for 7 days.
+// It holds no price: the price fields of the RPC are dropped before the copy is stored, and every price comes from the shared
+// lists (readSetPrices). A set number that does not exist is kept for one hour only, so a new set appears within the hour.
+const SET_FACTS_LIFE_SECONDS = 7 * 24 * 3600;
+const SET_NOT_FOUND_LIFE_SECONDS = 3600;
+type SetFacts = Omit<SetPageData, 'as_of' | 'store_prices' | 'related_prices' | 'summary' | 'related_summaries'>;
+
 const readRpc = (setNumber: string, slug: string) =>
   storedCache(async () => {
     const { data, error } = await createServerClient().rpc('set_page_data', { p_set_number: setNumber, p_slug: slug });
     if (error) throw error;  // thrown results are never cached
-    return { d: data as Omit<SetPageData, 'as_of'>, at: new Date().toISOString() };
-  }, ['set_page_data', setNumber, slug], { revalidate: UNPRICED_SET_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
+    const { store_prices, related_prices, summary, related_summaries, ...facts } = (data ?? {}) as Record<string, unknown>;
+    void store_prices; void related_prices; void summary; void related_summaries;
+    return { d: facts as unknown as SetFacts, at: new Date().toISOString() };
+  }, ['set_page_data', setNumber, slug], { revalidate: SET_FACTS_LIFE_SECONDS, tags: [`set:${setNumber}`] },
+  (v) => (v.d?.set ? SET_FACTS_LIFE_SECONDS : SET_NOT_FOUND_LIFE_SECONDS))();
 
-// Priced page: the offers and summary on the 6 h clock, under their own key.
-const readPriceSide = (setNumber: string) =>
-  storedCache(async () => {
-    const sb = createServerClient();
-    const enabled = await requireEnabledStoreIds();
-    const [sp, sum] = await Promise.all([
-      sb.from('store_prices').select('*').eq('set_id', setNumber).order('store_id'),
-      sb.from('set_price_summary').select('*').eq('set_id', setNumber).maybeSingle(),
-    ]);
-    if (sp.error) throw sp.error;
-    if (sum.error) throw sum.error;
-    return { store_prices: keepEnabled(sp.data ?? [], enabled), summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null, at: new Date().toISOString() };
-  }, ['set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
+// Every price for this set and its related sets, from the shared price list and the shared summary list (4 h each), filtered
+// to the enabled stores on every read. Never stored with the facts.
+const readSetPrices = async (setNumber: string, relatedNumbers: string[]) => {
+  const enabled = await requireEnabledStoreIds();
+  const [priceRows, summaryRows] = await Promise.all([readStorePriceRows(), readSummaryRows()]);
+  return { ...assembleSetPagePrices(setNumber, relatedNumbers, priceRows, summaryRows, enabled), at: new Date().toISOString() };
+};
 
 // A1: which catalogue set a slug names, when its first "-" segment isn't it (set numbers that
 // contain "-"). One extra read, only on that path; the normal page costs nothing more.
@@ -115,12 +121,20 @@ const getSetPageData = cache(async (slug: string): Promise<SetPageData | null> =
       ({ d: rpc, at } = await readRpc(setNumber, slug));
     }
   }
-  const d: SetPageData = { ...rpc, as_of: at };
-  if (d.set && d.store_prices?.length) {
-    const p = await readPriceSide(setNumber);
-    d.store_prices = p.store_prices; d.summary = p.summary; d.as_of = p.at;
+  if (rpc.set) {
+    const relatedNumbers = ((rpc.related ?? []) as { set_number?: string }[]).map((s) => s.set_number).filter((n): n is string => Boolean(n));
+    const p = await readSetPrices(setNumber, relatedNumbers);
+    const priced: SetPageData = {
+      ...rpc,
+      store_prices: p.store_prices,
+      summary: p.summary,
+      related_prices: p.related_prices,
+      related_summaries: p.related_summaries,
+      as_of: p.at,
+    };
+    return priced;
   }
-  if (d.set) return d;
+  const d: SetPageData = { ...rpc, store_prices: [], summary: null, related_prices: [], related_summaries: [], as_of: at };
 
   // Fallback: Rebrickable (runtime only — never called at build time since
   // this route has no generateStaticParams)

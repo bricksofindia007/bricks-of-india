@@ -90,9 +90,12 @@ describe('the four cached list pages stop on a missing store list', () => {
 });
 
 describe('the set page price side and the article pipelines', () => {
-  it('the set page keeps only enabled stores in its cached price side', () => {
-    const src = read('src/app/sets/[slug]/page.tsx');
-    expect(src).toMatch(/keepEnabled\(sp\.data \?\? \[\], enabled\)/);
+  it('the set page keeps only enabled stores in its shared price read (every price, own and related)', () => {
+    const page = read('src/app/sets/[slug]/page.tsx');
+    expect(page).toMatch(/const enabled = await requireEnabledStoreIds\(\);/);
+    const prices = read('src/lib/set-page-prices.ts');
+    expect(prices).toMatch(/enabled\.has\(r\.store_id\)/);
+    expect(prices).toMatch(/keepEnabled\(enabledRows\.filter\(\(r\) => r\.set_id === setNumber\), enabled\)/);
   });
 
   it('the article writers filter store rows by the enabled list', () => {
