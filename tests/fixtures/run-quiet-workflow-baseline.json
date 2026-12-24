@@ -19,7 +19,7 @@
   "technical-hygiene.yml": "9b702de718120c300d93dc28d87016c064edffe660a17927f2f5333ff9cb4337",
   "topic-queue-rule.yml": "b031b13ca38b2e06e9fc94ccab311217232d814a99f87d70a68bd414cc33a615",
   "video-missed-slot-watchdog.yml": "0f82ba7392700517e37a8dbbf2178aabaea5e682293d15fac93fbb907721aab8",
-  "video-pending-approval-digest.yml": "9fc71b83873877582bd1e9f4fbaa967f49adcadfc5f11330e0c8384e137f1f73",
+  "video-pending-approval-digest.yml": "81fa4c5968a284434e8348c7fbe9e22870f2cd5b647497af958a3b2ea80be62d",
   "video-rejudge-quiet-panic.yml": "af773a9160b459f0a2d94d8aaef8552faefed356cef11e2d3be084df6fb68ae4",
   "video-script-gen-test-quiet-panic.yml": "970f1d895f577603f6ee09aa4408d4860301d73bfc96a23473a9701067355351"
 }
