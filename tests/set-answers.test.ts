@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerOne, answerTwo, historyFacts, inr, quartiles, themeMedians, type AnswerFacts, type HistoryRow } from '@/lib/set-answers';
-import { answerFaqs, type AnswerList } from '@/lib/set-answers-copy';
+import { answerFaqs, answerFaqsSafe, type AnswerList } from '@/lib/set-answers-copy';
 
 const TODAY = '2026-12-24';
 const base: AnswerFacts = { best: 1000, lo: null, hi: null, lu: null, full: 1200, firstAt: '2026-06-01', pieces: 500, theme: 'City', gwp: false };
@@ -23,9 +23,15 @@ describe('quartiles', () => {
 
 describe('question one: each case', () => {
   it('above lego.in full price', () => {
-    const a = answerOne(f({ best: 1300, full: 1200, lo: 1100 }), TODAY);
+    const a = answerOne(f({ best: 1300, full: 1200, lo: 1100, legoOut: true }), TODAY);
     expect(a?.kase).toBe('above LEGO');
     expect(a?.text).toBe("Not really. It's ₹100 over lego.in's full price of ₹1,200, and lego.in is out of stock. That's the price of not waiting. Patience is free. We checked.");
+  });
+  it('above lego.in full price is no question when lego.in\'s own row is in stock', () => {
+    expect(answerOne(f({ best: 1300, full: 1200, lo: 1100, legoOut: false }), TODAY)).toBeNull();
+  });
+  it('an empty sale column makes the full price the price itself: never cheaper', () => {
+    expect(answerOne(f({ best: 1200, full: 1200, lo: 1200, hi: 1200 }), TODAY)?.kase).toBe('never cheaper');
   });
   it('too new hides the question', () => {
     expect(answerOne(f({ firstAt: '2026-12-01', lo: 900 }), TODAY)).toBeNull();
@@ -100,7 +106,7 @@ describe('the sets this must never show', () => {
     const faqs = answerFaqs(
       { set_number: '99001', name: 'Test Set', theme: 'City', pieces: 500 },
       { best_price_inr: 1000, best_scraped_at: '2026-12-24T06:00:00Z' },
-      [{ store_id: 'mybrickhouse', compare_at_price_inr: 1200 }],
+      [{ set_id: '99001', store_id: 'mybrickhouse', price_inr: 1000, compare_at_price_inr: 1200, in_stock: true, product_url: null, scraped_at: '2026-12-24T06:00:00Z' }],
       list,
       new Date('2026-12-24T08:00:00Z'),
     );
@@ -111,11 +117,38 @@ describe('the sets this must never show', () => {
     const faqs = answerFaqs(
       { set_number: '99001', name: 'Test Set', theme: 'City', pieces: 500 },
       { best_price_inr: 1000, best_scraped_at: '2026-12-22T00:00:00Z' },
-      [{ store_id: 'mybrickhouse', compare_at_price_inr: 1200 }],
+      [{ set_id: '99001', store_id: 'mybrickhouse', price_inr: 1000, compare_at_price_inr: 1200, in_stock: true, product_url: null, scraped_at: '2026-12-24T06:00:00Z' }],
       list,
       new Date('2026-12-24T08:00:00Z'),
     );
     expect(faqs).toEqual([]);
+  });
+  it('an empty sale column on lego.in gives its price as the full price, and an out-of-stock lego.in row only then says so', () => {
+    const list: AnswerList = { built: TODAY, sets: { '99001': { lo: 1000, hi: 1000, lu: null, firstAt: '2026-06-01' } }, medians: { City: 2 }, left: [] };
+    const base = { set_number: '99001', name: 'Test Set', theme: 'City', pieces: 500 };
+    const summary = { best_price_inr: 1100, best_scraped_at: '2026-12-24T06:00:00Z' };
+    const now = new Date('2026-12-24T08:00:00Z');
+    const legoRow = (inStock: boolean) => [{ set_id: '99001', store_id: 'mybrickhouse', price_inr: 1000, compare_at_price_inr: null, in_stock: inStock, product_url: null, scraped_at: '2026-12-24T06:00:00Z' }];
+    // lego.in is out of stock at 1000 and our best is 1100: above its full price, and lego.in's own row says it is out of stock.
+    const outQ = answerFaqs(base, summary, legoRow(false), list, now);
+    expect(outQ[0]?.a).toContain('lego.in is out of stock');
+    // The same numbers with lego.in in stock: no above-LEGO question.
+    const inQ = answerFaqs(base, summary, legoRow(true), list, now);
+    expect(inQ.some((q) => q.a.includes('lego.in is out of stock'))).toBe(false);
+  });
+});
+
+describe('a failed list read hides the two questions and never throws', () => {
+  const base = { set_number: '99001', name: 'Test Set', theme: 'City', pieces: 500 };
+  const summary = { best_price_inr: 1000, best_scraped_at: '2026-12-24T06:00:00Z' };
+  const row = [{ set_id: '99001', store_id: 'mybrickhouse', price_inr: 1000, compare_at_price_inr: 1200, in_stock: true, product_url: null, scraped_at: '2026-12-24T06:00:00Z' }];
+  const now = new Date('2026-12-24T08:00:00Z');
+  it('returns no questions when the loader throws', async () => {
+    expect(await answerFaqsSafe(base, summary, row, () => Promise.reject(new Error('read failed')), now)).toEqual([]);
+  });
+  it('returns the questions when the loader works', async () => {
+    const list: AnswerList = { built: TODAY, sets: { '99001': { lo: 1000, hi: 1000, lu: null, firstAt: '2026-06-01' } }, medians: { City: 2 }, left: [] };
+    expect((await answerFaqsSafe(base, summary, row, async () => list, now)).length).toBeGreaterThan(0);
   });
 });
 

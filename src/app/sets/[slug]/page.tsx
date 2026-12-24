@@ -27,7 +27,7 @@ import { SetImage } from '@/components/sets/SetImage';
 import { JsonLd } from '@/components/JsonLd';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { buildProductSchema, buildFAQSchema } from '@/lib/schemas';
-import { answerFaqs, loadAnswerList } from '@/lib/set-answers-copy';
+import { answerFaqsSafe, loadAnswerList } from '@/lib/set-answers-copy';
 import { getStores, requireEnabledStoreIds, storeLabels } from '@/lib/stores';
 import { keepEnabled } from '@/lib/store-filter';
 import { assembleSetPagePrices, type SetPagePrices } from '@/lib/set-page-prices';
@@ -283,7 +283,7 @@ export default async function SetPage(props: Props) {
   const summary = pageData.summary ?? null;
   // The first two questions: their words and rules are in set-answers.ts (D-2026-12-24-04).
   // Only a set with a price reads the answer list, so an unpriced page keeps its own cadence.
-  const answerItems = summary?.best_price_inr != null ? answerFaqs(set, summary, storePrices ?? [], await loadAnswerList()) : [];
+  const answerItems = summary?.best_price_inr != null ? await answerFaqsSafe(set, summary, storePrices ?? [], loadAnswerList) : [];
   const label = priceLabel(summary);
   const bestStoreIds = new Set(summary?.best_store_ids ?? []);
   // R5: stores at the lowest price first (alphabetical), then the rest.

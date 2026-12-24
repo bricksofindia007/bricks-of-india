@@ -20,6 +20,8 @@ export type AnswerFacts = {
   theme: string;
   /** A gift with purchase (not used for the per-brick answer). */
   gwp: boolean;
+  /** True when lego.in's own row (not any other store) says the set is out of stock. */
+  legoOut?: boolean;
 };
 
 export type Answer = { kase: string; text: string } | null;
@@ -40,6 +42,8 @@ export function answerOne(f: AnswerFacts, today: string): Answer {
   const b = f.best;
   const L = f.full;
   if (L && b > L) {
+    // The sentence says lego.in is out of stock only when its own row says so; otherwise there is no question.
+    if (!f.legoOut) return null;
     return { kase: 'above LEGO', text: `Not really. It's ₹${inr(b - L)} over lego.in's full price of ₹${inr(L)}, and lego.in is out of stock. That's the price of not waiting. Patience is free. We checked.` };
   }
   const watchedDays = f.firstAt ? Math.floor((Date.parse(today) - Date.parse(f.firstAt)) / DAY_MS) : null;
