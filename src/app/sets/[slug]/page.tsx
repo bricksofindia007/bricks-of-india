@@ -282,7 +282,8 @@ export default async function SetPage(props: Props) {
   // in-stock best price. Badges come only from here.
   const summary = pageData.summary ?? null;
   // The first two questions: their words and rules are in set-answers.ts (D-2026-12-24-04).
-  const answerItems = answerFaqs(set, summary, storePrices ?? [], await loadAnswerList());
+  // Only a set with a price reads the answer list, so an unpriced page keeps its own cadence.
+  const answerItems = summary?.best_price_inr != null ? answerFaqs(set, summary, storePrices ?? [], await loadAnswerList()) : [];
   const label = priceLabel(summary);
   const bestStoreIds = new Set(summary?.best_store_ids ?? []);
   // R5: stores at the lowest price first (alphabetical), then the rest.
