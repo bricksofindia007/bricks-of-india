@@ -1,4 +1,4 @@
-name: Drafting text: real build check (build only, no deploy)
+name: "Drafting text: real build check (build only, no deploy)"
 
 # Test workflow for ORDER 36 Amendment 24 item 3. Started by hand on one branch. It builds the site the way the
 # pull request's own check does (local Supabase stub, never production), with the PRIVATE drafting text written in,
