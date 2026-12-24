@@ -21,9 +21,10 @@ describe('one Deals page', () => {
   });
 
   it('every card on /deals has a direct Buy link to the store listing', () => {
-    const page = read('src/app/deals/page.tsx');
-    expect(page).toMatch(/Buy on \{storeName\}/);
-    expect(page).toMatch(/click_store_listing/);
+    const list = read('src/components/deals/DealsList.tsx');
+    expect(list).toMatch(/Buy on \{r\.prim\}/);
+    expect(list).toMatch(/click_store_listing/);
+    expect(list).toMatch(/min-h-\[44px\]/);
   });
 
   it('the Toycra code is shown only in the Toycra banner, not repeated on the page', () => {

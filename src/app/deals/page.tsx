@@ -7,22 +7,16 @@ import { storedCache } from '@/lib/no-storage-render';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { createServerClient } from '@/lib/supabase';
-import { getDeals } from '@/lib/price-summary';
+import { getDeals, priceLabel } from '@/lib/price-summary';
 import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { inStockPriceRows } from '@/lib/price-index';
 import { keepEnabled } from '@/lib/store-filter';
 import { enabledStoreIds, getStores, storeLabels } from '@/lib/stores';
-import { visitorPicture } from '@/lib/visitor-pictures';
-import { formatPrice, slugify } from '@/lib/utils';
-import { shownTheme } from '@/lib/theme-display';
-import { FEATURE_FLAGS } from '@/lib/feature-flags';
-import { HeartSlot } from '@/components/saved/CollectionSlots';
-import { TrackedLink } from '@/components/analytics/TrackedLink';
-import { FreshOnly } from '@/components/ui/FreshOnly';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { MASCOTS } from '@/lib/brand';
 import { TaglineWink } from '@/components/ui/Taglines';
 import { SaleBanner } from '@/components/sales/SaleBanner';
+import { DealsList, type DealGroup, type DealRow } from '@/components/deals/DealsList';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Best LEGO Deals in India Right Now',
@@ -67,8 +61,38 @@ export default async function DealsPage() {
   const urlMap = new Map<string, string>();
   for (const r of keepEnabled(await inStockPriceRows(ids), enabled)) urlMap.set(`${r.set_id}:${r.store_id}`, r.product_url ?? '');
   const withSet = deals.filter((d) => setsById.has(d.set_id) && d.best_price_inr != null);
-  const hotDeals = withSet.filter((d) => d.deal_tier === 'hot');
-  const plainDeals = withSet.filter((d) => d.deal_tier === 'deal');
+
+  // One short row per deal. The Buy link opens the first store listed; the line above names every store at that price.
+  const row = (d: (typeof withSet)[number]): DealRow => {
+    const set = setsById.get(d.set_id);
+    const stores = d.best_store_ids ?? [];
+    const prim = stores[0] ?? null;
+    const lab = priceLabel(d);
+    return {
+      n: set.set_number,
+      nm: set.name,
+      th: set.theme ?? null,
+      y: set.year ?? null,
+      pc: set.pieces ?? null,
+      iu: set.image_url ?? null,
+      price: d.best_price_inr as number,
+      mrp: d.anchor_mrp_inr,
+      pct: Math.floor(d.discount_pct ?? 0),
+      tier: d.deal_tier === 'hot' ? 'hot' : 'deal',
+      lab: lab?.kind ?? null,
+      stores: stores.map((id) => STORE_LABELS[id] ?? id).join(' & '),
+      prim: prim ? (STORE_LABELS[prim] ?? prim) : null,
+      pid: prim,
+      buy: prim ? urlMap.get(`${d.set_id}:${prim}`) || null : null,
+      at: d.best_scraped_at ?? null,
+    };
+  };
+  const hotRows = withSet.filter((d) => d.deal_tier === 'hot').map(row);
+  const plainRows = withSet.filter((d) => d.deal_tier === 'deal').map(row);
+  const groups: DealGroup[] = [
+    { title: 'HOT DEALS', sub: 'Hot deal: 20% or more below MRP', rows: hotRows },
+    { title: 'DEALS', sub: 'Deal: 10–20% below MRP', rows: plainRows },
+  ].filter((g) => g.rows.length > 0);
 
   return (
     <div className="bg-white min-h-screen">
@@ -126,7 +150,7 @@ export default async function DealsPage() {
           />
         </div>
 
-        {withSet.length === 0 ? (
+        {groups.length === 0 ? (
           <div className="text-center py-16">
             <Image
               src={MASCOTS.blue.phone}
@@ -148,34 +172,7 @@ export default async function DealsPage() {
             </Link>
           </div>
         ) : (
-          <>
-            {[
-              { title: 'HOT DEALS', sub: 'Hot deal: 20% or more below MRP', list: hotDeals },
-              { title: 'DEALS', sub: 'Deal: 10–20% below MRP', list: plainDeals },
-            ].filter((g) => g.list.length > 0).map((g) => (
-              <section key={g.title} className="mb-10">
-                <h2 className="font-heading text-dark text-3xl mb-1">
-                  {g.title} ({g.list.length} sets)
-                </h2>
-                <p className="text-sm text-gray-500 mb-6">{g.sub}</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {g.list.map((d) => {
-                    const set = setsById.get(d.set_id);
-                    const store = d.best_store_ids?.[0];
-                    return (
-                      <DealCard
-                        key={d.set_id}
-                        d={d}
-                        set={set}
-                        labels={STORE_LABELS}
-                        productUrl={store ? urlMap.get(`${d.set_id}:${store}`) ?? '' : ''}
-                      />
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-          </>
+          <DealsList groups={groups} />
         )}
 
         <p className="text-xs text-gray-400 text-center mt-8 border-t border-border pt-4">
@@ -184,66 +181,5 @@ export default async function DealsPage() {
         </p>
       </div>
     </div>
-  );
-}
-
-// One deal card: picture, name and number, the best price with its MRP and discount, and a direct Buy button.
-// Only the fields the card shows are passed on, to keep the page small.
-function DealCard({ d, set, labels, productUrl }: {
-  d: { best_price_inr: number | null; anchor_mrp_inr: number | null; discount_pct: number | null; best_store_ids: string[] | null; best_scraped_at: string | null };
-  set: any;
-  labels: Record<string, string>;
-  productUrl: string;
-}) {
-  const stores = d.best_store_ids ?? [];
-  const primary = stores[0];
-  const storeName = stores.map((id) => labels[id] ?? id).join(' & ');
-  const slug = `${set.set_number}-${slugify(set.name)}`;
-  const picture = visitorPicture(set.image_url);
-  const theme = shownTheme(set.theme);
-
-  return (
-    <article className="flex flex-col bg-white rounded-xl border border-border overflow-hidden">
-      <div className="relative bg-surface aspect-square">
-        {picture ? (
-          <img src={picture} alt={set.name} loading="lazy" width={200} height={200} className="object-contain w-full h-full p-3" />
-        ) : (
-          <span className="flex h-full items-center justify-center text-4xl">🧱</span>
-        )}
-        {FEATURE_FLAGS.myCollectionHearts && (
-          <div className="absolute top-2 right-2">
-            <HeartSlot enabled set={set.set_number} name={set.name} image_url={set.image_url} pieces={set.pieces} theme={set.theme} year={set.year} />
-          </div>
-        )}
-      </div>
-      <div className="p-3 flex flex-col gap-2 flex-1">
-        <Link href={`/sets/${slug}`} className="font-bold text-dark text-sm leading-tight line-clamp-2 hover:text-primary">
-          {set.name}
-        </Link>
-        <p className="text-xs text-gray-600 font-price">
-          {set.set_number}{theme ? ` · ${theme}` : ''}
-        </p>
-        <FreshOnly scrapedAt={d.best_scraped_at}>
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="font-price font-bold text-deal-green text-sm">{formatPrice(d.best_price_inr ?? 0)}</span>
-            {d.anchor_mrp_inr != null && <span className="text-xs text-gray-400 line-through">{formatPrice(d.anchor_mrp_inr)}</span>}
-            <span className="text-xs font-bold text-primary">{Math.floor(d.discount_pct ?? 0)}% off</span>
-          </div>
-          <p className="text-xs text-gray-500">{storeName}</p>
-        </FreshOnly>
-        {productUrl && primary && (
-          <TrackedLink
-            event="click_store_listing"
-            params={{ page_type: 'deals', store: primary, store_name: labels[primary], set_number: set.set_number }}
-            href={productUrl}
-            target="_blank"
-            rel="noopener noreferrer sponsored"
-            className="mt-auto block text-center bg-primary-dark text-white font-bold text-xs px-3 py-2 rounded-lg"
-          >
-            Buy on {storeName} →
-          </TrackedLink>
-        )}
-      </div>
-    </article>
   );
 }
