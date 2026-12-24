@@ -108,10 +108,10 @@ export type CardCanvas = {
   drawImage(img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void;
 };
 
-/** What the browser could load before drawing. Each part is null when it did not load: the card is drawn without it. */
 /** A set picture that loaded. Whole pictures are drawn contained on white tiles. */
 export type CardImage = CanvasImageSource & { naturalWidth: number; naturalHeight: number };
 
+/** What the browser could load before drawing. Each part is null when it did not load: the card is drawn without it. */
 export type CardAssets = {
   /** Up to four set pictures that loaded, in the order the list holds them. Empty when none loaded: the card then keeps the mascot. */
   setImages?: CardImage[];
