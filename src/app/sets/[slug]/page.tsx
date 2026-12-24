@@ -27,6 +27,7 @@ import { SetImage } from '@/components/sets/SetImage';
 import { JsonLd } from '@/components/JsonLd';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { buildProductSchema, buildFAQSchema } from '@/lib/schemas';
+import { answerFaqs, loadAnswerList } from '@/lib/set-answers-copy';
 import { getStores, requireEnabledStoreIds, storeLabels } from '@/lib/stores';
 import { keepEnabled } from '@/lib/store-filter';
 import { assembleSetPagePrices, type SetPagePrices } from '@/lib/set-page-prices';
@@ -280,6 +281,8 @@ export default async function SetPage(props: Props) {
   // and its source, the deal tier, and which store(s) hold the fresh
   // in-stock best price. Badges come only from here.
   const summary = pageData.summary ?? null;
+  // The first two questions: their words and rules are in set-answers.ts (D-2026-12-24-04).
+  const answerItems = answerFaqs(set, summary, storePrices ?? [], await loadAnswerList());
   const label = priceLabel(summary);
   const bestStoreIds = new Set(summary?.best_store_ids ?? []);
   // R5: stores at the lowest price first (alphabetical), then the rest.
@@ -610,6 +613,7 @@ export default async function SetPage(props: Props) {
               <h2 className="font-heading text-dark text-2xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
               <div className="space-y-3">
                 {(() => { const faqs = [
+                  ...answerItems,
                   {
                     q: `Where is ${set.name} cheapest in India?`,
                     // R5: every store at the lowest price is named, alphabetically.
