@@ -9,11 +9,11 @@ const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'drafting-write-'));
 
 describe('build step writes the private drafting text, and stops when it cannot', () => {
   it('stops when the private path is not set', () => {
-    expect(() => mod.writeDraftingText({ BOI_DRAFTING_TEXT_PATH: '' }, path.join(dir(), 't.ts'))).toThrow(/is not set; stopped/);
+    expect(() => mod.writeDraftingText({ BOI_DRAFTING_TEXT_PATH: '' } as NodeJS.ProcessEnv, path.join(dir(), 't.ts'))).toThrow(/is not set; stopped/);
   });
 
   it('stops when the private file cannot be read', () => {
-    expect(() => mod.writeDraftingText({ BOI_DRAFTING_TEXT_PATH: path.join(dir(), 'missing.ts') }, path.join(dir(), 't.ts'))).toThrow(/cannot be read; stopped/);
+    expect(() => mod.writeDraftingText({ BOI_DRAFTING_TEXT_PATH: path.join(dir(), 'missing.ts') } as NodeJS.ProcessEnv, path.join(dir(), 't.ts'))).toThrow(/cannot be read; stopped/);
   });
 
   it('stops when the private file is empty, and leaves the target alone', () => {
@@ -21,7 +21,7 @@ describe('build step writes the private drafting text, and stops when it cannot'
     fs.writeFileSync(target, 'STUB', 'utf8');
     const empty = path.join(dir(), 'e.ts');
     fs.writeFileSync(empty, '  \n', 'utf8');
-    expect(() => mod.writeDraftingText({ BOI_DRAFTING_TEXT_PATH: empty }, target)).toThrow(/is empty; stopped/);
+    expect(() => mod.writeDraftingText({ BOI_DRAFTING_TEXT_PATH: empty } as NodeJS.ProcessEnv, target)).toThrow(/is empty; stopped/);
     expect(fs.readFileSync(target, 'utf8')).toBe('STUB');
   });
 
@@ -30,7 +30,7 @@ describe('build step writes the private drafting text, and stops when it cannot'
     const priv = path.join(dir(), 'p.ts');
     fs.writeFileSync(target, 'STUB', 'utf8');
     fs.writeFileSync(priv, 'export const X = 1;\nexport const Y = 2;\n', 'utf8');
-    expect(mod.writeDraftingText({ BOI_DRAFTING_TEXT_PATH: priv }, target)).toBe(3);
+    expect(mod.writeDraftingText({ BOI_DRAFTING_TEXT_PATH: priv } as NodeJS.ProcessEnv, target)).toBe(3);
     expect(fs.readFileSync(target, 'utf8')).toBe('export const X = 1;\nexport const Y = 2;\n');
   });
 });
