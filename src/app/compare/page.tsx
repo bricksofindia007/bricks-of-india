@@ -186,7 +186,7 @@ export default async function ComparePage(props: Props) {
               <p className="text-gray-300 font-body">
                 {total > 0
                   ? `${total.toLocaleString()} sets. Cheapest first.`
-                  : 'Search LEGO sets across Toycra and LEGO.in.'}
+                  : 'Search LEGO sets across multiple websites.'}
               </p>
             </div>
             <Image

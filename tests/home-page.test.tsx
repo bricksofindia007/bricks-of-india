@@ -57,7 +57,7 @@ describe('home page', () => {
   const all = [page, ...readdirSync('src/components/home').map((f) => src(`src/components/home/${f}`)), src('src/components/ui/NewsletterSignup.tsx')].join('\n').replace(/&apos;/g, "'").replace(/\s+/g, ' ');
   it('keeps one H1 with the same words, and every line of its own', () => {
     expect(page.match(/<h1/g)).toHaveLength(1);
-    for (const l of ["India's first LEGO® price comparison", 'Every set. Every store.', 'Find the cheapest price in India', "Type a set name or number. We'll find it across Toycra and LEGO.in. We never sleep. Unlike your wallet.",
+    for (const l of ["India's first LEGO® price comparison", 'Every set. Every store.', 'Find the cheapest price in India', "Type a set name or number. We'll find it across multiple websites. We never sleep. Unlike your wallet.",
       'Prices may vary. Always verify on store website before purchase.', 'Search by name or set number... go on then.', 'Today in LEGO India', 'Latest deals', 'Browse by theme', "whatever destroys your wallet, we've got it.",
       'Latest reviews', 'Honest. Opinionated. Wallet-aware.', 'Latest news', 'Latest guides', 'Buying guides, how-tos, and LEGO wisdom.', 'Watch before you buy',
       'Set reviews, unboxings, and honest opinions on LEGO in India. No fluff. Just bricks.', 'set photos, building updates, and unhinged LEGO opinions at 2am.', "Where we overthink LEGO so you don't have to.",

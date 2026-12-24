@@ -117,7 +117,7 @@ export default async function HomePage() {
             <h2 className="font-heading text-boi-navy text-[21px] min-[1161px]:text-2xl leading-tight mb-2.5">Find the cheapest price in India</h2>
             <HomeSearch />
             <p className="font-inter font-medium text-boi-navy text-base mt-4">
-              Type a set name or number. We&apos;ll find it across Toycra and LEGO.in. We never sleep. Unlike your wallet.
+              Type a set name or number. We&apos;ll find it across multiple websites. We never sleep. Unlike your wallet.
             </p>
             <p className="font-inter text-boi-navy text-sm mt-2">
               {copy.setsCount >= 1000 && <><strong>{Math.floor(copy.setsCount / 1000)},000+ sets tracked.</strong>{' '}</>}
