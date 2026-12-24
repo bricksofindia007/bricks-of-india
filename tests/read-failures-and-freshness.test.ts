@@ -20,7 +20,7 @@ const LOADER_FILES = [
   'src/app/community/[slug]/page.tsx', 'src/app/lab/budget-calculator/page.tsx', 'src/app/lab/retiring-soon/page.tsx',
   'src/app/deals/page.tsx', 'src/app/lab/deals/page.tsx', 'src/app/minifig-hq/page.tsx', 'src/app/lab/cmf-tracker/page.tsx',
   'src/app/brickmas-bash/page.tsx', 'src/app/sets/page.tsx', 'src/app/sets/[slug]/page.tsx', 'src/app/guides/page.tsx',
-  'src/lib/theme-page-data.ts', 'src/lib/wishlist-sets.ts', 'src/lib/change-list.ts', 'src/lib/theme-index.ts', 'src/lib/compare-sets.ts',
+  'src/lib/theme-page-data.ts', 'src/lib/wishlist-sets.ts', 'src/lib/change-list.ts', 'src/lib/theme-index.ts', 'src/lib/compare-sets.ts', 'src/lib/review-prices.ts',
 ];
 
 const DAY = 24 * 3600 * 1000;
@@ -180,7 +180,7 @@ describe('the static table covers the pages that hold cached reads', () => {
     const walk = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(n)) files.push(p); } };
     walk(join(ROOT, 'src/app')); walk(join(ROOT, 'src/lib'));
     const withCache = files.filter((f) => /storedCache\(|changeCheckedCache\(/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(ROOT.length + 1).replace(/\\/g, '/'));
-    const table = new Set(['src/app/news/page.tsx', 'src/lib/theme-index.ts', 'src/lib/compare-sets.ts', 'src/lib/no-storage-render.ts', 'src/lib/change-list.ts', 'src/app/api/cmf-figures/route.ts']);
+    const table = new Set(['src/app/news/page.tsx', 'src/lib/theme-index.ts', 'src/lib/compare-sets.ts', 'src/lib/review-prices.ts', 'src/lib/no-storage-render.ts', 'src/lib/change-list.ts', 'src/app/api/cmf-figures/route.ts']);
     for (const f of withCache) if (!table.has(f) && !(LOADER_FILES.includes(f))) expect.fail(`not in the table: ${f}`);
   });
 });

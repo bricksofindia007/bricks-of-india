@@ -11,6 +11,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ReviewCard } from '@/components/content/ArticleCard';
 import { relatedFor, type RelatedCandidate } from '@/lib/related';
+import { loadReviewPrices } from '@/lib/review-prices';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { AFFILIATE_NOTE } from '@/lib/affiliate-disclosure';
 import type { Metadata } from 'next';
@@ -120,32 +121,6 @@ const loadSetRef = storedCache(async (setNumber: string) => {
   const data = mustOne(await supabase.from('sets').select('set_number, name').eq('set_number', setNumber).single());
   return data ?? null;
 }, ['set_ref'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
-
-// The review's prices for one set: the store prices, the recent stock events and the deal tier. One copy per set on the 4-hour
-// price clock, so a shown price is never older than the price bound allows.
-// The stock history of the set (last 14 days, for the India status line): the only copy here, 4 hours on the price clock.
-// Prices are not in it: the store prices and the deal tier come from the one shared price list (price-index).
-const loadReviewStockHistory = storedCache(async (setNumber: string, trackedIds: string[]) => {
-  const priceClient = createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS });
-  const since = new Date(Date.now() - RETIRED_IN_INDIA_DAYS * 864e5).toISOString();
-  // Item 0: stock activity in the last 14 days (India status input). The function returns the
-  // newest 200 rows for the set (the function's cap); the window is applied here.
-  const historyRows = must(await priceClient.rpc('get_price_history', { p_set_number: setNumber, p_limit: 200 }));
-  const history = ((historyRows ?? []) as { store_id: string; recorded_at: string }[]).filter((h) => h.recorded_at >= since);
-  const tracked = new Set(trackedIds);
-  return history.filter((h) => tracked.has(h.store_id)).map((h) => h.recorded_at);
-}, ['review_stock_history'], { revalidate: LIST_CLOCKS.priceList / 1000 });
-
-/** The review's price data: store prices and the deal tier from the shared price list (by set number), and the stock history. */
-export async function loadReviewPrices(setNumber: string, trackedIds: string[]) {
-  const idx = await readPriceIndex();
-  const enabled = await enabledStoreIds();
-  return {
-    storePrices: keepEnabled(idx.bySet.get(setNumber) ?? [], enabled) as any[],
-    summary: ((sum) => (sum ? { deal_tier: (sum.deal_tier ?? null) as ReviewDealSummary['deal_tier'] } : null))(idx.summaries.get(setNumber)),
-    recentStockEventsAt: await loadReviewStockHistory(setNumber, trackedIds),
-  };
-}
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
