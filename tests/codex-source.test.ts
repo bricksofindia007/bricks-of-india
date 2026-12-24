@@ -7,20 +7,20 @@ import { spawnSync } from 'node:child_process';
 const LIB = path.resolve(__dirname, '../scripts/lib');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-source-'));
 const write = (name: string, text: string) => { const p = path.join(dir, name); fs.writeFileSync(p, text, 'utf8'); return p; };
-const PUBLIC = write('public.md', 'public text');
 
 function run(env: Record<string, string>) {
-  const code = `import sys; sys.path.insert(0, ${JSON.stringify(LIB)}); from codex_source import load_text; print(load_text('BOI_TEST_CODEX', ${JSON.stringify(PUBLIC)}), end='')`;
+  const code = `import sys; sys.path.insert(0, ${JSON.stringify(LIB)}); from codex_source import load_text; print(load_text('BOI_TEST_CODEX'), end='')`;
   const childEnv = { ...process.env, ...env } as unknown as NodeJS.ProcessEnv;
   if (!Object.keys(env).includes('BOI_TEST_CODEX')) delete childEnv.BOI_TEST_CODEX;
   return spawnSync('python', ['-c', code], { encoding: 'utf8', env: childEnv });
 }
 
-describe('a drafting file is read from the path named in the environment, or from the public default', () => {
-  it('reads the public default when the variable is not set', () => {
+describe('a drafting file is read only from the path named in the environment; unset stops the job', () => {
+  it('an unset variable stops the job; no public file is read', () => {
     const r = run({});
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe('public text');
+    expect(r.status).not.toBe(0);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toContain('BOI_TEST_CODEX is not set; the job stops');
   });
 
   it('reads the file the variable names when it is set', () => {
@@ -30,7 +30,7 @@ describe('a drafting file is read from the path named in the environment, or fro
     expect(r.stdout).toBe('private text');
   });
 
-  it('a variable that names a missing file stops the job; it does not fall back to the public file', () => {
+  it('a variable that names a missing file stops the job', () => {
     const r = run({ BOI_TEST_CODEX: path.join(dir, 'nowhere.md') });
     expect(r.status).not.toBe(0);
     expect(r.stdout).toBe('');
