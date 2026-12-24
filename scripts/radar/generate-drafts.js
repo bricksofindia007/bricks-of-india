@@ -1,3 +1,4 @@
+const { readPageText } = require('../lib/page-read.cjs');
 'use strict';
 /**
  * RADAR-04 — Pipeline drafter
@@ -78,7 +79,7 @@ async function fetchFullBody(url) {
       signal : AbortSignal.timeout(10_000),
     });
     if (!res.ok) return { text: null, reason: `HTTP ${res.status}` };
-    const html = await res.text();
+    const html = await readPageText(res);
     const $    = cheerio.load(html);
 
     // Strip noise — use targeted selectors, not broad [class*="x"] substrings
