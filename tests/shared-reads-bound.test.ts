@@ -86,7 +86,7 @@ describe('read counts: a fresh copy skips the database, the copy refreshes after
 describe('the shared reads are in place (source checks)', () => {
   it('the /sets price list reads the shared copy, with no data-cache wrapper of its own', () => {
     const s = read('src/app/sets/page.tsx');
-    expect(s).toContain("import { readStorePriceRows } from '@/lib/store-price-copy';");
+    expect(s).toContain("import { readStorePriceRows } from '@/lib/price-index';");
     expect(s).toContain('await readStorePriceRows()');
     expect(s).not.toContain("'sets-page-all-store-prices'");
   });
@@ -95,7 +95,10 @@ describe('the shared reads are in place (source checks)', () => {
     const s = read('src/lib/store-price-copy.ts');
     expect(s).toContain('createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })');
     expect(s).toContain('readAllRows<StorePriceCopyRow>');
-    expect(s).toContain("cachedList('all-store-prices', LIST_CLOCKS.priceList, loadStorePriceRows)");
+    // one copy of the price list: the index holds it, under one key
+    const index = readFileSync(resolve(process.cwd(), 'src/lib/price-index.ts'), 'utf8');
+    expect(index).toContain("sharedCopyStamped<PriceListRow[]>('prices-all'");
+    expect(s).not.toContain("cachedList('all-store-prices'");
   });
 
   it('the sitemap set list is a shared copy, and no read in it ignores its error', () => {

@@ -60,7 +60,7 @@ jobs:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
         run: |
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting prompts (pinned)" <<'QUIET'
-          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 4003ce7225ca5723ca5ab0c22e9627e605a4b6f9 prompts/video-system.txt
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 2d6c758c6a6165fba31b7973e0185d46de6d1e34 prompts/video-system.txt
           QUIET
 
       - name: Check and send rejection reminder if due

@@ -6,7 +6,7 @@
 // The load uses the price routes' own data-cache lifetime (price-freshness.ts). On the no-storage build that is 0, so the
 // 48-hour bound counts the copy's age only once; on the current build a 24 h data cache is a further term (reported). A read error throws: nothing is stored, and the
 // last good copy keeps serving until the next refresh.
-import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { readAllRows } from '@/lib/kv-list-cache';
 import { createServerClient } from '@/lib/supabase';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 
@@ -31,9 +31,4 @@ export async function loadStorePriceRows(): Promise<StorePriceCopyRow[]> {
       .select('id, set_id, store_id, price_inr, in_stock, product_url, scraped_at, compare_at_price_inr')
       .order('id', { ascending: true })
       .range(from, to));
-}
-
-/** The shared copy of the whole price list (LIST_CLOCKS.priceList). */
-export function readStorePriceRows(): Promise<StorePriceCopyRow[]> {
-  return cachedList('all-store-prices', LIST_CLOCKS.priceList, loadStorePriceRows);
 }

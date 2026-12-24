@@ -1,9 +1,20 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
 import { CHANGED_EVENT } from '@/lib/my-collection';
-import { loadFigures, saveFigures, removeFigure, readFigures, type FigureRef, type FigureRow, type FigureReader } from '@/lib/cmf-figures';
+import { loadFigures, saveFigures, removeFigure, type FigureRef, type FigureRow } from '@/lib/cmf-figures';
+
+// The saved figures, through the site's own route (one copy per figure on the server). Null when the read fails.
+async function readFigures(ids: string[]): Promise<FigureRow[] | null> {
+  try {
+    const res = await fetch(`/api/cmf-figures?ids=${encodeURIComponent(ids.join(','))}`);
+    if (!res.ok) return null;
+    const body = (await res.json()) as { rows: FigureRow[] };
+    return body.rows;
+  } catch {
+    return null;
+  }
+}
 
 // Saved collectible minifigures (CMF). Names, series and images only: there is no price column, so no price is shown.
 export function FiguresList() {
@@ -19,14 +30,13 @@ export function FiguresList() {
     return () => { window.removeEventListener(CHANGED_EVENT, load); window.removeEventListener('storage', load); };
   }, []);
 
-  // One batched read per page view, through the anonymous client (the table allows public reads).
+  // One read per page view, through the site's route (each figure is a copy on the server).
   const ids = refs.map((r) => r.id).join(',');
   useEffect(() => {
     let live = true;
     if (!ids) { setRows([]); setLoading(false); return; }
-    if (!supabase) { setRows(null); setLoading(false); return; }
     setLoading(true);
-    readFigures(supabase as unknown as FigureReader, ids.split(',')).then((r) => {
+    readFigures(ids.split(',')).then((r) => {
       if (live) { setRows(r); setLoading(false); }
     });
     return () => { live = false; };

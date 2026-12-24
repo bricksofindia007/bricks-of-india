@@ -9,6 +9,15 @@ import { pathToFileURL } from 'node:url';
 // Closed places: a new file here is reported.
 export const CLOSED_PATH = /(^|\/)(prompts?|runbooks?|evidence|internal)(\/|$)|prompt|runbook|(^|\/)sources[^/]*\.(json|txt|csv)$|source-list/i;
 
+// Reviewed exceptions (Chat, 24 Dec 2026). Exact addresses and exact file paths only; nothing else is exempted.
+// The BOI contact address is a personal-provider mailbox used as the business contact.
+export const REVIEWED_ADDRESSES = ['bricksofindia007@gmail.com'];
+export const REVIEWED_PATHS = [
+  'tests/article-prompt-path.test.ts',
+  'tests/private-prompt-readers.test.ts',
+  'tests/private-leak-report.test.ts',
+];
+
 // Personal email providers. Business and example addresses are not reported.
 const PERSONAL_DOMAIN = /@(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|aol|proton(mail)?|protonmail|rediffmail|yandex)\.[a-z.]{2,}$/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
@@ -43,14 +52,17 @@ export function parseDiff(diff) {
 export function scan({ addedFiles, added }, terms) {
   const findings = [];
   for (const f of addedFiles) {
+    if (REVIEWED_PATHS.includes(f)) continue;
     if (CLOSED_PATH.test(f)) findings.push({ kind: 'closed-place', file: f, line: 1 });
   }
   const compiled = Object.entries(terms ?? {}).flatMap(([cat, pats]) => pats.map((p) => [cat, new RegExp(p, 'i')]));
   for (const { file, line, text } of added) {
+    if (REVIEWED_PATHS.includes(file)) continue;
     for (const [cat, re] of compiled) {
       if (re.test(text)) { findings.push({ kind: 'term', category: cat, file, line }); break; }
     }
     for (const m of text.matchAll(EMAIL)) {
+      if (REVIEWED_ADDRESSES.includes(m[0].toLowerCase())) continue;
       if (PERSONAL_DOMAIN.test(m[0])) { findings.push({ kind: 'email', file, line }); break; }
     }
   }

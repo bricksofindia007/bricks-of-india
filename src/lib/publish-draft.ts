@@ -6,7 +6,7 @@ import { resolveDisclaimerVariant, disclaimerTextFor, addUnlistedDisclaimerLine,
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AFFILIATE_NOTE } from './affiliate-disclosure';
 import { storeDisplayName } from './store-display-names';
-import { requireEnabledStoreIdsFrom } from './store-filter';
+import { requireEnabledStoreIdsFrom } from './store-list-read';
 
 const TOYCRA = storeDisplayName('toycra');
 const LEGO_IN = storeDisplayName('mybrickhouse');
@@ -423,12 +423,21 @@ async function matchLocalSetByTitle(
   supabase: SupabaseClient,
 ): Promise<{ set_number: string; image_url: string } | null> {
   if (!title) return null;
-  const { data } = await supabase
-    .from('sets')
-    .select('set_number, name, image_url, theme')
-    .not('image_url', 'is', null)
-    .gte('year', 2024);
-  const rows = (data ?? []) as { set_number: string; name: string; image_url: string; theme: string | null }[];
+  // Every set from 2024 on, a page at a time (a request returns at most 1,000 rows).
+  type SetRow = { set_number: string; name: string; image_url: string; theme: string | null };
+  const rows: SetRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error: pageError } = await supabase
+      .from('sets')
+      .select('set_number, name, image_url, theme')
+      .not('image_url', 'is', null)
+      .gte('year', 2024)
+      .order('set_number', { ascending: true })
+      .range(from, from + 999);
+    if (pageError) throw new Error(pageError.message);
+    rows.push(...((page ?? []) as SetRow[]));
+    if (!page || page.length < 1000) break;
+  }
 
   const matches: { set_number: string; image_url: string }[] = [];
   for (const row of rows) {
@@ -864,7 +873,7 @@ export type PublishOneDraftOptions = {
   /** Called once if lint fails, before throwing. Optional — omit in batch/generation contexts to avoid spamming alerts per-failure. */
   onLintFail?: (draftTitle: string, gateMessage: string) => Promise<void>;
   /** Called once after a successful publish, with the published path. Optional — only meaningful inside a Next.js Server Action request context. */
-  onPublished?: (path: string) => void;
+  onPublished?: (path: string) => void | Promise<void>;
 };
 
 export class LintFailedError extends Error {
@@ -1125,7 +1134,7 @@ export async function publishOneDraft(
     console.error('[supabase-write] table=pending_drafts op=update(publishOneDraft) error:', markErr);
   }
 
-  if (options.onPublished) options.onPublished(path);
+  if (options.onPublished) await options.onPublished(path);
 
   return { path, slug, table, reviewVerdict, reviewSetNumber };
 }
