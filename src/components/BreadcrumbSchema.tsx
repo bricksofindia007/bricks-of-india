@@ -12,7 +12,7 @@ const LABELS: Record<string, string> = {
   sets:     'Sets',
   about:    'About',
   contact:  'Contact',
-  calendar: 'Release Calendar',
+  'upcoming-sets': 'Upcoming Sets',
   legal:    'Legal',
 };
 

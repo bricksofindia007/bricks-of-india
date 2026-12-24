@@ -1,14 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { visitorPictureSrcs, NEWS_FALLBACK_PICTURE, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { Badge } from '@/components/ui/Badge';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
 import { formatDate, readingTime, stripMarkdown } from '@/lib/utils';
 import type { BlogPost, NewsArticle, Review } from '@/lib/supabase';
 
 const PLACEHOLDER = '/images/lego-placeholder.svg';
-// Generic LEGO set image used as second-level fallback when hero_image is missing
-const GENERIC_FALLBACK = 'https://cdn.rebrickable.com/media/sets/10329-1/10329-1.jpg';
 
 // Card-display shape any content type can be normalized into at the call
 // site (e.g. guides' featured_image_url -> hero_image, nullable
@@ -34,12 +33,11 @@ interface ArticleCardProps {
 export function ArticleCard({ article, type }: ArticleCardProps) {
   const href = `/${type}/${article.slug}`;
 
-  // Build fallback chain: stored image → generic Rebrickable → local placeholder
-  const imageSrcs = [
+  // Stored picture (never brickset.com), then the local fallback for the section.
+  const imageSrcs = visitorPictureSrcs([
     article.hero_image,
-    GENERIC_FALLBACK,
-    PLACEHOLDER,
-  ].filter(Boolean) as string[];
+    type === 'news' ? NEWS_FALLBACK_PICTURE : HERO_FALLBACK_PICTURE,
+  ]);
 
   return (
     <Link
@@ -94,16 +92,13 @@ interface ReviewCardProps {
 export function ReviewCard({ review }: ReviewCardProps) {
   const stars = '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating);
 
-  const imageSrcs = [
+  const imageSrcs = visitorPictureSrcs([
     review.set?.image_url,
     review.set?.rebrickable_id
       ? `https://cdn.rebrickable.com/media/sets/${review.set.rebrickable_id}.jpg`
       : null,
-    review.set?.set_number
-      ? `https://images.brickset.com/sets/images/${review.set.set_number}-1.jpg`
-      : null,
     PLACEHOLDER,
-  ].filter(Boolean) as string[];
+  ]);
 
   return (
     <Link

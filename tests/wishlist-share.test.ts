@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { cleanSetNumbers, parseWishlistSegment, setPagePath, wishlistSegment, wishlistSharePath } from '../src/lib/wishlist-share';
 import { formatPrice } from '../src/lib/utils';
 import { MY_SETS_LIMIT, isSetNumber } from '../src/lib/my-collection';
-import { toolCardCopy, cardFileName, drawShareCard, CARD_SIZES, type CardCanvas } from '../src/lib/share-card';
+import { toolCardCopy, cardFileName, drawShareCard, CARD_SIZES } from '../src/lib/share-card';
+import { recorder } from './support/card-canvas';
 import { SHARE_TEXT, SHARE_TARGET_IDS, VISIBLE_CHANNELS } from '../src/lib/share';
 import { sanitizeParams } from '../src/lib/analytics';
 import { FEATURE_FLAGS } from '../src/lib/feature-flags';
@@ -55,7 +56,7 @@ describe('shared list page', () => {
   });
   it('is noindex in its head, and its canonical is its own address', () => {
     expect(src).toMatch(/robots: \{ index: false, follow: true \}/);
-    expect(src).toMatch(/path: `\$\{WISHLIST_PATH\}\/\$\{sets\}`/);
+    expect(src).toMatch(/path: `\$\{WISHLIST_PATH\}\/\$\{parseWishlistSegment\(sets\)\.join\(','\)\}`/);
   });
   it('reads through the shared loader, which takes prices only from the approved reader (G3)', () => {
     expect(src).toMatch(/loadWishlistSets\(wanted\)/);
@@ -189,12 +190,9 @@ describe('Instagram card (decision 21e)', () => {
     expect(copy.count).toBe('');
   });
   it('draws no count line on the tool card', () => {
-    const texts: string[] = [];
-    const ctx: CardCanvas & { texts: string[] } = {
-      fillStyle: '', font: '', textAlign: 'start', fillRect() {}, fillText(t: string) { texts.push(t); }, texts,
-    };
+    const ctx = recorder();
     drawShareCard(ctx, 'story', toolCardCopy('Minifig HQ'));
-    expect(texts).toEqual(['Minifig HQ', SHARE_TEXT.previewCaption, 'bricksofindia.com']);
+    expect(ctx.texts.map((t) => t.text)).toEqual(['BRICKS OF INDIA', 'Minifig HQ', SHARE_TEXT.previewCaption, 'bricksofindia.com']);
     expect(CARD_SIZES.story).toEqual({ width: 1080, height: 1920 });
   });
   it('names the saved file without the visitor or the list', () => {
@@ -204,7 +202,7 @@ describe('Instagram card (decision 21e)', () => {
     for (const f of ['src/lib/share-card.ts', 'src/components/share/ShareControl.tsx']) {
       expect(read(f), f).not.toMatch(/₹|\bINR\b|localStorage|sessionStorage|document\.cookie/);
     }
-    expect(read('src/components/share/ShareControl.tsx')).toMatch(/drawShareCard\(ctx, 'story', card \? cardCopy\(card\.kind, card\.count\) : toolCardCopy\(title\)\)/);
+    expect(read('src/components/share/ShareControl.tsx')).toMatch(/const copy = card \? cardCopy\(card\.kind, card\.count\) : toolCardCopy\(title\);\s*drawShareCard\(ctx, 'story', copy, await loadCardAssets\(copy\.mascot\)\)/);
     expect(read('src/components/share/ShareControl.tsx')).toMatch(/canvas\.toBlob/);
   });
 });

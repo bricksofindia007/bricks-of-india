@@ -38,8 +38,17 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install requests==2.32.3
+      - name: Fetch the private prompt copy
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private prompt copy" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 5996bafa6dc1fcfec770e9f3c21f0f38c9bd1b32 article-judge/prompt.txt
+          QUIET
+
       - name: Judge
         env:
+          BOI_ARTICLE_PROMPT_PATH: ${{ runner.temp }}/boi-jobs-files/article-judge/prompt.txt
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -47,10 +56,20 @@ jobs:
           ARTICLE_JUDGE_LIMIT: ${{ inputs.limit }}
           ARTICLE_JUDGE_TOKEN_BUDGET: ${{ inputs.token_budget }}
           OUT_DIR: article-judge-out
-        run: python scripts/video/article_coherence.py
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Judge" <<'QUIET'
+          python scripts/video/article_coherence.py
+          QUIET
       - name: Store judge output (private boi-ops, B2)
         if: always()
         continue-on-error: true
         env:
           BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
         run: bash scripts/ci/push-to-boi-ops.sh article-judge-out article-judge/${{ github.run_id }}
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

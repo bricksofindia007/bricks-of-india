@@ -17,6 +17,8 @@ const nextConfig = {
   htmlLimitedBots: '.*',
   async redirects() {
     return [
+      // The release calendar is now the upcoming sets page. Permanent: 308.
+      { source: '/calendar', destination: '/upcoming-sets', permanent: true },
       // Old query-string theme addresses (?page=, ?sort=) redirect in src/middleware.ts, which drops the query.
       // #213 (Wave 1 PR-H, 2026-09-26): the heat map is hidden pending a
       // rebuild -- its figures were hardcoded, not live Trends data.
@@ -67,6 +69,38 @@ const nextConfig = {
         permanent: true,
       },
       ] : []),
+      // The duplicate John Deere 42157 review of 14 Oct is unpublished; its address goes to the kept review.
+      {
+        source: '/reviews/lego-john-deere-948l-ii-skidder-42157-worth-19999-2',
+        destination: '/reviews/lego-john-deere-948l-ii-skidder-42157-worth-19999',
+        permanent: true,
+      },
+      // Five duplicate review pairs. Each copy below is unpublished and forwards to the kept review.
+      {
+        source: '/reviews/lego-tower-bridge-21067-worth-10300',
+        destination: '/reviews/lego-architecture-tower-bridge-21067-worth-29999',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-don-donkey-kong-arcade-72051-worth-25700',
+        destination: '/reviews/lego-donkey-kong-arcade-72051-worth-17999',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-bmw-m3-e30-77263-worth-2900',
+        destination: '/reviews/lego-bmw-m3-e30-77263-worth-2999',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-77264-jaguar-f-type-project-7-land-rover-defender-class',
+        destination: '/reviews/lego-77264-jaguar-project-7-land-rover-defender-worth-5999',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-heartlake-city-grand-hotel-42704-worth-15999-2',
+        destination: '/reviews/lego-heartlake-city-grand-hotel-42704-worth-15999',
+        permanent: true,
+      },
       // 24 Oct 2026: /themes/series-16-minifigures is a collectible minifig series, so it goes to Minifig HQ.
       {
         source: '/themes/series-16-minifigures',
@@ -345,8 +379,6 @@ const nextConfig = {
       { protocol: 'https', hostname: 'cdn.rebrickable.com' },
       { protocol: 'https', hostname: 'rebrickable.com' },
       { protocol: 'https', hostname: 'www.lego.com' },
-      { protocol: 'https', hostname: 'images.brickset.com' },
-      { protocol: 'https', hostname: 'brickset.com' },
       { protocol: 'https', hostname: 'm.media-amazon.com' },
       { protocol: 'https', hostname: '*.supabase.co' },
       { protocol: 'https', hostname: 'img.youtube.com' },

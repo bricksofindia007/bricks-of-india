@@ -1,4 +1,5 @@
 import { staticParamsForBuild } from '@/lib/no-storage-render';
+import { visitorPictureSrcs, NEWS_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { canonicalSetSlugFor } from '@/lib/set-slug';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
 import Link from 'next/link';
@@ -56,7 +57,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title: article.seo_title || article.title,
     description: article.seo_description || article.excerpt,
     path: `/news/${params.slug}`,
-    image: socialCardImage(article.hero_image),
+    image: socialCardImage(article.hero_image, NEWS_FALLBACK_PICTURE),
     ogTitle: article.title,
     ogDescription: article.excerpt,
     ogType: 'article',
@@ -137,7 +138,7 @@ export default async function NewsArticlePage(props: Props) {
           <ImageWithFallback
             // LCP (round 2, 2 Oct): Rebrickable's 1000x800 resize first (the Brick Rush hero original is 3.8 MB,
             // 24 s LCP on mobile); the original, then the local fallback, if the resize 404s. Eager + high priority.
-            srcs={[article.hero_image && rebrickableResized(article.hero_image, '1000x800'), article.hero_image, '/fallback-hero.png'].filter(Boolean) as string[]}
+            srcs={visitorPictureSrcs([article.hero_image && rebrickableResized(article.hero_image, '1000x800'), article.hero_image, NEWS_FALLBACK_PICTURE])}
             priority
             alt={article.title}
             fill

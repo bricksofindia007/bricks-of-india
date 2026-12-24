@@ -7,6 +7,7 @@
 // Failure behaviour: if the price read fails, the list still shows, with no prices. Never a stale or guessed price.
 
 import { useEffect, useState } from 'react';
+import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ShareControl } from '@/components/share/ShareControl';
@@ -70,7 +71,7 @@ export function GuestWishlist() {
                   <Link href={href} className="block">
                     <div className="relative aspect-square w-full">
                       <Image
-                        src={w.image_url || PLACEHOLDER}
+                        src={visitorPictureSrcs([w.image_url])[0] || PLACEHOLDER}
                         alt={w.name}
                         fill
                         sizes="(min-width: 768px) 25vw, 50vw"

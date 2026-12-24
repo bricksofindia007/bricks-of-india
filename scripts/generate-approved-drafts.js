@@ -1,4 +1,5 @@
 'use strict';
+const { readPageText, readPageJson } = require('./lib/page-read.cjs');
 /**
  * RADAR-04 (batch) — Generate article bodies for all approved pending_drafts
  * that have no draft_body yet.
@@ -156,7 +157,7 @@ async function fetchFullBody(url) {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return null;
-    const html = await res.text();
+    const html = await readPageText(res);
     const $ = load(html);
 
     $('nav, header, footer, aside, script, style, iframe, figure').remove();
@@ -196,7 +197,7 @@ function fmtInr(n) {
 async function fetchLiveUsdInr() {
   try {
     const r = await fetch('https://open.er-api.com/v6/latest/USD', { signal: AbortSignal.timeout(5000) });
-    const d = await r.json();
+    const d = await readPageJson(r);
     const rate = d?.rates?.INR;
     return (rate && rate > 75 && rate < 130) ? Math.round(rate) : null;
   } catch { return null; }
@@ -332,7 +333,7 @@ async function fetchOgImage(url) {
   try {
     const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(6000) });
     if (!res.ok) return null;
-    const html = await res.text();
+    const html = await readPageText(res);
     return html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1]
         || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i)?.[1]
         || null;

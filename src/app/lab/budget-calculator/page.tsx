@@ -1,4 +1,5 @@
 import { keepEnabled } from '@/lib/store-filter';
+import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -160,8 +161,8 @@ export default async function BudgetCalculatorPage(
                 }}>
                   {/* Image */}
                   <div style={{ background: '#F8F9FA', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 130 }}>
-                    {r.image_url
-                      ? <img src={r.image_url} alt={r.name} style={{ maxHeight: 110, maxWidth: '90%', objectFit: 'contain' }} />
+                    {visitorPictureSrcs([r.image_url])[0]
+                      ? <img src={visitorPictureSrcs([r.image_url])[0]!} alt={r.name} style={{ maxHeight: 110, maxWidth: '90%', objectFit: 'contain' }} />
                       : <span style={{ fontSize: '2.5rem' }}>🧱</span>}
                   </div>
 

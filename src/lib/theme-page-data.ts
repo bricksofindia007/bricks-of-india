@@ -36,7 +36,9 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
   let sets: any[] = [];
 
   if (pageNums.length > 0) {
-    const { data: setRows, error: setErr } = await supabase.from('sets').select('*').in('set_number', pageNums);
+    const { data: setRows, error: setErr } = await supabase.from('sets')
+      .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
+      .in('set_number', pageNums); // only the columns the set card and the list use
     if (setErr) throw new Error('theme read failed');
     const byNumber = new Map((setRows ?? []).map((s: any) => [s.set_number, s]));
     const ordered = pageNums.map((n) => byNumber.get(n)).filter(Boolean) as any[];

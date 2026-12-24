@@ -21,13 +21,27 @@ export const KV_LIST_MAX_VALUE_BYTES = 24 * 1024 * 1024;
 /** PostgREST returns at most 1,000 rows a request. */
 export const LIST_PAGE_SIZE = 1000;
 
+import { PRICE_SHARED_COPY_HOURS } from '@/lib/price-freshness';
+
 export const HOUR_MS = 60 * 60 * 1000;
 /** Refresh clocks (CF-28). News and reviews: owner decision D-2026-12-07-01 (60 minutes). */
 export const LIST_CLOCKS = {
-  setsOrder: 6 * HOUR_MS,
+  /** The default /sets order: no prices in it, so one day. */
+  setsOrder: 24 * HOUR_MS,
+  /** The home page's shared copy: reviews, news, guides, videos and counts, the same clock as /news and /reviews. */
+  home: HOUR_MS,
   news: HOUR_MS,
   reviews: HOUR_MS,
   stores: 24 * HOUR_MS,
+  /** The sitemap's set list. It carries no prices, so it keeps the sitemap's own daily cadence. */
+  sitemapSets: 24 * HOUR_MS,
+  /** Deals and the whole store price list: capped at 4 h by the 48-hour bound on a shown price (price-freshness.ts). */
+  deals: PRICE_SHARED_COPY_HOURS * HOUR_MS,
+  priceList: PRICE_SHARED_COPY_HOURS * HOUR_MS,
+  /** The upcoming sets list: the table and the prices, read together. */
+  upcomingSets: HOUR_MS,
+  /** Price drops: the computed result, from the shared price list and the price history. */
+  priceDrops: PRICE_SHARED_COPY_HOURS * HOUR_MS,
 } as const;
 
 /** The part of the KV namespace this module uses. */
@@ -115,4 +129,43 @@ export async function readAllRows<T>(query: PagedQuery<T>, pageSize: number = LI
     out.push(...page);
     if (page.length < pageSize) return out;
   }
+}
+
+/**
+ * One shared copy of an object (23 Dec 2026): the same rules as cachedListWith. `load` says whether its result may be
+ * stored (`storable` false after a read error: nothing is stored, and the result is still returned for this render).
+ */
+export async function cachedValueWith<T>(
+  kv: KvLike | null,
+  name: string,
+  maxAgeMs: number,
+  load: () => Promise<{ value: T; storable: boolean }>,
+  now: number = Date.now(),
+): Promise<T> {
+  const key = `site:value:v1:${name}`;
+  if (kv) {
+    try {
+      const hit = await kv.get(key, 'json') as { at?: unknown; value?: unknown } | null;
+      if (hit && typeof hit.at === 'number' && hit.value !== undefined && now - hit.at >= 0 && now - hit.at < maxAgeMs) {
+        return hit.value as T;
+      }
+    } catch (e) {
+      console.warn(`[value-cache] ${name}: KV read failed, loading (${(e as Error).message})`);
+    }
+  }
+  const { value, storable } = await load();
+  if (kv && storable) {
+    try {
+      const body = JSON.stringify({ at: now, value });
+      if (body.length <= KV_LIST_MAX_VALUE_BYTES) await kv.put(key, body);
+    } catch (e) {
+      console.warn(`[value-cache] ${name}: KV write failed (${(e as Error).message})`);
+    }
+  }
+  return value;
+}
+
+/** The shared copy of one object, using the site's KV namespace. */
+export async function cachedValue<T>(name: string, maxAgeMs: number, load: () => Promise<{ value: T; storable: boolean }>): Promise<T> {
+  return cachedValueWith(await siteKv(), name, maxAgeMs, load);
 }

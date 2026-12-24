@@ -1,4 +1,5 @@
 import { BRAND } from './brand';
+import { visitorPicture, NEWS_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { isPriceFresh } from './price-freshness';
 
 export const organizationSchema = {
@@ -156,7 +157,7 @@ export function buildArticleSchema(article: ArticleData, type: 'NewsArticle' | '
     description: article.excerpt,
     datePublished: article.published_at,
     dateModified: article.updated_at || article.published_at,
-    ...(article.hero_image && { image: article.hero_image }),
+    image: visitorPicture(article.hero_image) ?? NEWS_FALLBACK_PICTURE,
     ...(article.url && { url: article.url }),
     author: authorSchema,
     publisher: publisherSchema,
@@ -307,7 +308,7 @@ export function buildProductSchema(
     '@type': 'Product',
     name: set.name,
     sku: set.set_number,
-    ...(set.image_url && { image: set.image_url }),
+    ...(visitorPicture(set.image_url) && { image: visitorPicture(set.image_url) }),
     description,
     brand: { '@type': 'Brand', name: 'LEGO' },
     ...(review?.rating != null && {

@@ -1,0 +1,26 @@
+name: Private-content report (report only)
+
+# Report only: never fails a pull request. Looks at the lines and files the pull request adds.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  private-content-report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      G19_TERMS: ${{ secrets.G19_TERMS }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+      - name: Report (never fails)
+        run: node scripts/ci/private-leak-report.mjs

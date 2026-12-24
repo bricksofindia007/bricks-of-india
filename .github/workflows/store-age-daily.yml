@@ -37,7 +37,12 @@ jobs:
       - name: Newest price per store must be under 36 hours old
         id: age
         continue-on-error: true
-        run: node scripts/store-age-check.mjs
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Newest price per store must be under 36 hours old" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" 18bf417aeb0a8781ff6cf16915ad285051cc7dd8 scripts/store-age-check.mjs
+          QUIET
 
       # The failure alert imports the mail package, which this job did not install (its run failed with
       # "Cannot find package 'resend'" on 7 Nov). Install it only when the alert is needed.
@@ -54,7 +59,10 @@ jobs:
           WORKFLOW_NAME:  store-age-daily
           STEP_OUTCOMES:  '{"Newest price per store must be under 36 hours old": "${{ steps.age.outcome }}"}'
           EXTRA_DETAIL:   'A store has had no new price for more than 36 hours. Check the scrape runs for that store and the store site.'
-        run: node scripts/workflow-failure-notify.mjs
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Send failure alert" <<'QUIET'
+          node scripts/workflow-failure-notify.mjs
+          QUIET
 
       # The age step continues on error so the alert above still runs. This last step makes the run red.
       - name: Fail the run when a store is too old
@@ -62,3 +70,10 @@ jobs:
         run: |
           echo "::error::a store has no price newer than 36 hours; alert email already sent"
           exit 1
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

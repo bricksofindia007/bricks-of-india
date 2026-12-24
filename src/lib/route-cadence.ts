@@ -25,7 +25,8 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/_not-found': STATIC,
   '/about': STATIC,
   '/bot': STATIC,
-  '/calendar': STATIC,
+  // The upcoming sets page refreshes by itself every hour (its export is a literal 3600).
+  '/upcoming-sets': 3600,
   '/contact': STATIC,
   '/lab': STATIC,
   '/lab/biryani-index': STATIC,
@@ -94,6 +95,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/brick-rush': DYNAMIC, // sale-hub short URL: a route handler that redirects to the article
   '/compare': DYNAMIC,
   '/guides': DYNAMIC,
+  '/ig': READ_REVALIDATE_SECONDS,
   '/lab/budget-calculator': DYNAMIC,
   '/lab/price-drops': DYNAMIC,
   '/news': DYNAMIC,

@@ -1,4 +1,5 @@
 import { keepEnabled } from '@/lib/store-filter';
+import { visitorPicture } from '@/lib/visitor-pictures';
 import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -176,8 +177,8 @@ export default async function RetiringSoonPage() {
 
                         {/* Image */}
                         <div style={{ background: '#F8F9FA', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 110 }}>
-                          {r.image_url
-                            ? <img src={r.image_url} alt={r.name} style={{ maxHeight: 90, maxWidth: '90%', objectFit: 'contain' }} />
+                          {visitorPicture(r.image_url)
+                            ? <img src={visitorPicture(r.image_url)!} alt={r.name} style={{ maxHeight: 90, maxWidth: '90%', objectFit: 'contain' }} />
                             : <span style={{ fontSize: '2rem' }}>🧱</span>}
                         </div>
 
