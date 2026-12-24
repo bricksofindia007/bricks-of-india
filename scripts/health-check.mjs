@@ -236,7 +236,7 @@ try {
   console.log(`[3] RADAR pipeline: last signal ${ageHours.toFixed(1)}h ago`);
   if (ageHours > 25) {
     failures.push('radar-stale');
-    // Amendment 23 (a)/(b): same first line about the cost guard; unknown reason when GitHub cannot be read.
+    // Same first line about the cost guard; the reason is unknown when GitHub cannot be read.
     const paused = await pauseStateOf({
       workflow: 'radar.yml',
       repo: process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india',
