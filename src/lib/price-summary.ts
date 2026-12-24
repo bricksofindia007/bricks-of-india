@@ -3,6 +3,7 @@
 // /deals, /, set pages, cards and /lab/deals can never disagree.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { STORE_DISPLAY_NAMES } from './store-display-names';
+import { readPriceIndex } from './price-index';
 
 export const STORE_NAMES: Record<string, string> = { ...STORE_DISPLAY_NAMES };
 export const storeName = (id: string) => STORE_NAMES[id] ?? id;
@@ -37,16 +38,23 @@ export function normalise(r: any): SetPriceSummary {
   };
 }
 
-/** Summaries for the given sets, keyed by set number. Chunked to keep URLs short. */
-export async function getPriceSummaries(sb: SupabaseClient, setIds: string[]): Promise<Map<string, SetPriceSummary>> {
+/**
+ * Summaries for the given sets, keyed by set number. Read from the shared summary list (the 4-hour price clock, price-index.ts),
+ * so no page request reads the database for them. A read error gives none: cards show no badge rather than failing the page
+ * (/deals, getDeals, throws instead, since without the view it has nothing to show).
+ */
+export async function getPriceSummaries(_sb: unknown, setIds: string[]): Promise<Map<string, SetPriceSummary>> {
   const out = new Map<string, SetPriceSummary>();
-  const ids = [...new Set(setIds)];
-  for (let i = 0; i < ids.length; i += 150) {
-    const { data, error } = await sb.from('set_price_summary').select(COLS).in('set_id', ids.slice(i, i + 150));
-    // Cards degrade to "no badge" rather than failing the page; /deals
-    // (getDeals) throws instead, since without the view it has nothing to show.
-    if (error) { console.error('[price-summary] set_price_summary read failed:', error.message); return out; }
-    for (const r of data ?? []) out.set(r.set_id, normalise(r));
+  let index: Awaited<ReturnType<typeof readPriceIndex>>;
+  try {
+    index = await readPriceIndex();
+  } catch (e) {
+    console.error('[price-summary] summary list read failed:', (e as Error).message);
+    return out;
+  }
+  for (const id of new Set(setIds)) {
+    const r = index.summaries.get(id);
+    if (r) out.set(id, normalise(r));
   }
   return out;
 }

@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
+import { storedCache } from '@/lib/no-storage-render';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { createServerClient } from '@/lib/supabase';
@@ -34,20 +35,26 @@ export const revalidate = 86400; // = READ_REVALIDATE_SECONDS (segment config mu
 // price_history (167k rows in 30 days) without pagination -- PostgREST
 // returned 1,000 of each, so the averages were computed from a fragment --
 // plus an MSRP x 1.35 "fallback" that called above-MRP prices deals.
-export default async function DealsPage() {
+// The set rows of the deal list, one copy for the deal ids on the price clock (4 h).
+const loadDealSets = storedCache(async (ids: string[]) => {
   const supabase = createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS });
-  // one shared KV copy (LIST_CLOCKS.deals, 4 h). The load uses the price routes' data-cache lifetime; a read error throws, nothing is stored.
-  const deals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })));
-
-  const setsById = new Map<string, any>();
-  const ids = deals.map((d) => d.set_id);
+  const out: any[] = [];
   for (let i = 0; i < ids.length; i += 150) {
     const { data } = await supabase
       .from('sets')
       .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
       .in('set_number', ids.slice(i, i + 150));
-    for (const row of data ?? []) setsById.set(row.set_number, row);
+    out.push(...(data ?? []));
   }
+  return out;
+}, ['deal_sets'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+
+export default async function DealsPage() {
+  // one shared KV copy (LIST_CLOCKS.deals, 4 h). The load uses the price routes' data-cache lifetime; a read error throws, nothing is stored.
+  const deals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })));
+
+  const ids = deals.map((d) => d.set_id);
+  const setsById = new Map<string, any>((await loadDealSets(ids)).map((row: any) => [row.set_number, row]));
   const withSet = deals.filter((d) => setsById.has(d.set_id));
   const hotDeals = withSet.filter((d) => d.deal_tier === 'hot');
   const plainDeals = withSet.filter((d) => d.deal_tier === 'deal');

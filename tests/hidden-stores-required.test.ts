@@ -46,7 +46,7 @@ describe('requireEnabledStoreIds', () => {
 
 describe('requireEnabledStoreIdsFrom (article pipelines)', () => {
   it('throws on an empty list and on a read error, and returns the ids otherwise', async () => {
-    const { requireEnabledStoreIdsFrom } = await import('../src/lib/store-filter');
+    const { requireEnabledStoreIdsFrom } = await import('../src/lib/store-list-read');
     const client = (result: { data: unknown; error: unknown }) => {
       const b: any = { select: () => b, eq: () => b, then: (r: (v: unknown) => void) => r(result) };
       return { from: () => b };
@@ -95,7 +95,7 @@ describe('the set page price side and the article pipelines', () => {
     expect(page).toMatch(/const enabled = await requireEnabledStoreIds\(\);/);
     const prices = read('src/lib/set-page-prices.ts');
     expect(prices).toMatch(/enabled\.has\(r\.store_id\)/);
-    expect(prices).toMatch(/keepEnabled\(enabledRows\.filter\(\(r\) => r\.set_id === setNumber\), enabled\)/);
+    expect(prices).toMatch(/keepEnabled\(index\.bySet\.get\(setNumber\) \?\? \[\], enabled\)/);
   });
 
   it('the article writers filter store rows by the enabled list', () => {

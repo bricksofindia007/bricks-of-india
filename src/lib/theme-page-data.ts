@@ -7,6 +7,8 @@ import { THEMES } from '@/lib/brand';
 import { getPriceSummaries } from '@/lib/price-summary';
 import { getThemeIndex } from '@/lib/theme-index';
 import { fetchAllRows, resolveThemePage, sortThemeRows, type ThemeSort } from '@/lib/theme-paging';
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_CLOCKS } from '@/lib/kv-list-cache';
 
 export type ThemeView = {
   theme: { name: string; slug: string };
@@ -17,6 +19,28 @@ export type ThemeView = {
   /** The sets on this page, in sort order, with prices and summaries. */
   sets: any[];
 };
+
+// The set rows of one theme page, shared for 4 hours on the price clock. The page's set numbers come from the theme index, so
+// the copies are bounded by the themes, sorts and pages (a visitor cannot choose the set numbers).
+const loadThemeSetRows = storedCache(async (pageNums: string[]) => {
+  const { data, error } = await createServerClient().from('sets')
+    .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
+    .in('set_number', pageNums); // only the columns the set card and the list use
+  if (error) throw new Error('theme read failed');
+  return data ?? [];
+}, ['theme_set_rows'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+
+// The store price rows of one theme page, shared for 4 hours on the price clock. A failed read throws, so nothing is stored.
+const loadThemeStorePrices = storedCache(async (pageNums: string[]) => {
+  const supabase = createServerClient();
+  return fetchAllRows<any>((from, to) =>
+    supabase
+      .from('store_prices')
+      .select('id, set_id, store_id, price_inr, in_stock, product_url, scraped_at')
+      .in('set_id', pageNums)
+      .order('id', { ascending: true })
+      .range(from, to));
+}, ['theme_store_prices'], { revalidate: LIST_CLOCKS.priceList / 1000 });
 
 /**
  * One page of a theme in one sort order, or null when the theme is unknown or the page is past the last one.
@@ -32,14 +56,10 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
   if (!paging.ok) return null;
 
   const pageNums = sorted.slice(paging.from, paging.to).map((r) => r.set_number);
-  const supabase = createServerClient();
   let sets: any[] = [];
 
   if (pageNums.length > 0) {
-    const { data: setRows, error: setErr } = await supabase.from('sets')
-      .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
-      .in('set_number', pageNums); // only the columns the set card and the list use
-    if (setErr) throw new Error('theme read failed');
+    const setRows = await loadThemeSetRows(pageNums); // throws on a failed read (the route's error boundary)
     const byNumber = new Map((setRows ?? []).map((s: any) => [s.set_number, s]));
     const ordered = pageNums.map((n) => byNumber.get(n)).filter(Boolean) as any[];
 
@@ -47,13 +67,7 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
     const storePricesBySet = new Map<string, any[]>();
     const enabled = await enabledStoreIds();
     try {
-      const storePrices = await fetchAllRows<any>((from, to) =>
-        supabase
-          .from('store_prices')
-          .select('id, set_id, store_id, price_inr, in_stock, product_url, scraped_at')
-          .in('set_id', pageNums)
-          .order('id', { ascending: true })
-          .range(from, to));
+      const storePrices = await loadThemeStorePrices(pageNums);
       for (const sp of keepEnabled(storePrices, enabled)) {
         if (!storePricesBySet.has(sp.set_id)) storePricesBySet.set(sp.set_id, []);
         storePricesBySet.get(sp.set_id)!.push({
@@ -71,7 +85,7 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
       console.error('[theme] store_prices read failed:', (err as Error).message);
     }
 
-    const summaries = await getPriceSummaries(supabase, pageNums);
+    const summaries = await getPriceSummaries(null, pageNums);
     sets = ordered.map((s) => ({
       ...s,
       prices: storePricesBySet.get(s.set_number) ?? [],

@@ -31,7 +31,7 @@ import { createClient } from '@supabase/supabase-js';
 import { getSecret } from '../src/lib/get-secret';
 import { isPriceFresh } from '../src/lib/price-freshness';
 import { resolveDisclaimerVariant, disclaimerTextFor, STORE_DISPLAY_NAME, type SourceRetailer } from '../src/lib/review-disclaimer';
-import { unverifiedSetCitations } from '../src/lib/set-identity';
+import { unverifiedSetCitations } from '../src/lib/set-identity-read';
 import { MODEL_CONFIG } from '../src/lib/prompts/draft-prompt';
 
 dotenv.config({ path: '.env.local', quiet: true });

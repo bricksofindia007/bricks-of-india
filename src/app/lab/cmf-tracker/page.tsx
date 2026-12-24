@@ -4,6 +4,9 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { createServerClient } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { CmfTracker } from './CmfTracker';
 import { getStores, storeLabels } from '@/lib/stores';
 
@@ -48,16 +51,31 @@ function sortBySetNum(a: FigureData, b: FigureData): number {
   return nA - nB;
 }
 
-export default async function CmfTrackerPage() {
-  const supabase = createServerClient();
-  const enabled = await enabledStoreIds();
-
-  // Fetch individual figures from cmf_figures (populated by sync-cmf-figures.mjs)
-  const { data: rawRows } = await supabase
+// The figure list (24 hours, one copy: the catalogue changes rarely) and the series prices (the 4-hour price clock).
+const loadCmfTrackerRows = storedCache(async () => {
+  const { data } = await createServerClient()
     .from('cmf_figures')
     .select('id, figure_number, series_set_number, name, year, image_url, series_name, figure_index')
     .order('series_set_number', { ascending: true })
     .order('figure_index',       { ascending: true });
+  return data ?? [];
+}, ['cmf_tracker_rows'], { revalidate: ARTICLE_COPY_SECONDS });
+
+const loadCmfSeriesPrices = storedCache(async (seriesNumbers: string[]) => {
+  const { data } = await createServerClient()
+    .from('store_prices')
+    .select('set_id, store_id, price_inr, compare_at_price_inr')
+    .eq('in_stock', true)
+    .not('price_inr', 'is', null)
+    .in('set_id', seriesNumbers);
+  return data ?? [];
+}, ['cmf_tracker_series_prices'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+
+export default async function CmfTrackerPage() {
+  const enabled = await enabledStoreIds();
+
+  // Figures from cmf_figures (populated by sync-cmf-figures.mjs)
+  const rawRows = await loadCmfTrackerRows();
 
   type CmfRow = { id: string; figure_number: string; series_set_number: string; name: string; year: number | null; image_url: string | null; series_name: string; figure_index: number };
 
@@ -89,12 +107,7 @@ export default async function CmfTrackerPage() {
   // Fetch store prices by base series set_number (blind-bag level, not individual figures)
   const allSeriesNums = Array.from(bySeriesMap.keys());
   if (allSeriesNums.length > 0) {
-    const { data: priceRows } = await supabase
-      .from('store_prices')
-      .select('set_id, store_id, price_inr, compare_at_price_inr')
-      .eq('in_stock', true)
-      .not('price_inr', 'is', null)
-      .in('set_id', allSeriesNums);
+    const priceRows = await loadCmfSeriesPrices(allSeriesNums);
 
     for (const p of keepEnabled((priceRows ?? []) as { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[], enabled)) {
       const idx = seriesSetToIdx.get(p.set_id);

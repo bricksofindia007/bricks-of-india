@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { staticParamsForBuild } from '@/lib/no-storage-render';
 import { supabaseRead as supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { ARTICLE_COPY_SECONDS, LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
 import { authorIsShown, bioToShow, type AuthorRow } from '@/lib/author';
 import { buildMetadata } from '@/lib/metadata';
 
@@ -10,20 +12,36 @@ import { buildMetadata } from '@/lib/metadata';
 export const revalidate = 86400;
 
 // Published authors are prerendered at build (the same pattern as the other content pages).
-export async function generateStaticParams() {
+// Author copies: 24 hours, one per address (cleared when the author is edited). A missing author is kept in memory only.
+const loadAuthorSlugs = storedCache(async () => {
   const { data } = await supabase.from('authors').select('slug').eq('published', true);
-  return staticParamsForBuild<{ slug: string }>((data ?? []).map((a: { slug: string }) => ({ slug: a.slug })), { slug: 'no-storage-build-probe' });
+  return ((data ?? []) as { slug: string }[]).map((a) => a.slug);
+}, ['author_slugs'], { revalidate: ARTICLE_COPY_SECONDS });
+
+export async function generateStaticParams() {
+  const slugs = await loadAuthorSlugs();
+  return staticParamsForBuild<{ slug: string }>(slugs.map((slug) => ({ slug })), { slug: 'no-storage-build-probe' });
 }
 
 type Props = { params: Promise<{ slug: string }> };
 
-async function loadAuthor(slug: string): Promise<AuthorRow | null> {
+const loadAuthor = storedCache(async (slug: string): Promise<AuthorRow | null> => {
   const { data } = await supabase.from('authors')
     .select('slug, name, role, bio, published')
     .eq('slug', slug)
     .maybeSingle();
   return (data as AuthorRow | null) ?? null;
-}
+}, ['author'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
+
+// The author's latest news: one copy for an hour (the list clock).
+const loadAuthorNews = storedCache(async () => {
+  const { data } = await supabase.from('news_articles')
+    .select('slug, title, published_at')
+    .not('published_at', 'is', null)
+    .order('published_at', { ascending: false })
+    .limit(10);
+  return data ?? [];
+}, ['author_news'], { revalidate: LIST_PAGE_COPY_SECONDS });
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { slug } = await props.params;
@@ -42,11 +60,7 @@ export default async function AuthorPage(props: Props) {
   const author = await loadAuthor(slug);
   if (!authorIsShown(author)) notFound();
   const bio = bioToShow(author);
-  const { data: news } = await supabase.from('news_articles')
-    .select('slug, title, published_at')
-    .not('published_at', 'is', null)
-    .order('published_at', { ascending: false })
-    .limit(10);
+  const news = await loadAuthorNews();
 
   return (
     <main className="max-w-site mx-auto px-4 py-10">

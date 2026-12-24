@@ -58,7 +58,7 @@ describe('the price reads use it', () => {
     const page = read('src/app/sets/[slug]/page.tsx');
     expect(page).toMatch(/storedCache\(async \(\) => \{/);
     // The facts copy (readRpc) and the not-found slug resolver are the page's stored reads; prices come from the shared lists.
-    expect(page.split('storedCache(async () => {').length - 1).toBe(2);
+    expect(page.split('storedCache(async () => {').length - 1).toBe(3);
     expect(page).toContain('await readSetPrices(setNumber, relatedNumbers)');
     expect(page).not.toMatch(/unstable_cache\(async/);
     expect(page).not.toMatch(/renderPerRequestOnNoStorageBuild/);

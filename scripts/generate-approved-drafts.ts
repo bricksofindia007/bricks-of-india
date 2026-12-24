@@ -15,7 +15,7 @@
  * like a burst/QPS spike server-side. Pacing applies at any billing tier.
  */
 
-import { resolveSourceSet } from '../src/lib/set-identity';
+import { resolveSourceSet } from '../src/lib/set-identity-read';
 import { sendAlert } from './lib/alert.mjs';
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });

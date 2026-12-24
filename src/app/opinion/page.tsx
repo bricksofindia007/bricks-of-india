@@ -4,6 +4,8 @@ import Image from 'next/image';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
 import { formatDate } from '@/lib/utils';
 import { MASCOTS } from '@/lib/brand';
 import { TaglineWink } from '@/components/ui/Taglines';
@@ -29,12 +31,18 @@ interface OpinionPost {
   published_at: string;
 }
 
-export default async function OpinionPage() {
-  const { data: posts } = await supabase
+// The opinion list: one copy for an hour (the list clock).
+const loadOpinionList = storedCache(async () => {
+  const { data } = await supabase
     .from('blog_posts')
     .select('id, slug, title, excerpt, category, hero_image, published_at')
     .eq('category', 'Opinion')
     .order('published_at', { ascending: false });
+  return data ?? [];
+}, ['opinion_list'], { revalidate: LIST_PAGE_COPY_SECONDS });
+
+export default async function OpinionPage() {
+  const posts = await loadOpinionList();
 
   return (
     <div className="bg-white min-h-screen">

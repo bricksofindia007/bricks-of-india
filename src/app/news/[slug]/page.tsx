@@ -1,4 +1,5 @@
-import { staticParamsForBuild } from '@/lib/no-storage-render';
+import { staticParamsForBuild, storedCache } from '@/lib/no-storage-render';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { visitorPictureSrcs, NEWS_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { canonicalSetSlugFor } from '@/lib/set-slug';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
@@ -49,9 +50,34 @@ export async function generateStaticParams() {
 
 interface Props { params: Promise<{ slug: string }> }
 
+// The article, its set and its related rows: one copy per address for 24 hours (cleared when the article is published or
+// edited). A missing article is kept in this Worker's memory only.
+const loadNewsPage = storedCache(async (slug: string) => {
+  const { data: article } = await supabase.from('news_articles').select('*').eq('slug', slug).single();
+  if (!article) return { article: null, reviewSet: null, relatedRows: [] as any[] };
+  const reviewSet = article.set_number
+    ? (await supabase.from('sets').select('name, set_number').eq('set_number', article.set_number).maybeSingle()).data
+    : null;
+  // P6 Step 2a (egress): only the columns the three related cards show. `content` was ~3 KB of
+  // every related row and was used only for "N min read"; without it the card omits reading time
+  // (never a made-up value, G14).
+  // Step 4 (D-2026-11-30-03): up to four published items that share a set number or the category, newest first.
+  const orFilter = article.set_number
+    ? `set_number.eq.${article.set_number},category.eq.${article.category}`
+    : `category.eq.${article.category}`;
+  const { data: relatedRows } = await supabase.from('news_articles')
+    .select('id, slug, title, category, excerpt, hero_image, published_at, set_number')
+    .not('published_at', 'is', null)
+    .or(orFilter)
+    .neq('slug', slug)
+    .order('published_at', { ascending: false })
+    .limit(8);
+  return { article, reviewSet, relatedRows: relatedRows ?? [] };
+}, ['news_article_page'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.article ? ARTICLE_COPY_SECONDS : 0));
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
-  const { data: article } = await supabase.from('news_articles').select('*').eq('slug', params.slug).single();
+  const { article } = await loadNewsPage(params.slug);
   if (!article) return { title: 'Article Not Found' };
   return buildMetadata({
     title: article.seo_title || article.title,
@@ -66,12 +92,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function NewsArticlePage(props: Props) {
   const params = await props.params;
-  const { data: article } = await supabase.from('news_articles').select('*').eq('slug', params.slug).single();
+  const { article, reviewSet, relatedRows } = await loadNewsPage(params.slug);
   if (!article) notFound();
 
-  const reviewSet = article.set_number
-    ? (await supabase.from('sets').select('name, set_number').eq('set_number', article.set_number).maybeSingle()).data
-    : null;
   const reviewRating = verdictToRating(article.verdict);
 
   const cleanContent = article.content
@@ -79,20 +102,6 @@ export default async function NewsArticlePage(props: Props) {
     .replace(/^THE [A-Z\s]+$/gm, '')
     .trim();
 
-  // P6 Step 2a (egress): only the columns the three related cards show. `content` was ~3 KB of
-  // every related row and was used only for "N min read"; without it the card omits reading time
-  // (never a made-up value, G14).
-  // Step 4 (D-2026-11-30-03): up to four published items that share a set number or the category, newest first.
-  const orFilter = article.set_number
-    ? `set_number.eq.${article.set_number},category.eq.${article.category}`
-    : `category.eq.${article.category}`;
-  const { data: relatedRows } = await supabase.from('news_articles')
-    .select('id, slug, title, category, excerpt, hero_image, published_at, set_number')
-    .not('published_at', 'is', null)
-    .or(orFilter)
-    .neq('slug', params.slug)
-    .order('published_at', { ascending: false })
-    .limit(8);
   const relatedCandidates: Array<RelatedCandidate & { row: any }> = (relatedRows ?? []).map((r: any) => ({
     kind: 'news',
     slug: r.slug,

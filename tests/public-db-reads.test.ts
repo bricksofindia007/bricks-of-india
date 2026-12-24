@@ -1,72 +1,30 @@
-// A9 (24 Dec 2026): a public page may read the database only through the shared copy store.
+// A9 / point 7 (24 Dec 2026): a public page reads the database only through the copy store.
 //
-// The check follows imports from every public page and route (admin, api, account, auth and actions are not public). A file
-// reached that calls the database must be on PENDING: the files still to move onto the copy store in the next part of the
-// work. The list only shrinks: a new call in a file not on it fails the test, and so does a file on it that no longer calls
-// the database (so the list is kept true). A planted call is shown to be caught.
+// The check follows imports from every public page and route (admin, api, account, auth and actions are not public), then
+// counts each direct database call (createServerClient, createPublicClient, supabaseRead, .from(...), .rpc(...)) in those files.
+// A call passes when it sits inside a copy callback (storedCache, sharedCopy, cachedList, cachedValue, memoryWindow...), or in a
+// loader function whose name is passed to a copy callback in the reachable code. Any other call is a violation. The only
+// exceptions are the calls named in ALLOWED_OUTSIDE, each with its reason.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, relative, normalize } from 'node:path';
 
 const ROOT = join(__dirname, '..');
 const SRC = join(ROOT, 'src');
-
-const DB_CALL = /createServerClient\(|createPublicClient\(|supabaseRead|\.rpc\(|\.from\(\s*['"`]/;
 const PRIVATE = /\/(admin|api|account|auth|actions)\//;
 
-/** Files reached from public pages that call the database and are still to move onto the copy store (A4 and A5). */
-export const PENDING: string[] = [
-  'src/app/author/[slug]/page.tsx',
-  'src/app/blog/[slug]/page.tsx',
-  'src/app/blog/page.tsx',
-  'src/app/brickmas-bash/page.tsx',
-  'src/app/community/[slug]/page.tsx',
-  'src/app/community/page.tsx',
-  'src/app/compare/page.tsx',
-  'src/app/deals/page.tsx',
-  'src/app/guides/[slug]/page.tsx',
-  'src/app/guides/page.tsx',
-  'src/app/lab/budget-calculator/page.tsx',
-  'src/app/lab/cmf-tracker/page.tsx',
-  'src/app/lab/deals/page.tsx',
-  'src/app/lab/price-drops/page.tsx',
-  'src/app/lab/retiring-soon/page.tsx',
-  'src/app/minifig-hq/page.tsx',
-  'src/app/news/[slug]/page.tsx',
-  'src/app/news/page.tsx',
-  'src/app/opinion/[slug]/page.tsx',
-  'src/app/opinion/page.tsx',
-  'src/app/page.tsx',
-  'src/app/reviews/[slug]/page.tsx',
-  'src/app/reviews/page.tsx',
-  'src/app/sets/page.tsx',
-  'src/lib/brickmas-bash.ts',
-  'src/lib/cmf-figures.ts',
-  'src/lib/corrections-copy.ts',
-  'src/lib/home-copy.ts',
-  'src/lib/price-summary.ts',
-  'src/lib/set-identity.ts',
-  'src/lib/sets-order.ts',
-  'src/lib/short-links-db.ts',
-  'src/lib/theme-page-data.ts',
-  'src/lib/wishlist-sets.ts',
-];
+/** Calls that take a function and keep its result in a copy (memory, KV or the storing build's data cache). */
+const COPY_CALL = /\b(storedCache|sharedCopy|sharedCopyStamped|sharedCopyWith|sharedCopyStampedWith|cachedList|cachedListWith|cachedValue|cachedValueWith|memoryWindow|readChangeList|readPriceIndex|readStorePriceRows|readSummaryRows|readSetFacts)(?:<[^>]*>)?\s*\(/g;
 
-/** Files that call the database inside a copy-store callback (storedCache, cachedList, cachedValue), or are the client builder. */
-export const INSIDE_COPY_STORE: string[] = [
-  'src/app/sets/[slug]/page.tsx',
-  'src/lib/shared-copy.ts',
-  'src/lib/no-storage-render.ts',
-  'src/lib/price-summary-copy.ts',
-  'src/lib/store-price-copy.ts',
-  'src/lib/stores.ts',
-  'src/lib/store-filter.ts',
-  'src/lib/supabase.ts',
-  'src/lib/theme-index.ts',
-  'src/lib/upcoming-sets-copy.ts',
-  'src/lib/home-copy.ts',
-  'src/lib/corrections-copy.ts',
-];
+/** A direct database call. */
+const DB_CALL = /(?<![\w.])(?:createServerClient|createPublicClient|supabaseRead)\s*\((?!\s*\)\s*\{)|(?<![\w.])(?!(?:Array|Buffer|Object|Promise)\.)\w+\??\.(?:from|rpc)\(/g;
+
+/** Direct calls allowed outside a copy, each with its reason. Keyed by file. Filled in as the conversion settles. */
+export const ALLOWED_OUTSIDE: Record<string, { text: string; why: string }[]> = {
+  // The compare page reads the set numbers typed into the address (?sets=). Those keys are not bounded, so a copy per set number
+  // would fill the store with what visitors type. Left as a direct read; a decision for the owner (see the report).
+  'src/app/compare/page.tsx': [{ text: 'const supabase = createServerClient();', why: 'visitor-typed set numbers, unbounded keys: no copy' }],
+};
 
 /** Writes stay on the database (A6): a sign-up is a write, not a public read. */
 export const WRITES: string[] = ['src/app/actions/newsletter.ts'];
@@ -114,18 +72,118 @@ export function reachableFrom(entries: string[], read: (f: string) => string): s
   return [...seen];
 }
 
-/**
- * The violations: reachable files that call the database and are neither pending nor inside the copy store, and pending
- * files that no longer call the database (the list must be kept true).
- */
-export function checkDirectReads(reachable: string[], read: (f: string) => string, pending: string[], inside: string[]): string[] {
-  const problems: string[] = [];
-  const calls = new Set(reachable.filter((f) => DB_CALL.test(read(f))));
-  for (const f of calls) {
-    if (!pending.includes(f) && !inside.includes(f) && !WRITES.includes(f)) problems.push(`${f}: reads the database outside the copy store`);
+/** The text with comments blanked (length and line breaks kept), so a comment never counts as code. Strings are respected. */
+export function stripComments(text: string): string {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\x27" || c === "\"" || c === "`") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c) { if (text[j] === "\\") j++; j++; }
+      out += text.slice(i, j + 1);
+      i = j;
+      continue;
+    }
+    if (c === "/" && text[i + 1] === "/") {
+      const nl = text.indexOf("\n", i);
+      const end = nl < 0 ? text.length : nl;
+      out += " ".repeat(end - i);
+      i = end - 1;
+      continue;
+    }
+    if (c === "/" && text[i + 1] === "*") {
+      const e = text.indexOf("*/", i + 2);
+      const end = e < 0 ? text.length : e + 2;
+      out += text.slice(i, end).replace(/[^\n]/g, " ");
+      i = end - 1;
+      continue;
+    }
+    out += c;
   }
-  for (const f of pending) {
-    if (!calls.has(f)) problems.push(`${f}: on PENDING but no longer reads the database; remove it from the list`);
+  return out;
+}
+
+/** The index just past the ')' that closes the '(' at `open`, skipping string literals and comments. */
+export function closeOf(text: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (c === '/' && text[i + 1] === '/') { const nl = text.indexOf('\n', i); i = nl < 0 ? text.length : nl; continue; }
+    if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2); i = e < 0 ? text.length : e + 1; continue; }
+    if (c === '\'' || c === '"' || c === '`') {
+      for (let j = i + 1; j < text.length; j++) {
+        if (text[j] === '\\') { j++; continue; }
+        if (text[j] === c) { i = j; break; }
+      }
+      continue;
+    }
+    if (c === '(') depth++;
+    else if (c === ')') { depth--; if (depth === 0) return i + 1; }
+  }
+  return text.length;
+}
+
+/** The [start, end) spans of every copy callback's argument list in a text. */
+export function copySpans(text: string): [number, number][] {
+  const spans: [number, number][] = [];
+  for (const m of text.matchAll(COPY_CALL)) {
+    const open = (m.index ?? 0) + m[0].length - 1;
+    spans.push([open, closeOf(text, open)]);
+  }
+  return spans;
+}
+
+const TOP_LEVEL = /^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?\s+(\w+)|const\s+(\w+)|let\s+(\w+)|class\s+(\w+))/gm;
+
+/** The name of the declaration that holds a position: the nearest function, or a const bound to a function, above it (any depth). */
+const FN_HEAD = /(?:^|\n)[ \t]*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?\s+(\w+)|const\s+(\w+)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*(?::[^=]*)?=>|\w+\s*=>))/g;
+
+export function enclosingName(text: string, pos: number): string | null {
+  let name: string | null = null;
+  for (const m of text.slice(0, pos).matchAll(FN_HEAD)) name = m[1] ?? m[2] ?? null;
+  return name;
+}
+
+/**
+ * The violations: direct database calls outside a copy callback, that are not in a loader (a function whose name is used inside
+ * a copy callback in the reachable code), and not allowed. Returns "file:line: text" strings.
+ */
+export function checkDirectReads(files: string[], read: (f: string) => string, writes: string[] = WRITES, allowed = ALLOWED_OUTSIDE): string[] {
+  const texts = new Map(files.map((f) => [f, stripComments(read(f))]));
+  // Each top-level declaration's body, by name, across the reachable code.
+  const bodies = new Map<string, string>();
+  for (const t of texts.values()) {
+    const heads = [...t.matchAll(TOP_LEVEL)].map((m) => ({ at: m.index ?? 0, name: m[1] ?? m[2] ?? m[3] ?? m[4] }));
+    heads.forEach((h, i) => bodies.set(h.name, (bodies.get(h.name) ?? "") + t.slice(h.at, heads[i + 1]?.at ?? t.length)));
+  }
+  // Names reached from a copy callback: those named in a copy callback, then those named in the bodies of reached names.
+  const reached = new Set<string>();
+  const queue: string[] = [];
+  const names = (text: string) => [...text.matchAll(/\b([A-Za-z_]\w*)\b/g)].map((x) => x[1]);
+  for (const t of texts.values()) for (const [a, b] of copySpans(t)) queue.push(...names(t.slice(a, b)));
+  while (queue.length) {
+    const id = queue.pop()!;
+    if (reached.has(id)) continue;
+    reached.add(id);
+    const body = bodies.get(id);
+    if (body) queue.push(...names(body));
+  }
+
+  const problems: string[] = [];
+  for (const f of files) {
+    if (writes.includes(f)) continue;
+    const t = texts.get(f)!;
+    const spans = copySpans(t);
+    for (const m of t.matchAll(DB_CALL)) {
+      const pos = m.index ?? 0;
+      if (spans.some(([a, b]) => pos >= a && pos < b)) continue;
+      const fn = enclosingName(t, pos);
+      if (fn && reached.has(fn)) continue;
+      const line = t.slice(0, pos).split("\n").length;
+      const text = t.split("\n")[line - 1].trim();
+      if ((allowed[f] ?? []).some((x) => text.includes(x.text))) continue;
+      problems.push(`${f}:${line}: ${text}`);
+    }
   }
   return problems;
 }
@@ -136,31 +194,35 @@ function publicEntries(): string[] {
     .filter((f) => /\/(page|route)\.tsx?$/.test(f) && !PRIVATE.test(f.replace(/^src\/app/, '/')));
 }
 
+const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
+
 describe('a public page reads the database only through the copy store', () => {
-  it('the real public pages reach no database read outside the copy store and the pending list', () => {
-    const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
-    const reachable = reachableFrom(publicEntries(), read);
-    expect(checkDirectReads(reachable, read, PENDING, INSIDE_COPY_STORE)).toEqual([]);
+  it('no direct database call in any public page sits outside a copy callback', () => {
+    const files = reachableFrom(publicEntries(), read);
+    expect(checkDirectReads(files, read)).toEqual([]);
   });
 
-  it('a planted direct call in a public page is caught', () => {
-    const planted: Record<string, string> = {
-      'src/app/planted/page.tsx': "import { createServerClient } from '@/lib/supabase';\nexport default async function P() { const s = createServerClient(); await s.from('news_articles').select('*'); return null; }",
-      'src/lib/supabase.ts': 'export function createServerClient() { return {} as any; }',
-    };
-    const read = (f: string) => {
-      if (f in planted) return planted[f];
-      return '';
-    };
-    const reachable = reachableFrom(['src/app/planted/page.tsx'], read);
-    const problems = checkDirectReads(reachable, read, [], []);
-    expect(problems).toContain('src/app/planted/page.tsx: reads the database outside the copy store');
+  it('a planted direct call inside the set page body is caught', () => {
+    const planted = "import { createServerClient } from '@/lib/supabase';\nexport default async function SetPage() {\n  const sb = createServerClient();\n  const { data } = await sb.from('sets').select('*');\n  return data;\n}\n";
+    const problems = checkDirectReads(['src/app/sets/[slug]/page.tsx'], () => planted, [], {});
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems[0]).toContain('src/app/sets/[slug]/page.tsx:3');
   });
 
-  it('a file on the pending list that no longer reads the database is reported', () => {
-    const read = () => 'export const x = 1;';
-    expect(checkDirectReads(['src/lib/brickmas-bash.ts'], read, ['src/lib/brickmas-bash.ts'], [])).toEqual([
-      'src/lib/brickmas-bash.ts: on PENDING but no longer reads the database; remove it from the list',
-    ]);
+  it('a call inside a copy callback passes; the same call outside one is caught', () => {
+    const inside = "export const load = storedCache(async () => createServerClient().from('x').select('*'), ['x'], { revalidate: 1 });\n";
+    const outside = "export async function load() { return createServerClient().from('x').select('*'); }\n";
+    expect(checkDirectReads(['src/a.ts'], () => inside, [], {})).toEqual([]);
+    expect(checkDirectReads(['src/a.ts'], () => outside, [], {}).length).toBe(1);
+  });
+
+  it('a loader whose name is used inside a copy callback passes', () => {
+    const t = "async function loadRows() { return createServerClient().from('x').select('*'); }\nexport const rows = storedCache(async () => loadRows(), ['r'], { revalidate: 1 });\n";
+    expect(checkDirectReads(['src/b.ts'], () => t, [], {})).toEqual([]);
+  });
+
+  it('closeOf skips strings and comments inside the call', () => {
+    const t = "f('(' ) /* ) */ + g()";
+    expect(closeOf(t, 1)).toBe(7);
   });
 });

@@ -7,6 +7,8 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { notFound } from 'next/navigation';
 import { supabaseRead as supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
 import { formatDate, readingTime, whatsappShareUrl, twitterShareUrl, socialCardImage } from '@/lib/utils';
@@ -27,9 +29,18 @@ export const revalidate = 86400;
 
 interface Props { params: Promise<{ slug: string }> }
 
+// The post and its related posts: one copy per address for 24 hours (cleared when the post is published or edited). A missing
+// post is kept in this Worker's memory only.
+const loadBlogPost = storedCache(async (slug: string) => {
+  const { data: post } = await supabase.from('blog_posts').select('*').eq('slug', slug).neq('category', 'Opinion').single();
+  if (!post) return { post: null, related: [] as any[] };
+  const { data: related } = await supabase.from('blog_posts').select('*').eq('category', post.category).neq('slug', slug).limit(3);
+  return { post, related: related ?? [] };
+}, ['blog_post'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.post ? ARTICLE_COPY_SECONDS : 0));
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
-  const { data: post } = await supabase.from('blog_posts').select('*').eq('slug', params.slug).neq('category', 'Opinion').single();
+  const { post } = await loadBlogPost(params.slug);
   if (!post) return { title: 'Post Not Found' };
   return buildMetadata({
     title: post.seo_title || post.title,
@@ -44,14 +55,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function BlogPostPage(props: Props) {
   const params = await props.params;
-  const { data: post } = await supabase.from('blog_posts').select('*').eq('slug', params.slug).neq('category', 'Opinion').single();
+  const { post, related } = await loadBlogPost(params.slug);
   if (!post) notFound();
   const cleanContent = post.content
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^THE [A-Z\s]+$/gm, '')
     .trim();
-
-  const { data: related } = await supabase.from('blog_posts').select('*').eq('category', post.category).neq('slug', params.slug).limit(3);
 
   const shareUrl = `https://bricksofindia.com/blog/${params.slug}`;
   const waText = `${post.title} — via Bricks of India. Use code ABHINAV12 for 12% off full-price sets at Toycra!`;

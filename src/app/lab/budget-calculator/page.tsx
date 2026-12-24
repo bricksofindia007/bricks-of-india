@@ -1,4 +1,6 @@
 import { keepEnabled } from '@/lib/store-filter';
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
@@ -32,21 +34,11 @@ function fmtInr(n: number) {
   return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
 
-export default async function BudgetCalculatorPage(
-  props: {
-    searchParams: Promise<{ min?: string; max?: string }>;
-  }
-) {
-  // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
-  const STORE_LABELS = storeLabels(await getStores());
-  const searchParams = await props.searchParams;
-  const min = Math.max(0, parseInt(searchParams.min ?? '1000', 10) || 0);
-  const max = Math.max(min, parseInt(searchParams.max ?? '5000', 10) || 5000);
-
+// The best in-stock price of every set and the sets' names, one shared copy on the price clock (4 h). Read in full, a page at a
+// time (PostgREST caps a request at 1,000 rows). Enabled stores only.
+const loadBudgetBase = storedCache(async () => {
   const supabase = createServerClient();
   const enabled = await enabledStoreIds();
-
-  // Paginate store_prices — PostgREST caps at 1000 rows
   const PAGE = 1000;
   const allPrices: { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[] = [];
   for (let offset = 0; ; offset += PAGE) {
@@ -60,7 +52,6 @@ export default async function BudgetCalculatorPage(
     allPrices.push(...keepEnabled(data as typeof allPrices, enabled));
     if (data.length < PAGE) break;
   }
-
   // Best price per set (lowest across all stores)
   const bestBySet = new Map<string, { price: number; store_id: string; compare_at: number | null }>();
   for (const p of allPrices) {
@@ -69,22 +60,39 @@ export default async function BudgetCalculatorPage(
       bestBySet.set(p.set_id, { price: p.price_inr, store_id: p.store_id, compare_at: p.compare_at_price_inr });
     }
   }
+  const best = Array.from(bestBySet.entries()).map(([set_id, v]) => ({ set_id, ...v }));
+  let sets: any[] = [];
+  if (best.length > 0) {
+    const { data } = await supabase
+      .from('sets')
+      .select('set_number, name, theme, pieces, image_url')
+      .in('set_number', best.map((b) => b.set_id));
+    sets = data ?? [];
+  }
+  return { best, sets };
+}, ['budget_base'], { revalidate: LIST_CLOCKS.priceList / 1000 });
 
-  // Filter to budget range
-  const inBudget = Array.from(bestBySet.entries())
-    .filter(([, v]) => v.price >= min && v.price <= max)
-    .map(([set_id, v]) => ({ set_id, ...v }));
+export default async function BudgetCalculatorPage(
+  props: {
+    searchParams: Promise<{ min?: string; max?: string }>;
+  }
+) {
+  // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
+  const STORE_LABELS = storeLabels(await getStores());
+  const searchParams = await props.searchParams;
+  const min = Math.max(0, parseInt(searchParams.min ?? '1000', 10) || 0);
+  const max = Math.max(min, parseInt(searchParams.max ?? '5000', 10) || 5000);
+
+  // The best in-stock price of every set, from the shared copy (the price clock). The budget range is applied after it.
+  const base = await loadBudgetBase();
+  const inBudget = base.best
+    .filter((v) => v.price >= min && v.price <= max)
+    .map((v) => ({ set_id: v.set_id, price: v.price, store_id: v.store_id, compare_at: v.compare_at }));
 
   let results: SetResult[] = [];
 
   if (inBudget.length > 0) {
-    const setNumbers = inBudget.map((r) => r.set_id);
-    const { data: setsData } = await supabase
-      .from('sets')
-      .select('set_number, name, theme, pieces, image_url')
-      .in('set_number', setNumbers);
-
-    const setMap = new Map((setsData ?? []).map((s: any) => [s.set_number, s]));
+    const setMap = new Map(base.sets.map((s: any) => [s.set_number, s]));
 
     results = inBudget
       .map(({ set_id, price, store_id, compare_at }) => {

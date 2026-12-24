@@ -311,7 +311,7 @@ describe('a publish still refreshes the page it should', () => {
   it('the admin publish and approve actions still call the path refresh', () => {
     const actions = read('src/app/admin/pending/actions.ts');
     expect(actions).toMatch(/revalidatePath\('\/admin\/pending'\)/);
-    expect(actions).toMatch(/onPublished: \(publishedPath\) => revalidatePath\(publishedPath\)/);
+    expect(actions).toMatch(/onPublished: async \(publishedPath\) => \{\s*revalidatePath\(publishedPath\);\s*await clearCopiesForPath\(publishedPath\);/);
   });
   it('a published article is in the five-minute class', () => {
     expect(routeClass('/reviews/new-review').ttl).toBeLessThanOrEqual(5 * 60);
