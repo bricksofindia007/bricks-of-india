@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { nameMatchesText, canonicalSetSlug, unverifiedSetCitations, citationFeedback, resolveSourceSet } from '../src/lib/set-identity';
+import { nameMatchesText, canonicalSetSlug } from '../src/lib/set-identity';
+import { unverifiedSetCitations, citationFeedback, resolveSourceSet } from '../src/lib/set-identity-read';
 
 // Minimal stand-in for sb.from('sets').select().in() -- catalogue rows keyed by set_number.
 function fakeSb(catalog: Record<string, string>) {

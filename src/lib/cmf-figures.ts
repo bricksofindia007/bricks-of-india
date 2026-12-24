@@ -64,16 +64,3 @@ export interface FigureReader {
   };
 }
 
-/**
- * Reads the saved figures in batches. Returns the rows found, or null when any batch fails: the page then says
- * figures are unavailable and shows no figure rows. Never a guessed row.
- */
-export async function readFigures(sb: FigureReader, ids: string[]): Promise<FigureRow[] | null> {
-  const rows: FigureRow[] = [];
-  for (const batch of figureBatches(ids)) {
-    const { data, error } = await sb.from('cmf_figures').select(FIGURE_COLUMNS).in('id', batch);
-    if (error || !data) return null;
-    rows.push(...data);
-  }
-  return rows;
-}

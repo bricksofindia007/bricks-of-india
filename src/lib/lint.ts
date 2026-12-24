@@ -3,7 +3,7 @@
 // actions.ts catches !overallPass and throws to preserve the existing publish flow.
 // Gate 5 (factuality) and Gate 6 (sourceFidelity) require a Supabase client.
 
-import { unverifiedSetCitations } from './set-identity';
+import { unverifiedSetCitations } from './set-identity-read';
 import { INDIA_COMPARISON_PATTERN } from './india-comparisons';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 

@@ -105,3 +105,47 @@ export function level(pct) {
   if (pct >= WARN_PCT) return 'warning';
   return null;
 }
+
+// Draft (A-8, 23 Dec 2026, not wired into the guard): the cycle's egress projected from the usage so far plus the
+// last two days' rate, to the cycle end. The guard above projects from the average since the cycle start, which stays
+// closed for weeks after a quiet spell; this one follows the recent rate. The per-call size and the storage term are the
+// same as above. The stop line is unchanged (quota-guard.mjs LIMITS).
+export const RECENT_WINDOW_DAYS = 2;
+
+/**
+ * snapshots: [{ taken_at, api_calls }] oldest first. Returns { ok, egressSoFarGB, recentGBPerDay, projectedEgressGB, ... }.
+ * egressSoFarGB: the cycle so far (the same figure as egressGB above). recentGBPerDay: the last RECENT_WINDOW_DAYS days.
+ * A counter that went DOWN counts its new value from zero, as above.
+ */
+export function projectRecentEgressGB(snapshots, now = new Date()) {
+  const base = estimateCycleUsage(snapshots, now);
+  if (!base.ok) return { ok: false, reason: base.reason };
+  const rows = snapshots
+    .map((s) => ({ t: new Date(s.taken_at), calls: Number(s.api_calls) }))
+    .filter((s) => Number.isFinite(s.calls) && s.t <= now)
+    .sort((a, b) => a.t - b.t);
+  const since = new Date(now.getTime() - RECENT_WINDOW_DAYS * 86_400_000);
+  const last = rows[rows.length - 1];
+  // The last snapshot at or before the window start; if none, the earliest one in the window.
+  const earlier = rows.filter((s) => s.t <= since);
+  const startRow = earlier.length ? earlier[earlier.length - 1] : rows.find((s) => s.t >= since);
+  if (!last || !startRow || startRow === last) return { ok: false, reason: 'need snapshots across the recent window' };
+  let calls = 0;
+  const inWindow = rows.filter((s) => s.t >= startRow.t);
+  for (let i = 1; i < inWindow.length; i++) {
+    const d = inWindow[i].calls - inWindow[i - 1].calls;
+    calls += d >= 0 ? d : inWindow[i].calls;
+  }
+  const days = (last.t - startRow.t) / 86_400_000;
+  const recentGBPerDay = (calls * EGRESS_BYTES_PER_CALL) / 1e9 / days + STORAGE_GB_PER_DAY;
+  const remainingDays = (base.end - now) / 86_400_000;
+  return {
+    ok: true,
+    start: base.start, end: base.end,
+    egressSoFarGB: base.egressGB,
+    recentGBPerDay,
+    remainingDays,
+    projectedEgressGB: base.egressGB + recentGBPerDay * remainingDays,
+    averageProjectedEgressGB: base.projectedEgressGB,
+  };
+}

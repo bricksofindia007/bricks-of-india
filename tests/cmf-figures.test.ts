@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  cleanFigures, addFigure, removeFigure, figureBatches, readFigures, FIGURE_COLUMNS, FIGURE_LIMIT, FIGURE_READ_CAP, type FigureRow, type FigureReader,
+  cleanFigures, addFigure, removeFigure, figureBatches, FIGURE_COLUMNS, FIGURE_LIMIT, FIGURE_READ_CAP, type FigureRow, type FigureReader,
 } from '../src/lib/cmf-figures';
 
 const root = join(__dirname, '..');
@@ -43,33 +43,6 @@ describe('batched read', () => {
   it('reads only the columns that exist in the table, and no price column', () => {
     expect(FIGURE_COLUMNS.split(',').map((c) => c.trim())).toEqual(['id', 'figure_number', 'name', 'series_name', 'series_set_number', 'image_url', 'year']);
     expect(FIGURE_COLUMNS).not.toMatch(/price/i);
-  });
-  it('returns the rows, and asks for each batch with the id column', async () => {
-    const calls: Array<{ columns: string; ids: string[] }> = [];
-    const sb: FigureReader = {
-      from: () => ({
-        select: (columns: string) => ({
-          in: async (_col: 'id', values: string[]) => {
-            calls.push({ columns, ids: values });
-            const rows = values.map((id) => ({ id, figure_number: 'x', name: 'n', series_name: 's', series_set_number: '1', image_url: null, year: 2024 })) as FigureRow[];
-            return { data: rows, error: null };
-          },
-        }),
-      }),
-    };
-    const ids = Array.from({ length: 151 }, (_, i) => uuid(i));
-    const rows = await readFigures(sb, ids);
-    expect(rows).toHaveLength(151);
-    expect(calls.map((c) => c.ids.length)).toEqual([150, 1]);
-    expect(calls.every((c) => c.columns === FIGURE_COLUMNS)).toBe(true);
-  });
-  it('a failed batch returns null: no figure rows are guessed', async () => {
-    const sb: FigureReader = { from: () => ({ select: () => ({ in: async () => ({ data: null, error: { message: 'down' } }) }) }) };
-    expect(await readFigures(sb, [uuid(1)])).toBeNull();
-  });
-  it('no saved figures: an empty list, no read', async () => {
-    const sb: FigureReader = { from: () => { throw new Error('should not read'); } };
-    expect(await readFigures(sb, [])).toEqual([]);
   });
 });
 
