@@ -106,7 +106,9 @@ export async function siteKv(): Promise<KvLike | null> {
     const { env } = await getCloudflareContext({ async: true });
     const kv = (env as unknown as { BOI_SNAPSHOTS?: KvLike }).BOI_SNAPSHOTS;
     return kv ?? null;
-  } catch {
+  } catch (e) {
+    // One warning, then the same as before: the copy is read from the database and not stored (24 Dec 2026).
+    console.warn(`[kv] site store lookup failed, copies are not stored: ${(e as Error).message}`);
     return null;
   }
 }

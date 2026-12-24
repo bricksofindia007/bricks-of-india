@@ -11,6 +11,7 @@
 import { unstable_cache } from 'next/cache';
 import { unstable_noStore } from 'next/cache';
 import { NO_STORAGE_BUILD, NO_STORAGE_PRICE_MEMORY_SECONDS } from './price-freshness';
+import { copyName, sharedCopy } from './shared-copy';
 
 /** Renders the page on each request on the no-storage build (the edge copy is the only cache). A no-op elsewhere. */
 export function renderPerRequestOnNoStorageBuild(): void {
@@ -25,9 +26,35 @@ export function storedCache<A extends unknown[], R>(
   fn: (...args: A) => Promise<R>,
   keyParts: string[],
   options: { revalidate: number; tags?: string[] },
+  lifeFor?: (value: R) => number,
 ): (...args: A) => Promise<R> {
-  if (NO_STORAGE_BUILD) return memoryWindow(fn, keyParts, options.revalidate);
+  if (NO_STORAGE_BUILD) return memoryWindow(sharedLayer(fn, keyParts, options.revalidate, lifeFor), keyParts, options.revalidate, Date.now, (v) => isNotFound(v, lifeFor));
   return unstable_cache(fn, keyParts, options);
+}
+
+/**
+ * The shared copy layer under the memory window (24 Dec 2026): KV, shared by every location, kept across releases. A copy
+ * lives for `revalidate` seconds (or what `lifeFor` gives for the result, such as one hour for a not-found answer). An empty
+ * or missing result is returned but not stored.
+ */
+function sharedLayer<A extends unknown[], R>(
+  fn: (...args: A) => Promise<R>,
+  keyParts: string[],
+  revalidate: number,
+  lifeFor?: (value: R) => number,
+): (...args: A) => Promise<R> {
+  return async (...args: A): Promise<R> => {
+    const name = await copyName(keyParts, args);
+    return sharedCopy<R>(name, revalidate, async () => {
+      const value = await fn(...args); // a thrown read is not stored
+      return { value, storable: isStorable(value), life: lifeFor ? lifeFor(value) : undefined };
+    });
+  };
+}
+
+function isStorable(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  return !(Array.isArray(value) && value.length === 0);
 }
 
 /**
@@ -40,6 +67,14 @@ export function storedCache<A extends unknown[], R>(
  * goes first.
  */
 export const MEMORY_WINDOW_MAX_ENTRIES = 400;
+/** A real "not found" answer is kept in memory for at most this long (5 minutes). */
+export const NOT_FOUND_MEMORY_SECONDS = 300;
+
+/** A not-found answer: null, or a result the page gives a zero life (its lifeFor returns 0). */
+function isNotFound<R>(value: R, lifeFor?: (value: R) => number): boolean {
+  if (value === null || value === undefined) return true;
+  return lifeFor ? lifeFor(value) === 0 : false;
+}
 type MemoryEntry = { until: number; value: unknown };
 const memory = new Map<string, MemoryEntry>();
 
@@ -48,16 +83,20 @@ export function memoryWindow<A extends unknown[], R>(
   keyParts: string[],
   revalidateSeconds: number,
   now: () => number = Date.now,
+  notFound?: (value: R) => boolean,
 ): (...args: A) => Promise<R> {
   const windowMs = Math.min(Math.max(revalidateSeconds, 0), NO_STORAGE_PRICE_MEMORY_SECONDS) * 1000;
   if (windowMs === 0) return fn;
+  // A real "not found" is kept for at most NOT_FOUND_MEMORY_SECONDS, so a new page shows quickly.
+  const notFoundMs = Math.min(windowMs, NOT_FOUND_MEMORY_SECONDS * 1000);
   return async (...args: A): Promise<R> => {
     const key = JSON.stringify([keyParts, args]);
     const hit = memory.get(key);
     if (hit && hit.until > now()) return hit.value as R;
     if (hit) memory.delete(key);
     const value = await fn(...args); // a thrown read is not kept
-    memory.set(key, { until: now() + windowMs, value });
+    const life = notFound?.(value) ? notFoundMs : windowMs;
+    memory.set(key, { until: now() + life, value });
     while (memory.size > MEMORY_WINDOW_MAX_ENTRIES) memory.delete(memory.keys().next().value as string);
     return value;
   };
