@@ -70,8 +70,14 @@ jobs:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
         run: |
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting prompts (pinned)" <<'QUIET'
-          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 2d6c758c6a6165fba31b7973e0185d46de6d1e34  prompts/video-system.txt
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 2d6c758c6a6165fba31b7973e0185d46de6d1e34 prompts/video-system.txt prompts/social-system.txt prompts/quiet-panic-system.txt prompts/quiet-panic-persona.txt prompts/caption-scope-note.txt prompts/caption-disclaimer.txt codex/BOI_Codex_v2.md codex/BOI_Codex_v2_qp_condensed.md codex/BOI_Codex_v2_qp_trimmed.md
           QUIET
+
+      # Proof (names and "ok" only, never text): each private file is present, not empty, and loaded by its own loader.
+      - name: Prove the private files load (names only)
+        run: |
+          pip install --quiet requests num2words pillow python-dotenv
+          python scripts/ci/prove_private_files.py "$RUNNER_TEMP/boi-jobs-files"
 
       - name: Run Gemini model swap unit tests
         working-directory: scripts/video

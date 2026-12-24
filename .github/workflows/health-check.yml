@@ -31,6 +31,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Small state file for the RADAR mail throttle restored from the most recent run's cache.
+      # A miss only means no last-sent time, so the mail may go once more.
+      - uses: actions/cache@v4
+        with:
+          path: .health-state.json
+          key: health-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            health-state-
+
       - name: Run health checks
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
