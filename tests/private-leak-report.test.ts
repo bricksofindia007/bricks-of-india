@@ -81,3 +81,34 @@ describe('a clean pull request reports nothing', () => {
     expect(scan(parseDiff(d), TERMS)).toEqual([]);
   });
 });
+
+describe('reviewed exceptions (Chat, 24 Dec 2026)', () => {
+  const { REVIEWED_ADDRESSES, REVIEWED_PATHS } = mod as unknown as { REVIEWED_ADDRESSES: string[]; REVIEWED_PATHS: string[] };
+
+  it('the BOI contact address is not reported', () => {
+    expect(REVIEWED_ADDRESSES).toContain('bricksofindia007@gmail.com');
+    const f = scan({ addedFiles: [], added: [{ file: 'src/x.ts', line: 1, text: 'contact bricksofindia007@gmail.com' }] }, {});
+    expect(f.length).toBe(0);
+  });
+
+  it('any other personal-provider address is still reported', () => {
+    const f = scan({ addedFiles: [], added: [{ file: 'src/x.ts', line: 1, text: 'write to someone@gmail.com' }] }, {});
+    expect(f.map((x) => x.kind)).toEqual(['email']);
+  });
+
+  it('a reviewed test path is not reported for its name or its content', () => {
+    const file = 'tests/private-prompt-readers.test.ts';
+    expect(REVIEWED_PATHS).toContain(file);
+    const f = scan({ addedFiles: [file], added: [{ file, line: 1, text: 'write to someone@gmail.com' }] }, {});
+    expect(f.length).toBe(0);
+  });
+
+  it('a new closed-place file that is not reviewed is still reported', () => {
+    const f = scan({ addedFiles: ['docs/new-runbook.md'], added: [] }, {});
+    expect(f.map((x) => x.kind)).toEqual(['closed-place']);
+  });
+
+  it('the list holds exactly one address, the BOI one', () => {
+    expect(REVIEWED_ADDRESSES).toEqual(['bricksofindia007@gmail.com']);
+  });
+});

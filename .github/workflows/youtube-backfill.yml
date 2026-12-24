@@ -25,9 +25,21 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r social-automation/requirements.txt
 
+      - name: Fetch the private drafting prompts (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting prompts (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 2d6c758c6a6165fba31b7973e0185d46de6d1e34 codex/BOI_Codex_v2.md prompts/social-system.txt prompts/caption-scope-note.txt prompts/caption-disclaimer.txt
+          QUIET
+
       - name: Run backfill
         working-directory: social-automation
         env:
+          BOI_CODEX_PATH: ${{ runner.temp }}/boi-jobs-files/codex/BOI_Codex_v2.md
+          BOI_SOCIAL_PROMPT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/social-system.txt
+          BOI_SOCIAL_SCOPE_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/caption-scope-note.txt
+          BOI_SOCIAL_DISCLAIMER_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/caption-disclaimer.txt
           REBRICKABLE_API_KEY: ${{ secrets.REBRICKABLE_API_KEY }}
           BRICKSET_API_KEY: ${{ secrets.BRICKSET_API_KEY }}
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}

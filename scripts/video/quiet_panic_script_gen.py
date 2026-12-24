@@ -321,7 +321,7 @@ def check_caption_length_budget(segments: list) -> dict:
     return {'pass': False, 'detail': detail, 'estimated_total': estimated_total, 'segments': segment_breakdown}
 
 
-PERSONA_RULES = """
+_PERSONA_RULES_PUBLIC = """
 PERSONA: "The Overly Serious Whisperer" -- series banner "The Quiet Panic".
 
 Core rule: grandiosity of DELIVERY, not vocabulary. Simple, common
@@ -578,10 +578,14 @@ def price_to_words(price_inr) -> str:
 # Prompt assembly
 # ---------------------------------------------------------------------------
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'lib'))
+import codex_source as _codex_source  # noqa: E402
+
+
 def _load_codex() -> str:
-    if not CODEX_PATH.exists():
-        raise FileNotFoundError(f'BOI_Codex_v2.md not found at {CODEX_PATH}')
-    return CODEX_PATH.read_text(encoding='utf-8')
+    # BOI_CODEX_QP_CONDENSED_PATH, when set, names a private copy (scripts/lib/codex_source.py).
+    return _codex_source.load_text('BOI_CODEX_QP_CONDENSED_PATH', CODEX_PATH)
 
 
 def _load_trimmed_codex() -> str:
@@ -589,9 +593,8 @@ def _load_trimmed_codex() -> str:
     TRIMMED_CODEX_PATH's docstring. Deliberately a separate function (not a
     param on _load_codex()) so every call site is explicit about which
     codex it's building against."""
-    if not TRIMMED_CODEX_PATH.exists():
-        raise FileNotFoundError(f'BOI_Codex_v2_qp_trimmed.md not found at {TRIMMED_CODEX_PATH}')
-    return TRIMMED_CODEX_PATH.read_text(encoding='utf-8')
+    # BOI_CODEX_QP_TRIMMED_PATH, when set, names a private copy (scripts/lib/codex_source.py).
+    return _codex_source.load_text('BOI_CODEX_QP_TRIMMED_PATH', TRIMMED_CODEX_PATH)
 
 
 _SYSTEM_PROMPT_TEMPLATE_PUBLIC = """You are the script-writing engine for Bricks of India's "Quiet Panic" \
@@ -629,6 +632,7 @@ import sys as _sys_qp
 _sys_qp.path.insert(0, str(Path(__file__).resolve().parent))
 from private_values import load_text as _load_text_qp
 SYSTEM_PROMPT_TEMPLATE = _load_text_qp('BOI_QUIET_PANIC_PROMPT_PATH', _SYSTEM_PROMPT_TEMPLATE_PUBLIC)
+PERSONA_RULES = _load_text_qp('BOI_QUIET_PANIC_PERSONA_PATH', _PERSONA_RULES_PUBLIC)
 
 
 def _build_reference_block() -> str:
