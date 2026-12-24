@@ -1,4 +1,6 @@
+import { inStockPriceRows } from '@/lib/price-index';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
+import { must } from '@/lib/read-result';
 import { keepEnabled } from '@/lib/store-filter';
 import { visitorPicture } from '@/lib/visitor-pictures';
 import { enabledStoreIds } from '@/lib/stores';
@@ -44,29 +46,16 @@ interface DealRow {
   };
 }
 
-// The deal summaries, and the set rows and store links of the deal ids: shared copies on the price clock (4 h).
-const loadLabDealSummaries = storedCache(
-  async () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })),
-  ['lab_deal_summaries'],
-  { revalidate: ARTICLE_COPY_SECONDS },
-  () => LIST_CLOCKS.priceList / 1000,
-);
-
-const loadLabDealRows = storedCache(async (ids: string[]) => {
+// The set rows of the deal sets (no prices in this copy): one shared copy for 24 hours.
+const loadLabDealSetRows = storedCache(async (ids: string[]) => {
   const supabase = createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS });
   const setRows: any[] = [];
-  const spRows: any[] = [];
   for (let i = 0; i < ids.length; i += 150) {
     const chunk = ids.slice(i, i + 150);
-    const [{ data: sets }, { data: sp }] = await Promise.all([
-      supabase.from('sets').select('set_number, name, lego_mrp_inr, image_url, theme').in('set_number', chunk),
-      supabase.from('store_prices').select('set_id, store_id, product_url').eq('in_stock', true).in('set_id', chunk),
-    ]);
-    setRows.push(...(sets ?? []));
-    spRows.push(...(sp ?? []));
+    setRows.push(...(must(await supabase.from('sets').select('set_number, name, lego_mrp_inr, image_url, theme').in('set_number', chunk)) ?? []));
   }
-  return { setRows, spRows };
-}, ['lab_deal_rows'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
+  return setRows;
+}, ['lab_deal_set_rows'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
 
 export default async function DealsPage() {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
@@ -76,13 +65,14 @@ export default async function DealsPage() {
   // PR-B: same locked rules as /deals (public.set_price_summary): a deal is a
   // fresh in-stock listed price >= 10% below the R2 MRP anchor. Replaces a
   // 300-row, catalogue-MRP-only calculation that counted any discount > 0.
-  const summaries = await loadLabDealSummaries();
+  const summaries = await getDeals(null); // the deal list, from the one shared summary list (price-index)
   const ids = summaries.map((d) => d.set_id);
   const setMap = new Map<string, DealRow['set']>();
   const urlMap = new Map<string, string>();
-  const { setRows, spRows } = await loadLabDealRows(ids);
+  const setRows = await loadLabDealSetRows(ids);
   for (const r of setRows) setMap.set(r.set_number, r as DealRow['set']);
-  for (const r of keepEnabled(spRows, enabled)) urlMap.set(`${r.set_id}:${r.store_id}`, r.product_url);
+  // The store links of the deal sets, from the one shared price list (in stock).
+  for (const r of keepEnabled(await inStockPriceRows(ids), enabled)) urlMap.set(`${r.set_id}:${r.store_id}`, r.product_url ?? "");
   const deals: DealRow[] = summaries.flatMap((d) => {
     const set = setMap.get(d.set_id);
     const store = d.best_store_ids?.[0];

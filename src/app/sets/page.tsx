@@ -18,7 +18,7 @@ import { buildItemListSchema } from '@/lib/schemas';
 import { getPriceSummaries } from '@/lib/price-summary';
 import { orderSetsForDefault } from '@/lib/sets-default-order';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
-import { readStorePriceRows } from '@/lib/store-price-copy';
+import { readStorePriceRows } from '@/lib/price-index';
 
 export const metadata: Metadata = buildMetadata({
   title: 'All LEGO Sets in India',
@@ -115,7 +115,7 @@ const loadSetsByIds = storedCache(async (ids: string[]) => {
 }, ['sets_by_ids'], { revalidate: LIST_CLOCKS.priceList / 1000 });
 
 // The set numbers of one theme: shared for 4 hours on the price clock. Only called for a theme in the theme list.
-const loadThemeSetNumbers = storedCache(async (theme: string) => {
+async function fetchThemeSetNumbers(theme: string): Promise<string[]> {
   const supabase = createServerClient();
   const nums: string[] = [];
   for (let offset = 0; ; offset += 1000) {
@@ -126,12 +126,13 @@ const loadThemeSetNumbers = storedCache(async (theme: string) => {
     if (data.length < 1000) break;
   }
   return nums;
-}, ['theme_set_numbers'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+}
+// The set numbers of one theme: shared for 24 hours (set membership, no prices).
+const loadThemeSetNumbers = storedCache(fetchThemeSetNumbers, ['theme_set_numbers'], { revalidate: ARTICLE_COPY_SECONDS });
 
 // One page of sets, sorted by pieces or by year then set number, with the total: shared for 4 hours, and kept only when the
 // page has rows (a page past the end is read each time, not kept).
-const loadSetsSortedPage = storedCache(
-  async (theme: string, byPieces: boolean, from: number): Promise<{ data: any[]; count: number }> => {
+async function fetchSetsSortedPage(theme: string, byPieces: boolean, from: number): Promise<{ data: any[]; count: number }> {
     const supabase = createServerClient();
     let q = supabase.from('sets').select(
       'id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified',
@@ -144,10 +145,13 @@ const loadSetsSortedPage = storedCache(
     const { data, count, error } = await q.range(from, from + PAGE_SIZE - 1);
     if (error) throw new Error(error.message);
     return { data: data ?? [], count: count ?? 0 };
-  },
+}
+// One page of sets (no prices in it): shared for 24 hours, and kept only when the page has rows.
+const loadSetsSortedPage = storedCache(
+  fetchSetsSortedPage,
   ['sets_sorted_page'],
-  { revalidate: LIST_CLOCKS.priceList / 1000 },
-  (v) => (v.data.length > 0 ? LIST_CLOCKS.priceList / 1000 : 0),
+  { revalidate: ARTICLE_COPY_SECONDS },
+  (v) => (v.data.length > 0 ? ARTICLE_COPY_SECONDS : 0),
 );
 
 const getAllSetsStorePrices = async (): Promise<PriceRow[]> => {
@@ -169,16 +173,19 @@ export default async function SetsPage(props: Props) {
     instockOnly || !!priceBand || sortKey === 'price_asc' || sortKey === 'price_desc';
 
   // ── 0. Distinct themes for dropdown (RPC, fallback to curated list) ───────
-  let themes: string[];
+  // When the theme list cannot be read, the theme counts as known and nothing is stored for it (the reads run directly).
+  let themes: string[] = [];
+  let themesFailed = false;
   try {
     const data = await loadDistinctThemes(); // one shared copy for 24 hours; throws on a failed read
     themes = (data as { theme: string }[]).map(r => r.theme).filter(Boolean);
     if (themes.length === 0) throw new Error('RPC returned empty list');
   } catch {
+    themesFailed = true;
     themes = THEMES.map(t => t.name);
   }
 
-  const themeKnown = !themeFilter || themes.includes(themeFilter);
+  const themeKnown = !themeFilter || themesFailed || themes.includes(themeFilter);
 
   // ── 1. All store_prices (filtering + card display) ────────────────────────
   const allPrices = await getAllSetsStorePrices();
@@ -219,7 +226,7 @@ export default async function SetsPage(props: Props) {
     // Intersect with theme if active
     if (themeFilter && allIds.length > 0) {
       // A theme outside the theme list has no sets, so it is not read.
-      const themeNums = new Set<string>(themeKnown ? await loadThemeSetNumbers(themeFilter) : []);
+      const themeNums = new Set<string>(themeKnown ? await (themesFailed ? fetchThemeSetNumbers(themeFilter) : loadThemeSetNumbers(themeFilter)) : []);
       allIds = allIds.filter(id => themeNums.has(id));
     }
 
@@ -248,7 +255,9 @@ export default async function SetsPage(props: Props) {
   } else {
     // DB sort: pieces (or an unknown value) — Supabase handles ordering and pagination
     // A theme outside the theme list has no sets, so it is not read. Sorted by pieces, or by year then set number.
-    const sortedPage = themeKnown ? await loadSetsSortedPage(themeFilter, sortKey === 'pieces', from) : { data: [], count: 0 };
+    const sortedPage = themeKnown
+      ? await (themesFailed ? fetchSetsSortedPage(themeFilter, sortKey === 'pieces', from) : loadSetsSortedPage(themeFilter, sortKey === 'pieces', from))
+      : { data: [], count: 0 };
     sets  = sortedPage.data;
     total = sortedPage.count;
   }

@@ -1,3 +1,4 @@
+import { must, mustOne } from '@/lib/read-result';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
 import { visitorPictureSrcs, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import Link from 'next/link';
@@ -32,9 +33,9 @@ interface Props { params: Promise<{ slug: string }> }
 // The post and its related posts: one copy per address for 24 hours (cleared when the post is published or edited). A missing
 // post is kept in this Worker's memory only.
 const loadBlogPost = storedCache(async (slug: string) => {
-  const { data: post } = await supabase.from('blog_posts').select('*').eq('slug', slug).neq('category', 'Opinion').single();
+  const post = mustOne(await supabase.from('blog_posts').select('*').eq('slug', slug).neq('category', 'Opinion').single());
   if (!post) return { post: null, related: [] as any[] };
-  const { data: related } = await supabase.from('blog_posts').select('*').eq('category', post.category).neq('slug', slug).limit(3);
+  const related = must(await supabase.from('blog_posts').select('*').eq('category', post.category).neq('slug', slug).limit(3));
   return { post, related: related ?? [] };
 }, ['blog_post'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.post ? ARTICLE_COPY_SECONDS : 0));
 

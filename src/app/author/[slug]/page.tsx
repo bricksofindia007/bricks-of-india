@@ -1,3 +1,4 @@
+import { must } from '@/lib/read-result';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -14,7 +15,7 @@ export const revalidate = 86400;
 // Published authors are prerendered at build (the same pattern as the other content pages).
 // Author copies: 24 hours, one per address (cleared when the author is edited). A missing author is kept in memory only.
 const loadAuthorSlugs = storedCache(async () => {
-  const { data } = await supabase.from('authors').select('slug').eq('published', true);
+  const data = must(await supabase.from('authors').select('slug').eq('published', true));
   return ((data ?? []) as { slug: string }[]).map((a) => a.slug);
 }, ['author_slugs'], { revalidate: ARTICLE_COPY_SECONDS });
 
@@ -26,20 +27,20 @@ export async function generateStaticParams() {
 type Props = { params: Promise<{ slug: string }> };
 
 const loadAuthor = storedCache(async (slug: string): Promise<AuthorRow | null> => {
-  const { data } = await supabase.from('authors')
+  const data = must(await supabase.from('authors')
     .select('slug, name, role, bio, published')
     .eq('slug', slug)
-    .maybeSingle();
+    .maybeSingle());
   return (data as AuthorRow | null) ?? null;
 }, ['author'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 
 // The author's latest news: one copy for an hour (the list clock).
 const loadAuthorNews = storedCache(async () => {
-  const { data } = await supabase.from('news_articles')
+  const data = must(await supabase.from('news_articles')
     .select('slug, title, published_at')
     .not('published_at', 'is', null)
     .order('published_at', { ascending: false })
-    .limit(10);
+    .limit(10));
   return data ?? [];
 }, ['author_news'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_PAGE_COPY_SECONDS);
 

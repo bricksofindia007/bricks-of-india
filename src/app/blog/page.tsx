@@ -1,3 +1,4 @@
+import { must } from '@/lib/read-result';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -20,7 +21,7 @@ const BLOG_CATEGORIES = ['Buying Guides', 'How-To', 'Gift Guides', 'Value Picks'
 const loadBlogPosts = storedCache(async (category: string) => {
   let query = supabase.from('blog_posts').select('*').neq('category', 'Opinion').order('published_at', { ascending: false });
   if (category) query = query.eq('category', category);
-  const { data } = await query;
+  const data = must(await query);
   return data ?? [];
 }, ['blog_list'], { revalidate: LIST_PAGE_COPY_SECONDS });
 

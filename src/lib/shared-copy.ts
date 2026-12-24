@@ -71,8 +71,12 @@ export async function sharedCopyStampedWith<T>(
   if (kv) {
     try {
       const hit = await kv.get(key, 'json');
-      if (isStored<T>(hit) && now - hit.at >= 0 && now - hit.at < hit.life * 1000 && (!options.isCurrent || options.isCurrent(hit.at))) {
-        return { value: hit.value, at: hit.at };
+      // The cap is applied on read too (24 Dec 2026): a copy older than lifeCap is not used, even when it was stored with a longer life.
+      if (isStored<T>(hit)) {
+        const readLife = options.lifeCap === undefined ? hit.life : Math.min(hit.life, options.lifeCap);
+        if (now - hit.at >= 0 && now - hit.at < readLife * 1000 && (!options.isCurrent || options.isCurrent(hit.at))) {
+          return { value: hit.value, at: hit.at };
+        }
       }
     } catch (e) {
       console.warn(`[copy] ${name}: KV read failed, loading (${(e as Error).message})`);

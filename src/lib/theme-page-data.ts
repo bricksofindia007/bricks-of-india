@@ -6,7 +6,9 @@ import { createServerClient } from '@/lib/supabase';
 import { THEMES } from '@/lib/brand';
 import { getPriceSummaries } from '@/lib/price-summary';
 import { getThemeIndex } from '@/lib/theme-index';
-import { fetchAllRows, resolveThemePage, sortThemeRows, type ThemeSort } from '@/lib/theme-paging';
+import { resolveThemePage, sortThemeRows, type ThemeSort } from '@/lib/theme-paging';
+import { readPriceIndex } from '@/lib/price-index';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { storedCache } from '@/lib/no-storage-render';
 import { LIST_CLOCKS } from '@/lib/kv-list-cache';
 
@@ -20,7 +22,7 @@ export type ThemeView = {
   sets: any[];
 };
 
-// The set rows of one theme page, shared for 4 hours on the price clock. The page's set numbers come from the theme index, so
+// The set rows of one theme page (no price in them), shared for 24 hours. The page's set numbers come from the theme index, so
 // the copies are bounded by the themes, sorts and pages (a visitor cannot choose the set numbers).
 const loadThemeSetRows = storedCache(async (pageNums: string[]) => {
   const { data, error } = await createServerClient().from('sets')
@@ -28,19 +30,7 @@ const loadThemeSetRows = storedCache(async (pageNums: string[]) => {
     .in('set_number', pageNums); // only the columns the set card and the list use
   if (error) throw new Error('theme read failed');
   return data ?? [];
-}, ['theme_set_rows'], { revalidate: LIST_CLOCKS.priceList / 1000 });
-
-// The store price rows of one theme page, shared for 4 hours on the price clock. A failed read throws, so nothing is stored.
-const loadThemeStorePrices = storedCache(async (pageNums: string[]) => {
-  const supabase = createServerClient();
-  return fetchAllRows<any>((from, to) =>
-    supabase
-      .from('store_prices')
-      .select('id, set_id, store_id, price_inr, in_stock, product_url, scraped_at')
-      .in('set_id', pageNums)
-      .order('id', { ascending: true })
-      .range(from, to));
-}, ['theme_store_prices'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+}, ['theme_set_rows'], { revalidate: ARTICLE_COPY_SECONDS });
 
 /**
  * One page of a theme in one sort order, or null when the theme is unknown or the page is past the last one.
@@ -63,26 +53,23 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
     const byNumber = new Map((setRows ?? []).map((s: any) => [s.set_number, s]));
     const ordered = pageNums.map((n) => byNumber.get(n)).filter(Boolean) as any[];
 
-    // Prices for this page only. Without them the cards show no price (as before); the page itself still renders.
+    // Prices for this page only, from the one shared price list (by set number). A failed read throws: the page then shows its
+    // error, never "no price".
     const storePricesBySet = new Map<string, any[]>();
     const enabled = await enabledStoreIds();
-    try {
-      const storePrices = await loadThemeStorePrices(pageNums);
-      for (const sp of keepEnabled(storePrices, enabled)) {
-        if (!storePricesBySet.has(sp.set_id)) storePricesBySet.set(sp.set_id, []);
-        storePricesBySet.get(sp.set_id)!.push({
-          id: sp.id,
-          price_inr: sp.price_inr,
-          // PR-A: only an in-stock row can be the set's best price.
-          is_active: sp.price_inr !== null && sp.in_stock,
-          in_stock: sp.in_stock,
-          scraped_at: sp.scraped_at,
-          store_name: sp.store_id,
-          buy_url: sp.product_url,
-        });
-      }
-    } catch (err) {
-      console.error('[theme] store_prices read failed:', (err as Error).message);
+    const priceIdx = await readPriceIndex();
+    for (const sp of keepEnabled(pageNums.flatMap((n) => priceIdx.bySet.get(n) ?? []), enabled)) {
+      if (!storePricesBySet.has(sp.set_id)) storePricesBySet.set(sp.set_id, []);
+      storePricesBySet.get(sp.set_id)!.push({
+        id: sp.id,
+        price_inr: sp.price_inr,
+        // PR-A: only an in-stock row can be the set's best price.
+        is_active: sp.price_inr !== null && sp.in_stock,
+        in_stock: sp.in_stock,
+        scraped_at: sp.scraped_at,
+        store_name: sp.store_id,
+        buy_url: sp.product_url,
+      });
     }
 
     const summaries = await getPriceSummaries(null, pageNums);

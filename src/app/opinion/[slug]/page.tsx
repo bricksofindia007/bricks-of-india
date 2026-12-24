@@ -1,3 +1,4 @@
+import { must, mustOne } from '@/lib/read-result';
 import Image from 'next/image';
 import { visitorPicture, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { socialCardImage } from '@/lib/utils';
@@ -22,29 +23,29 @@ interface Props { params: Promise<{ slug: string }> }
 // The opinion piece and its related pieces: one copy per address for 24 hours (cleared when published or edited). A missing
 // piece is kept in this Worker's memory only.
 const loadOpinionMeta = storedCache(async (slug: string) => {
-  const { data } = await supabase
+  const data = mustOne(await supabase
     .from('blog_posts')
     .select('title, excerpt, hero_image, seo_title, seo_description, category')
     .eq('slug', slug)
     .eq('category', 'Opinion')
-    .single();
+    .single());
   return data ?? null;
 }, ['opinion_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 
 const loadOpinionPage = storedCache(async (slug: string) => {
-  const { data: post } = await supabase
+  const post = mustOne(await supabase
     .from('blog_posts')
     .select('*')
     .eq('slug', slug)
     .eq('category', 'Opinion')
-    .single();
+    .single());
   if (!post) return { post: null, related: [] as any[] };
-  const { data: related } = await supabase
+  const related = must(await supabase
     .from('blog_posts')
     .select('*')
     .eq('category', 'Opinion')
     .neq('slug', slug)
-    .limit(3);
+    .limit(3));
   return { post, related: related ?? [] };
 }, ['opinion_page'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.post ? ARTICLE_COPY_SECONDS : 0));
 

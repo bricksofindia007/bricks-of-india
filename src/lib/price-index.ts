@@ -14,6 +14,8 @@ export const PRICE_INDEX_MEMORY_MS = 3600 * 1000;
 export type PriceIndex = {
   /** The older of the two lists' read times (ms). */
   at: number;
+  /** Every store price row (the shared price list itself; no second copy is kept). */
+  rows: readonly PriceListRow[];
   bySet: Map<string, PriceListRow[]>;
   summaries: Map<string, SummaryListRow>;
 };
@@ -27,7 +29,7 @@ export function buildPriceIndex(prices: readonly PriceListRow[], summaries: read
   }
   const sums = new Map<string, SummaryListRow>();
   for (const s of summaries) sums.set(s.set_id, s);
-  return { at, bySet, summaries: sums };
+  return { at, rows: prices, bySet, summaries: sums };
 }
 
 let memo: { loadedAt: number; index: PriceIndex } | null = null;
@@ -43,6 +45,21 @@ export async function readPriceIndex(now: number = Date.now()): Promise<PriceInd
   const index = buildPriceIndex(p.value, s.value, Math.min(p.at, s.at));
   memo = { loadedAt: now, index };
   return index;
+}
+
+/** Every store price row, from the one shared price list (price-index). Used by the lists that need all rows. */
+export async function readStorePriceRows(): Promise<PriceListRow[]> {
+  return (await readPriceIndex()).rows as PriceListRow[];
+}
+
+/**
+ * The in-stock rows with a price, from the one shared price list: for the given sets, or for every set when none is given.
+ * The read itself is the index's (no second copy).
+ */
+export async function inStockPriceRows(setNumbers?: readonly string[]): Promise<PriceListRow[]> {
+  const idx = await readPriceIndex();
+  const rows = setNumbers ? setNumbers.flatMap((n) => idx.bySet.get(n) ?? []) : idx.rows;
+  return rows.filter((r) => r.in_stock === true && r.price_inr != null);
 }
 
 /** Test hook. */

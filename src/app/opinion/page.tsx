@@ -1,3 +1,4 @@
+import { must } from '@/lib/read-result';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import Link from 'next/link';
 import { visitorPicture, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
@@ -34,11 +35,11 @@ interface OpinionPost {
 
 // The opinion list: one copy for an hour (the list clock).
 const loadOpinionList = storedCache(async () => {
-  const { data } = await supabase
+  const data = must(await supabase
     .from('blog_posts')
     .select('id, slug, title, excerpt, category, hero_image, published_at')
     .eq('category', 'Opinion')
-    .order('published_at', { ascending: false });
+    .order('published_at', { ascending: false }));
   return data ?? [];
 }, ['opinion_list'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_PAGE_COPY_SECONDS);
 

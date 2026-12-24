@@ -28,7 +28,7 @@ export function storedCache<A extends unknown[], R>(
   options: { revalidate: number; tags?: string[] },
   lifeFor?: (value: R) => number,
 ): (...args: A) => Promise<R> {
-  if (NO_STORAGE_BUILD) return memoryWindow(sharedLayer(fn, keyParts, options.revalidate, lifeFor), keyParts, options.revalidate);
+  if (NO_STORAGE_BUILD) return memoryWindow(sharedLayer(fn, keyParts, options.revalidate, lifeFor), keyParts, options.revalidate, Date.now, (v) => isNotFound(v, lifeFor));
   return unstable_cache(fn, keyParts, options);
 }
 
@@ -67,6 +67,14 @@ function isStorable(value: unknown): boolean {
  * goes first.
  */
 export const MEMORY_WINDOW_MAX_ENTRIES = 400;
+/** A real "not found" answer is kept in memory for at most this long (5 minutes). */
+export const NOT_FOUND_MEMORY_SECONDS = 300;
+
+/** A not-found answer: null, or a result the page gives a zero life (its lifeFor returns 0). */
+function isNotFound<R>(value: R, lifeFor?: (value: R) => number): boolean {
+  if (value === null || value === undefined) return true;
+  return lifeFor ? lifeFor(value) === 0 : false;
+}
 type MemoryEntry = { until: number; value: unknown };
 const memory = new Map<string, MemoryEntry>();
 
@@ -75,16 +83,20 @@ export function memoryWindow<A extends unknown[], R>(
   keyParts: string[],
   revalidateSeconds: number,
   now: () => number = Date.now,
+  notFound?: (value: R) => boolean,
 ): (...args: A) => Promise<R> {
   const windowMs = Math.min(Math.max(revalidateSeconds, 0), NO_STORAGE_PRICE_MEMORY_SECONDS) * 1000;
   if (windowMs === 0) return fn;
+  // A real "not found" is kept for at most NOT_FOUND_MEMORY_SECONDS, so a new page shows quickly.
+  const notFoundMs = Math.min(windowMs, NOT_FOUND_MEMORY_SECONDS * 1000);
   return async (...args: A): Promise<R> => {
     const key = JSON.stringify([keyParts, args]);
     const hit = memory.get(key);
     if (hit && hit.until > now()) return hit.value as R;
     if (hit) memory.delete(key);
     const value = await fn(...args); // a thrown read is not kept
-    memory.set(key, { until: now() + windowMs, value });
+    const life = notFound?.(value) ? notFoundMs : windowMs;
+    memory.set(key, { until: now() + life, value });
     while (memory.size > MEMORY_WINDOW_MAX_ENTRIES) memory.delete(memory.keys().next().value as string);
     return value;
   };

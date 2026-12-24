@@ -8,6 +8,7 @@ import { normalise, type SetPriceSummary } from '@/lib/price-summary';
 import type { PriceIndex } from '@/lib/price-index';
 
 export type PriceListRow = {
+  id?: string;
   set_id: string;
   store_id: string;
   price_inr: number | null;

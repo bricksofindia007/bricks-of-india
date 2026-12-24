@@ -6,7 +6,10 @@
 // edit actions (publish-clear.ts); the news items still mark the sets they name here, so a set page's coverage follows them.
 import { createServerClient } from '@/lib/supabase';
 import { memoryWindow } from '@/lib/no-storage-render';
-import { sharedCopy } from '@/lib/shared-copy';
+import { sharedCopy, sharedCopyStamped, copyName, type CopyOptions } from '@/lib/shared-copy';
+import { readAllRows } from '@/lib/kv-list-cache';
+import { storedCache } from '@/lib/no-storage-render';
+import { NO_STORAGE_BUILD } from '@/lib/price-freshness';
 
 export const CHANGE_WINDOW_MS = 8 * 24 * 3600 * 1000;
 /** The list is read at most once an hour (shared copy), and kept in this Worker's memory for the same hour. */
@@ -73,31 +76,26 @@ export function changesFrom(rows: ChangeRows, now: number): ChangeList {
   return { changes };
 }
 
-/** Reads the rows the change list needs (database, read-only SELECTs). Throws on a read error. */
+/** Reads the rows the change list needs, every row of each (paged, 1,000 at a time). Throws on a read error (nothing partial). */
 export async function loadChangeRows(now: number): Promise<ChangeRows> {
   const sb = createServerClient();
   const since = new Date(now - CHANGE_WINDOW_MS).toISOString();
-  const [sets, reviews, news, guides] = await Promise.all([
-    sb.from('sets').select('set_number, updated_at').gte('updated_at', since),
-    sb.from('reviews').select('slug, set_id, updated_at, published_at').or(`updated_at.gte.${since},published_at.gte.${since}`),
-    sb.from('news_articles').select('slug, set_number, published_at, content').gte('published_at', since),
-    sb.from('guides').select('slug, updated_at, content').gte('updated_at', since),
-  ]);
-  for (const r of [sets, reviews, news, guides]) if (r.error) throw r.error;
-  const setIds: { id: string; set_number: string }[] = [];
-  const ids = [...new Set((reviews.data ?? []).map((r: { set_id: string | null }) => r.set_id).filter((x): x is string => Boolean(x)))];
-  if (ids.length) {
-    const { data, error } = await sb.from('sets').select('id, set_number').in('id', ids);
-    if (error) throw error;
-    setIds.push(...(data ?? []));
+  const sets = await readAllRows<ChangeRows['sets'][number]>((from, to) =>
+    sb.from('sets').select('set_number, updated_at').gte('updated_at', since).order('set_number').range(from, to));
+  const reviews = await readAllRows<ChangeRows['reviews'][number]>((from, to) =>
+    sb.from('reviews').select('slug, set_id, updated_at, published_at').or(`updated_at.gte.${since},published_at.gte.${since}`).order('slug').range(from, to));
+  const news = await readAllRows<ChangeRows['news'][number]>((from, to) =>
+    sb.from('news_articles').select('slug, set_number, published_at, content').gte('published_at', since).order('slug').range(from, to));
+  const guides = await readAllRows<ChangeRows['guides'][number]>((from, to) =>
+    sb.from('guides').select('slug, updated_at, content').gte('updated_at', since).order('slug').range(from, to));
+  const ids = [...new Set(reviews.map((r) => r.set_id).filter((x): x is string => Boolean(x)))];
+  const setIds: ChangeRows['setIds'] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const chunk = ids.slice(i, i + 150);
+    setIds.push(...await readAllRows<ChangeRows['setIds'][number]>((from, to) =>
+      sb.from('sets').select('id, set_number').in('id', chunk).order('id').range(from, to)));
   }
-  return {
-    sets: (sets.data ?? []) as ChangeRows['sets'],
-    reviews: (reviews.data ?? []) as ChangeRows['reviews'],
-    setIds,
-    news: (news.data ?? []) as ChangeRows['news'],
-    guides: (guides.data ?? []) as ChangeRows['guides'],
-  };
+  return { sets, reviews, setIds, news, guides };
 }
 
 async function loadChangeList(now: number): Promise<ChangeList> {
@@ -129,4 +127,40 @@ export function currentFor(list: ChangeList | null, key: string): (readAt: numbe
   if (!list) return () => true;
   const changed = list.changes[key] ?? 0;
   return (readAt) => readAt >= changed;
+}
+
+/**
+ * The copy checks for one item (24 Dec 2026): a copy read before the item's last change is stale, and with no list (it could not
+ * be read) a copy counts for at most 24 hours, applied when the copy is read.
+ */
+export function copyChecksFor(list: ChangeList | null, key: string): CopyOptions {
+  if (!list) return { lifeCap: CHANGE_UNKNOWN_LIFE_CAP_SECONDS };
+  const changed = list.changes[key] ?? 0;
+  return { isCurrent: (readAt) => readAt >= changed };
+}
+
+/**
+ * A cached read for one address (review or guide pages): on the no-storage build the copy is kept per address and checked
+ * against the change list for that address (an edited review shows after the next hourly list). Elsewhere it is storedCache.
+ */
+export function changeCheckedCache<A extends unknown[], R>(
+  fn: (...args: A) => Promise<R>,
+  keyParts: string[],
+  options: { revalidate: number },
+  itemKey: (...args: A) => string,
+  lifeFor?: (value: R) => number,
+): (...args: A) => Promise<R> {
+  if (!NO_STORAGE_BUILD) return storedCache(fn, keyParts, options, lifeFor);
+  const checked = async (...args: A): Promise<R> => {
+    const name = await copyName(keyParts, args);
+    const list = await readChangeList();
+    const life = lifeFor ? undefined : options.revalidate;
+    const { value } = await sharedCopyStamped<R>(name, options.revalidate, async () => {
+      const value = await fn(...args); // a thrown read is not stored
+      const storable = value !== null && value !== undefined;
+      return { value, storable, life: lifeFor ? lifeFor(value) : life };
+    }, copyChecksFor(list, itemKey(...args)));
+    return value;
+  };
+  return memoryWindow(checked, keyParts, options.revalidate, Date.now, (v) => v === null || v === undefined);
 }

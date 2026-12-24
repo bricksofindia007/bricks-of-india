@@ -62,36 +62,18 @@ export async function getPriceSummaries(_sb: unknown, setIds: string[]): Promise
 /** The one summary field the reviews page renders: its deal tier (WAIT line). Read through the price function. */
 export type ReviewDealSummary = { deal_tier: DealTier | null };
 
-export async function getReviewDealTiers(sb: SupabaseClient, setIds: string[]): Promise<Map<string, ReviewDealSummary>> {
-  const out = new Map<string, ReviewDealSummary>();
-  const ids = [...new Set(setIds)];
-  // One set per call: the anonymous role may read a single set's tier, never a list (owner decision, 17 Oct).
-  for (const id of ids.slice(0, 150)) {
-    const { data, error } = await sb.rpc('get_price_summary_for_set', { p_set_number: id });
-    if (error) { console.error('[price-summary] get_price_summary_for_set failed:', error.message); return out; }
-    for (const r of data ?? []) {
-      // Same rule as normalise(): no MRP-derived tier for these sets.
-      if (NO_MRP_SETS.has(r.set_id)) continue;
-      out.set(r.set_id, { deal_tier: (r.deal_tier as DealTier | null) ?? null });
-    }
-  }
-  return out;
-}
 
 /** Every current deal (R3), biggest discount first. Paginated past PostgREST's 1,000-row cap. */
-export async function getDeals(sb: SupabaseClient): Promise<SetPriceSummary[]> {
-  const out: SetPriceSummary[] = [];
-  for (let off = 0; ; off += 1000) {
-    const { data, error } = await sb.from('set_price_summary').select(COLS)
-      .not('deal_tier', 'is', null)
-      .order('discount_pct', { ascending: false })
-      .order('set_id', { ascending: true })
-      .range(off, off + 999);
-    if (error) throw error;
-    out.push(...(data ?? []).filter((r: any) => !NO_MRP_SETS.has(r.set_id)).map(normalise));
-    if (!data || data.length < 1000) break;
-  }
-  return out;
+/**
+ * Every set with a deal tier, best discount first (ties by set number). Read from the one shared summary list (price-index);
+ * a read error throws (without the list there is nothing to show).
+ */
+export async function getDeals(_sb: unknown): Promise<SetPriceSummary[]> {
+  const idx = await readPriceIndex();
+  return [...idx.summaries.values()]
+    .filter((r) => r.deal_tier != null && !NO_MRP_SETS.has(r.set_id))
+    .sort((x, y) => (Number(y.discount_pct ?? 0) - Number(x.discount_pct ?? 0)) || (x.set_id < y.set_id ? -1 : x.set_id > y.set_id ? 1 : 0))
+    .map((r) => normalise(r));
 }
 
 /**

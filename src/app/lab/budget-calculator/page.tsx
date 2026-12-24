@@ -1,3 +1,6 @@
+import { inStockPriceRows } from '@/lib/price-index';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
+import { must } from '@/lib/read-result';
 import { keepEnabled } from '@/lib/store-filter';
 import { storedCache } from '@/lib/no-storage-render';
 import { LIST_CLOCKS } from '@/lib/kv-list-cache';
@@ -36,41 +39,31 @@ function fmtInr(n: number) {
 
 // The best in-stock price of every set and the sets' names, one shared copy on the price clock (4 h). Read in full, a page at a
 // time (PostgREST caps a request at 1,000 rows). Enabled stores only.
-const loadBudgetBase = storedCache(async () => {
+// The set rows (no prices in this copy): one shared copy for 24 hours.
+const loadBudgetSets = storedCache(async () => {
   const supabase = createServerClient();
+  const data = must(await supabase.from('sets').select('set_number, name, theme, pieces, image_url'));
+  return data ?? [];
+}, ['budget_sets'], { revalidate: ARTICLE_COPY_SECONDS });
+
+// The best in-stock price of every set, from the one shared price list (price-index), then the sets of those prices.
+async function loadBudgetBase() {
   const enabled = await enabledStoreIds();
-  const PAGE = 1000;
-  const allPrices: { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[] = [];
-  for (let offset = 0; ; offset += PAGE) {
-    const { data } = await supabase
-      .from('store_prices')
-      .select('set_id, store_id, price_inr, compare_at_price_inr')
-      .eq('in_stock', true)
-      .not('price_inr', 'is', null)
-      .range(offset, offset + PAGE - 1);
-    if (!data || data.length === 0) break;
-    allPrices.push(...keepEnabled(data as typeof allPrices, enabled));
-    if (data.length < PAGE) break;
-  }
+  const allPrices = (await inStockPriceRows()).filter((p) => p.price_inr != null).map((p) => ({ ...p, price_inr: Number(p.price_inr) }));
+  const enabledPrices = keepEnabled(allPrices as typeof allPrices, enabled);
   // Best price per set (lowest across all stores)
   const bestBySet = new Map<string, { price: number; store_id: string; compare_at: number | null }>();
-  for (const p of allPrices) {
+  for (const p of enabledPrices) {
     const cur = bestBySet.get(p.set_id);
     if (!cur || p.price_inr < cur.price) {
-      bestBySet.set(p.set_id, { price: p.price_inr, store_id: p.store_id, compare_at: p.compare_at_price_inr });
+      bestBySet.set(p.set_id, { price: p.price_inr, store_id: p.store_id, compare_at: p.compare_at_price_inr ?? null });
     }
   }
   const best = Array.from(bestBySet.entries()).map(([set_id, v]) => ({ set_id, ...v }));
-  let sets: any[] = [];
-  if (best.length > 0) {
-    const { data } = await supabase
-      .from('sets')
-      .select('set_number, name, theme, pieces, image_url')
-      .in('set_number', best.map((b) => b.set_id));
-    sets = data ?? [];
-  }
+  const bestIds = new Set(best.map((b) => b.set_id));
+  const sets = (await loadBudgetSets()).filter((x) => bestIds.has(x.set_number));
   return { best, sets };
-}, ['budget_base'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+}
 
 export default async function BudgetCalculatorPage(
   props: {

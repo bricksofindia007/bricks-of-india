@@ -1,3 +1,4 @@
+import { must, mustOne } from '@/lib/read-result';
 import { staticParamsForBuild, storedCache } from '@/lib/no-storage-render';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { visitorPictureSrcs, NEWS_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
@@ -53,10 +54,10 @@ interface Props { params: Promise<{ slug: string }> }
 // The article, its set and its related rows: one copy per address for 24 hours (cleared when the article is published or
 // edited). A missing article is kept in this Worker's memory only.
 const loadNewsPage = storedCache(async (slug: string) => {
-  const { data: article } = await supabase.from('news_articles').select('*').eq('slug', slug).single();
+  const article = mustOne(await supabase.from('news_articles').select('*').eq('slug', slug).single());
   if (!article) return { article: null, reviewSet: null, relatedRows: [] as any[] };
   const reviewSet = article.set_number
-    ? (await supabase.from('sets').select('name, set_number').eq('set_number', article.set_number).maybeSingle()).data
+    ? must(await supabase.from('sets').select('name, set_number').eq('set_number', article.set_number).maybeSingle())
     : null;
   // P6 Step 2a (egress): only the columns the three related cards show. `content` was ~3 KB of
   // every related row and was used only for "N min read"; without it the card omits reading time
@@ -65,13 +66,13 @@ const loadNewsPage = storedCache(async (slug: string) => {
   const orFilter = article.set_number
     ? `set_number.eq.${article.set_number},category.eq.${article.category}`
     : `category.eq.${article.category}`;
-  const { data: relatedRows } = await supabase.from('news_articles')
+  const relatedRows = must(await supabase.from('news_articles')
     .select('id, slug, title, category, excerpt, hero_image, published_at, set_number')
     .not('published_at', 'is', null)
     .or(orFilter)
     .neq('slug', slug)
     .order('published_at', { ascending: false })
-    .limit(8);
+    .limit(8));
   return { article, reviewSet, relatedRows: relatedRows ?? [] };
 }, ['news_article_page'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.article ? ARTICLE_COPY_SECONDS : 0));
 

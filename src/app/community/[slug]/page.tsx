@@ -1,3 +1,4 @@
+import { mustOne } from '@/lib/read-result';
 import { staticParamsForBuild } from '@/lib/no-storage-render';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -34,22 +35,22 @@ interface Props { params: Promise<{ slug: string }> }
 // The builder spotlight: one copy per address for 24 hours (cleared when published or edited). A missing spotlight is kept in
 // this Worker's memory only.
 const loadSpotlightMeta = storedCache(async (slug: string) => {
-  const { data } = await supabase
+  const data = mustOne(await supabase
     .from('community_spotlights')
     .select('builder_name, location, bio')
     .eq('slug', slug)
     .eq('published', true)
-    .single();
+    .single());
   return data ?? null;
 }, ['spotlight_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 
 const loadSpotlight = storedCache(async (slug: string) => {
-  const { data } = await supabase
+  const data = mustOne(await supabase
     .from('community_spotlights')
     .select('*')
     .eq('slug', slug)
     .eq('published', true)
-    .single();
+    .single());
   return data ?? null;
 }, ['spotlight_page'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 

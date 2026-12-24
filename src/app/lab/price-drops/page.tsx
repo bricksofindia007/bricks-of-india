@@ -1,6 +1,6 @@
 import { keepEnabled } from '@/lib/store-filter';
 import { cachedValue, LIST_CLOCKS } from '@/lib/kv-list-cache';
-import { readStorePriceRows } from '@/lib/store-price-copy';
+import { readStorePriceRows } from '@/lib/price-index';
 import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import { requireEnabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';

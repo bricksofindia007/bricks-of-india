@@ -1,3 +1,4 @@
+import { must } from '@/lib/read-result';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -41,10 +42,10 @@ const loadDealSets = storedCache(async (ids: string[]) => {
   const supabase = createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS });
   const out: any[] = [];
   for (let i = 0; i < ids.length; i += 150) {
-    const { data } = await supabase
+    const data = must(await supabase
       .from('sets')
       .select('id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified')
-      .in('set_number', ids.slice(i, i + 150));
+      .in('set_number', ids.slice(i, i + 150)));
     out.push(...(data ?? []));
   }
   return out;

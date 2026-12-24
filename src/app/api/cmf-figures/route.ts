@@ -2,7 +2,7 @@
 // and is never kept in a copy (the rule for /api routes). At most the saved-list cap of ids, each checked as a UUID, read in
 // batches of 150. A failed read answers 503, never a guessed row.
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@/lib/supabase';
+import { createPublicClient } from '@/lib/supabase';
 import { FIGURE_COLUMNS, FIGURE_LIMIT, type FigureRow } from '@/lib/cmf-figures';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   const raw = new URL(request.url).searchParams.get('ids') ?? '';
   const ids = [...new Set(raw.split(',').filter((id) => UUID.test(id)))].slice(0, FIGURE_LIMIT);
   if (ids.length === 0) return NextResponse.json({ rows: [] });
-  const supabase = createServerClient();
+  const supabase = createPublicClient(); // the public key only (the table allows anonymous reads)
   const rows: FigureRow[] = [];
   try {
     for (let i = 0; i < ids.length; i += BATCH) {

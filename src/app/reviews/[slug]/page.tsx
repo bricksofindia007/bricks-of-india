@@ -1,3 +1,8 @@
+import { enabledStoreIds } from '@/lib/stores';
+import { keepEnabled } from '@/lib/store-filter';
+import { readPriceIndex } from '@/lib/price-index';
+import { changeCheckedCache, changeKey } from '@/lib/change-list';
+import { must, mustOne } from '@/lib/read-result';
 import { staticParamsForBuild, storedCache } from '@/lib/no-storage-render';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { LIST_CLOCKS } from '@/lib/kv-list-cache';
@@ -24,7 +29,7 @@ import { buildReviewSchema } from '@/lib/schemas';
 import { getStores, storeLabels } from '@/lib/stores';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
 import { computeIndiaStatus, indiaStatusLine, RETIRED_IN_INDIA_DAYS, HUNT_IT_LINE } from '@/lib/india-status';
-import { getReviewDealTiers, type ReviewDealSummary } from '@/lib/price-summary';
+import { type ReviewDealSummary } from '@/lib/price-summary';
 import { waitDiscountLine } from '@/lib/verdict-notes';
 import { PriceAsOfNote } from '@/components/content/PriceAsOfNote';
 import { hasTypedStorePrice } from '@/lib/price-as-of';
@@ -68,31 +73,31 @@ function verdictBadge(verdict: string | null): { emoji: string; label: string; c
 
 // Review copies (24 hours, one per address; cleared when the review is published or edited). A missing review is kept in this
 // Worker's memory only. The prices are a separate copy per set, on the 4-hour price clock (loadReviewPrices below).
-const loadReviewMeta = storedCache(async (slug: string) => {
-  const { data } = await supabase.from('reviews').select('*, sets(name)').eq('slug', slug).not('published_at', 'is', null).single();
+const loadReviewMeta = changeCheckedCache(async (slug: string) => {
+  const data = mustOne(await supabase.from('reviews').select('*, sets(name)').eq('slug', slug).not('published_at', 'is', null).single());
   return data ?? null;
-}, ['review_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
+}, ['review_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (slug: string) => changeKey.review(slug), (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 
-const loadReviewPage = storedCache(async (slug: string) => {
-  const { data: review } = await supabase
+const loadReviewPage = changeCheckedCache(async (slug: string) => {
+  const review = mustOne(await supabase
     .from('reviews')
     .select('*, sets(*)')
     .eq('slug', slug)
-    .single();
+    .single());
   if (!review) return { review: null, relatedReviews: [] as any[] };
 
   // Step 4 (D-2026-11-30-03): up to four published reviews of the same theme, newest first, never this one.
   const reviewTheme: string | null = review.sets?.theme ?? null;
   let relatedReviews: any[] = [];
   if (reviewTheme) {
-    const { data: themeRows } = await supabase
+    const themeRows = must(await supabase
       .from('reviews')
       .select('id, slug, title, rating, excerpt, published_at, sets!inner(name, set_number, theme, image_url, rebrickable_id)')
       .eq('sets.theme', reviewTheme)
       .not('published_at', 'is', null)
       .neq('slug', slug)
       .order('published_at', { ascending: false })
-      .limit(8);
+      .limit(8));
     const reviewCandidates: Array<RelatedCandidate & { row: any }> = (themeRows ?? []).map((r: any) => ({
       kind: 'review',
       slug: r.slug,
@@ -109,35 +114,38 @@ const loadReviewPage = storedCache(async (slug: string) => {
     ).map((x) => x.row);
   }
   return { review, relatedReviews };
-}, ['review_page'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.review ? ARTICLE_COPY_SECONDS : 0));
+}, ['review_page'], { revalidate: ARTICLE_COPY_SECONDS }, (slug: string) => changeKey.review(slug), (v) => (v.review ? ARTICLE_COPY_SECONDS : 0));
 
 const loadSetRef = storedCache(async (setNumber: string) => {
-  const { data } = await supabase.from('sets').select('set_number, name').eq('set_number', setNumber).single();
+  const data = mustOne(await supabase.from('sets').select('set_number, name').eq('set_number', setNumber).single());
   return data ?? null;
 }, ['set_ref'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 
 // The review's prices for one set: the store prices, the recent stock events and the deal tier. One copy per set on the 4-hour
 // price clock, so a shown price is never older than the price bound allows.
-const loadReviewPrices = storedCache(async (setNumber: string, trackedIds: string[]) => {
-  // Service-role server client (same as the set pages): the price functions are granted to service_role only (20261022180000).
+// The stock history of the set (last 14 days, for the India status line): the only copy here, 4 hours on the price clock.
+// Prices are not in it: the store prices and the deal tier come from the one shared price list (price-index).
+const loadReviewStockHistory = storedCache(async (setNumber: string, trackedIds: string[]) => {
   const priceClient = createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS });
   const since = new Date(Date.now() - RETIRED_IN_INDIA_DAYS * 864e5).toISOString();
-  const [{ data: storePrices }, { data: historyRows }, summaries] = await Promise.all([
-    priceClient.rpc('get_set_prices', { p_set_number: setNumber }),
-    // Item 0: stock activity in the last 14 days (India status input). The function returns the
-    // newest 200 rows for the set (the function's cap); the window is applied here.
-    priceClient.rpc('get_price_history', { p_set_number: setNumber, p_limit: 200 }),
-    // Same Deal/Hot tier the price box badges (WAIT discount line).
-    getReviewDealTiers(priceClient, [setNumber]),
-  ]);
+  // Item 0: stock activity in the last 14 days (India status input). The function returns the
+  // newest 200 rows for the set (the function's cap); the window is applied here.
+  const historyRows = must(await priceClient.rpc('get_price_history', { p_set_number: setNumber, p_limit: 200 }));
   const history = ((historyRows ?? []) as { store_id: string; recorded_at: string }[]).filter((h) => h.recorded_at >= since);
   const tracked = new Set(trackedIds);
+  return history.filter((h) => tracked.has(h.store_id)).map((h) => h.recorded_at);
+}, ['review_stock_history'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+
+/** The review's price data: store prices and the deal tier from the shared price list (by set number), and the stock history. */
+export async function loadReviewPrices(setNumber: string, trackedIds: string[]) {
+  const idx = await readPriceIndex();
+  const enabled = await enabledStoreIds();
   return {
-    storePrices: (storePrices ?? []) as any[],
-    summary: summaries.get(setNumber) ?? null,
-    recentStockEventsAt: history.filter((h) => tracked.has(h.store_id)).map((h) => h.recorded_at),
+    storePrices: keepEnabled(idx.bySet.get(setNumber) ?? [], enabled) as any[],
+    summary: ((sum) => (sum ? { deal_tier: (sum.deal_tier ?? null) as ReviewDealSummary['deal_tier'] } : null))(idx.summaries.get(setNumber)),
+    recentStockEventsAt: await loadReviewStockHistory(setNumber, trackedIds),
   };
-}, ['review_prices'], { revalidate: LIST_CLOCKS.priceList / 1000 });
+}
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;

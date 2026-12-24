@@ -1,3 +1,5 @@
+import { inStockPriceRows } from '@/lib/price-index';
+import { must } from '@/lib/read-result';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { keepEnabled } from '@/lib/store-filter';
 import { visitorPicture } from '@/lib/visitor-pictures';
@@ -54,33 +56,25 @@ interface RetSet {
 }
 
 // The retiring sets and their in-stock prices: one shared copy on the price clock (4 h).
+// The retiring sets (no prices in this copy): one shared copy for 24 hours.
 const loadRetiringBase = storedCache(async () => {
   const supabase = createServerClient();
-  const { data: setsRaw } = await supabase
+  const setsRaw = must(await supabase
     .from('sets')
     .select('set_number, name, theme, pieces, image_url, lego_mrp_inr, retirement_date')
     .eq('is_retiring_soon', true)
     .not('retirement_date', 'is', null)
-    .order('retirement_date', { ascending: true });
-  const setNumbers = ((setsRaw ?? []) as { set_number: string }[]).map((s) => s.set_number);
-  let pricesData: any[] = [];
-  if (setNumbers.length > 0) {
-    const { data } = await supabase
-      .from('store_prices')
-      .select('set_id, store_id, price_inr, compare_at_price_inr')
-      .eq('in_stock', true)
-      .not('price_inr', 'is', null)
-      .in('set_id', setNumbers);
-    pricesData = data ?? [];
-  }
-  return { setsRaw: setsRaw ?? [], pricesData };
+    .order('retirement_date', { ascending: true }));
+  return { setsRaw: setsRaw ?? [] };
 }, ['retiring_base'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
 
 export default async function RetiringSoonPage() {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
   const STORE_LABELS = storeLabels(await getStores());
   const enabled = await enabledStoreIds();
-  const { setsRaw, pricesData } = await loadRetiringBase();
+  const { setsRaw } = await loadRetiringBase();
+  // The prices of these sets, from the one shared price list (in stock, with a price).
+  const pricesData = await inStockPriceRows((setsRaw as { set_number: string }[]).map((x) => x.set_number));
 
   const sets = (setsRaw ?? []) as {
     set_number: string; name: string; theme: string | null; pieces: number | null;

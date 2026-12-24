@@ -1,3 +1,5 @@
+import { changeCheckedCache, changeKey } from '@/lib/change-list';
+import { must, mustOne } from '@/lib/read-result';
 import { staticParamsForBuild, storedCache } from '@/lib/no-storage-render';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { visitorPictureSrcs } from '@/lib/visitor-pictures';
@@ -26,29 +28,29 @@ interface Props { params: Promise<{ slug: string }> }
 // Guide copies (24 hours, one per address; cleared when a guide is published or edited). A missing guide is kept in this
 // Worker's memory only.
 const loadGuideSlugs = storedCache(async () => {
-  const { data } = await supabase.from('guides').select('slug');
+  const data = must(await supabase.from('guides').select('slug'));
   return ((data ?? []) as { slug: string }[]).map((g) => g.slug);
 }, ['guide_slugs'], { revalidate: ARTICLE_COPY_SECONDS });
 
-const loadGuideMeta = storedCache(async (slug: string) => {
-  const { data } = await supabase.from('guides').select('title, excerpt, featured_image_url').eq('slug', slug).single();
+const loadGuideMeta = changeCheckedCache(async (slug: string) => {
+  const data = mustOne(await supabase.from('guides').select('title, excerpt, featured_image_url').eq('slug', slug).single());
   return data ?? null;
-}, ['guide_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
+}, ['guide_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (slug: string) => changeKey.guide(slug), (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 
-const loadGuidePage = storedCache(async (slug: string) => {
-  const { data: guide } = await supabase.from('guides').select('*').eq('slug', slug).single();
+const loadGuidePage = changeCheckedCache(async (slug: string) => {
+  const guide = mustOne(await supabase.from('guides').select('*').eq('slug', slug).single());
   if (!guide) return { guide: null, relatedRows: [] as any[] };
   // Step 4 (D-2026-11-30-03): up to four published guides in the same category, newest first, never this guide.
-  const { data: relatedRows } = await supabase
+  const relatedRows = must(await supabase
     .from('guides')
     .select('id, slug, title, excerpt, category, read_time_minutes, published_at')
     .eq('category', guide.category)
     .not('published_at', 'is', null)
     .neq('slug', slug)
     .order('published_at', { ascending: false })
-    .limit(8);
+    .limit(8));
   return { guide, relatedRows: relatedRows ?? [] };
-}, ['guide_page'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.guide ? ARTICLE_COPY_SECONDS : 0));
+}, ['guide_page'], { revalidate: ARTICLE_COPY_SECONDS }, (slug: string) => changeKey.guide(slug), (v) => (v.guide ? ARTICLE_COPY_SECONDS : 0));
 
 export async function generateStaticParams() {
   const slugs = await loadGuideSlugs();

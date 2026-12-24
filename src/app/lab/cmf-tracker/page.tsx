@@ -1,3 +1,5 @@
+import { inStockPriceRows } from '@/lib/price-index';
+import { must } from '@/lib/read-result';
 import { keepEnabled } from '@/lib/store-filter';
 import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
@@ -53,23 +55,14 @@ function sortBySetNum(a: FigureData, b: FigureData): number {
 
 // The figure list (24 hours, one copy: the catalogue changes rarely) and the series prices (the 4-hour price clock).
 const loadCmfTrackerRows = storedCache(async () => {
-  const { data } = await createServerClient()
+  const data = must(await createServerClient()
     .from('cmf_figures')
     .select('id, figure_number, series_set_number, name, year, image_url, series_name, figure_index')
     .order('series_set_number', { ascending: true })
-    .order('figure_index',       { ascending: true });
+    .order('figure_index',       { ascending: true }));
   return data ?? [];
 }, ['cmf_tracker_rows'], { revalidate: ARTICLE_COPY_SECONDS });
 
-const loadCmfSeriesPrices = storedCache(async (seriesNumbers: string[]) => {
-  const { data } = await createServerClient()
-    .from('store_prices')
-    .select('set_id, store_id, price_inr, compare_at_price_inr')
-    .eq('in_stock', true)
-    .not('price_inr', 'is', null)
-    .in('set_id', seriesNumbers);
-  return data ?? [];
-}, ['cmf_tracker_series_prices'], { revalidate: LIST_CLOCKS.priceList / 1000 });
 
 export default async function CmfTrackerPage() {
   const enabled = await enabledStoreIds();
@@ -107,7 +100,7 @@ export default async function CmfTrackerPage() {
   // Fetch store prices by base series set_number (blind-bag level, not individual figures)
   const allSeriesNums = Array.from(bySeriesMap.keys());
   if (allSeriesNums.length > 0) {
-    const priceRows = await loadCmfSeriesPrices(allSeriesNums);
+    const priceRows = await inStockPriceRows(allSeriesNums);
 
     for (const p of keepEnabled((priceRows ?? []) as { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[], enabled)) {
       const idx = seriesSetToIdx.get(p.set_id);

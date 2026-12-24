@@ -32,7 +32,31 @@ const PAGES: Page[] = [
   { page: '/upcoming-sets', edgeSeconds: routeClass('/upcoming-sets').ttl, chains: [[h(LIST_CLOCKS.upcomingSets)]] },
   // Theme pages: the theme's copy (6 h) reads the shared price list (4 h), so they add up: 24 + 10 + 12 + 1 = 47.
   { page: '/themes/[theme]', edgeSeconds: routeClass('/themes/x').ttl, chains: [[h(THEME_INDEX_MAX_AGE_MS), h(LIST_CLOCKS.priceList)]] },
+  // 24 Dec 2026: every page type that shows a price takes it from the one shared price list (4 h) or the summary list (same clock).
+  // Review: the store prices come from the price list; the stock history is its own copy on the same clock.
+  { page: '/reviews/[slug] (prices)', edgeSeconds: routeClass('/reviews/x').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
+  // Wishlist: summaries from the summary list (4 h); the set rows hold no price.
+  { page: '/wishlist/[sets]', edgeSeconds: routeClass('/wishlist/x').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
+  // Compare: read from the database on each request (set numbers typed in the address), so the only age is the scrape.
+  { page: '/compare', edgeSeconds: routeClass('/compare').ttl, chains: [[0]] },
+  { page: '/lab/budget-calculator', edgeSeconds: routeClass('/lab/budget-calculator').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
+  { page: '/lab/retiring-soon', edgeSeconds: routeClass('/lab/retiring-soon').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
+  { page: '/lab/deals', edgeSeconds: routeClass('/lab/deals').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
+  { page: '/minifig-hq', edgeSeconds: routeClass('/minifig-hq').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
+  { page: '/lab/cmf-tracker', edgeSeconds: routeClass('/lab/cmf-tracker').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
+  // Brick-Mas Bash: the sale rows of the current clock hour (one shared copy of 1 h).
+  { page: '/brickmas-bash', edgeSeconds: routeClass('/brickmas-bash').ttl, chains: [[1]] },
 ];
+
+describe('the 48-hour bound holds for every new price page type', () => {
+  it('each of them has a line, and none goes above 48 hours', () => {
+    for (const name of ['/reviews/[slug] (prices)', '/wishlist/[sets]', '/compare', '/lab/budget-calculator', '/lab/retiring-soon', '/lab/deals', '/minifig-hq', '/lab/cmf-tracker', '/brickmas-bash']) {
+      const p = PAGES.find((x) => x.page === name)!;
+      expect(p, name).toBeDefined();
+      expect(worstHours(p), name).toBeLessThan(PRICE_BOUND_HOURS);
+    }
+  });
+});
 
 function worstHours(p: Page): number {
   const copies = Math.max(...p.chains.map((chain) => chain.reduce((a, b) => a + b, 0)));
