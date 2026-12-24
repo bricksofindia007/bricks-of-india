@@ -41,7 +41,6 @@ const PAGES: Page[] = [
   { page: '/compare', edgeSeconds: routeClass('/compare').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
   { page: '/lab/budget-calculator', edgeSeconds: routeClass('/lab/budget-calculator').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
   { page: '/lab/retiring-soon', edgeSeconds: routeClass('/lab/retiring-soon').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
-  { page: '/lab/deals', edgeSeconds: routeClass('/lab/deals').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
   { page: '/minifig-hq', edgeSeconds: routeClass('/minifig-hq').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
   { page: '/lab/cmf-tracker', edgeSeconds: routeClass('/lab/cmf-tracker').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
   // Brick-Mas Bash: the sale rows of the current clock hour (one shared copy of 1 h).
@@ -50,7 +49,7 @@ const PAGES: Page[] = [
 
 describe('the 48-hour bound holds for every new price page type', () => {
   it('each of them has a line, and none goes above 48 hours', () => {
-    for (const name of ['/reviews/[slug] (prices)', '/wishlist/[sets]', '/compare', '/lab/budget-calculator', '/lab/retiring-soon', '/lab/deals', '/minifig-hq', '/lab/cmf-tracker', '/brickmas-bash']) {
+    for (const name of ['/reviews/[slug] (prices)', '/wishlist/[sets]', '/compare', '/lab/budget-calculator', '/lab/retiring-soon', '/minifig-hq', '/lab/cmf-tracker', '/brickmas-bash']) {
       const p = PAGES.find((x) => x.page === name)!;
       expect(p, name).toBeDefined();
       expect(worstHours(p), name).toBeLessThan(PRICE_BOUND_HOURS);

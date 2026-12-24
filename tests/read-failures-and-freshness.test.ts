@@ -18,7 +18,7 @@ const LOADER_FILES = [
   'src/app/news/[slug]/page.tsx', 'src/app/reviews/[slug]/page.tsx', 'src/app/guides/[slug]/page.tsx', 'src/app/blog/[slug]/page.tsx',
   'src/app/blog/page.tsx', 'src/app/opinion/[slug]/page.tsx', 'src/app/opinion/page.tsx', 'src/app/author/[slug]/page.tsx',
   'src/app/community/[slug]/page.tsx', 'src/app/lab/budget-calculator/page.tsx', 'src/app/lab/retiring-soon/page.tsx',
-  'src/app/deals/page.tsx', 'src/app/lab/deals/page.tsx', 'src/app/minifig-hq/page.tsx', 'src/app/lab/cmf-tracker/page.tsx',
+  'src/app/deals/page.tsx', 'src/app/minifig-hq/page.tsx', 'src/app/lab/cmf-tracker/page.tsx',
   'src/app/brickmas-bash/page.tsx', 'src/app/sets/page.tsx', 'src/app/sets/[slug]/page.tsx', 'src/app/guides/page.tsx',
   'src/lib/theme-page-data.ts', 'src/lib/wishlist-sets.ts', 'src/lib/change-list.ts', 'src/lib/theme-index.ts', 'src/lib/compare-sets.ts', 'src/lib/review-prices.ts',
 ];

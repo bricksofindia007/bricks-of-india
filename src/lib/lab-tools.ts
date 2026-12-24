@@ -51,15 +51,6 @@ export const LAB_TOOLS: LabTool[] = [
   // arrays with contradictory "Q1 2026"/"Q1 2025" labels, not live Trends
   // data. Hidden pending a rebuild; source kept at src/unrouted/lab-heat-map/.
   {
-    id: "india-deals",
-    name: "India Deals Today",
-    emoji: "🏷️",
-    tagline: "Every set currently discounted across Indian stores.",
-    href: "/lab/deals",
-    status: "live",
-    share: { mode: "page_link" },
-  },
-  {
     id: "budget-calculator",
     name: "Budget Calculator",
     emoji: "💰",
