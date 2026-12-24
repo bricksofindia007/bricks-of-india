@@ -9,8 +9,8 @@ import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import type { LastSeen } from '@/lib/collection-worth';
 import { lastSeenMap, retiredIdsForLastSeen } from '@/lib/last-seen-page';
 import {
-  CHANGED_EVENT, COLLECTION_KEY, WISHLIST_KEY, VOICE, cleanCollection, cleanWishlist, loadCollection, loadWishlist, pageOf,
-  priceIds, removeWish, setOwnedQty, trackCollectionEvent, updateList, type OwnedItem, type WishItem,
+  CHANGED_EVENT, COLLECTION_KEY, WISHLIST_KEY, VOICE, addOwned, cleanCollection, cleanWishlist, loadCollection, loadWishlist, pageOf,
+  priceIds, removeWish, setOwnedQty, trackCollectionEvent, updateList, type OwnedItem, type SetRef, type WishItem,
 } from '@/lib/my-collection';
 import {
   worthOf, worthTotal, usableRate, formatRs, worthInputFor, WISHLIST_NO_PRICE_LINE, type StoredRate, type WorthItem,
@@ -146,6 +146,20 @@ export function MyCollection() {
     }));
     if (out.ok) trackCollectionEvent('heart_remove', { page_type: 'sets_list', set_number: set });
   };
+  // "I own this now": the set moves from the wishlist to the collection in one step. If the shelf is full, nothing moves.
+  const ownWishSet = (w: WishItem) => {
+    const ref: SetRef = { set: w.set, name: w.name, image_url: w.image_url ?? null, pieces: w.pieces ?? null, theme: w.theme ?? null, year: w.year ?? null };
+    const now = new Date().toISOString();
+    let status: string | null = null;
+    const added = updateList(COLLECTION_KEY, cleanCollection, (list) => {
+      const r = addOwned(list, ref, now);
+      status = r.status;
+      return { list: r.list, result: r.status, changed: r.status === 'added' };
+    });
+    if (!added.ok || status === 'limit') return;
+    removeFromWish(w.set);
+    trackCollectionEvent('owned_add', { page_type: 'sets_list', set_number: w.set });
+  };
   const changeQty = (set: string, q: number) =>
     updateList(COLLECTION_KEY, cleanCollection, (list) => ({ list: setOwnedQty(list, set, q), result: null, changed: true })).ok;
 
@@ -218,7 +232,13 @@ export function MyCollection() {
 
       {ready && tab === 'wish' && (
         wish.length === 0 ? (
-          <p className="text-gray-600">{VOICE.wishlistEmpty}</p>
+          <div className="text-gray-600">
+            <p>{VOICE.wishlistEmpty}</p>
+            <p className="mt-2 flex gap-4 text-sm font-semibold">
+              <Link href="/deals" className="text-primary underline">Deals</Link>
+              <Link href="/sets" className="text-primary underline">Sets</Link>
+            </p>
+          </div>
         ) : (
           <>
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -237,6 +257,7 @@ export function MyCollection() {
                       <WishPrice priceReady={priceState === 'ok'} price={p?.best_price_inr ?? null} storeIds={p?.best_store_ids ?? null} storeNames={storeNames} />
                       <div className="mt-2 flex gap-3 text-xs">
                         <button type="button" aria-label={`Remove ${w.name} from your wishlist`} onClick={() => removeFromWish(w.set)} className="underline text-gray-500">Remove</button>
+                        <button type="button" aria-label={`I own ${w.name} now`} onClick={() => ownWishSet(w)} className="underline text-primary">I own this now</button>
                       </div>
                     </div>
                   </li>
@@ -250,7 +271,14 @@ export function MyCollection() {
 
       {ready && tab === 'owned' && (
         owned.length === 0 ? (
-          <p className="text-gray-600">{VOICE.collectionEmpty}</p>
+          <div className="text-gray-600">
+            <p>{VOICE.collectionEmpty}</p>
+            <form action="/compare" method="get" role="search" className="mt-3 flex gap-2">
+              <label htmlFor="collection-search" className="sr-only">Search sets</label>
+              <input id="collection-search" name="q" type="search" placeholder="Set name or number" className="border border-border rounded-lg px-3 py-2 text-sm" />
+              <button type="submit" className="bg-primary text-white rounded-lg px-4 py-2 text-sm font-semibold">Search</button>
+            </form>
+          </div>
         ) : (
           <>
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -12,6 +12,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ShareControl } from '@/components/share/ShareControl';
 import { CHANGED_EVENT, VOICE, loadWishlist, type WishItem } from '@/lib/my-collection';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { SHARE_TEXT } from '@/lib/share';
 import { formatPrice } from '@/lib/utils';
 import { setCountLabel, setPagePath, wishlistSharePath } from '@/lib/wishlist-share';
@@ -57,6 +58,9 @@ export function GuestWishlist() {
     <section className="max-w-6xl mx-auto px-4 py-8">
       <h1 className="font-heading text-dark text-4xl mb-2">{SHARE_TEXT.guestWishlistHeading}</h1>
       <p className="text-sm text-gray-500 mb-6">{SHARE_TEXT.guestWishlistNote}</p>
+      {FEATURE_FLAGS.myCollectionPage && (
+        <p className="text-sm mb-6 -mt-4"><Link href="/my" className="underline text-primary">Your collection</Link></p>
+      )}
 
       {wish.length === 0 ? (
         <p>{VOICE.wishlistEmpty}</p>
