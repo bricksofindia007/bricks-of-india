@@ -59,19 +59,42 @@ describe('weekly list-price rule', () => {
   });
 
   it('skips an unverified set and a set with no current price', () => {
-    const r = planListPriceChanges([set('1', '1-1', 1000, false), set('2', '2-2', null), set('3', '3-3', 1000)], new Map([['1-1', 900], ['2-2', 900]]), { minShare: 0 });
+    const r = planListPriceChanges([set('1', '1-1', 1000, false), set('2', '2-2', null), set('3', '3-3', 1000)], new Map([['1-1', 900], ['2-2', 900]]), { minShare: 0, storeSetNumbers: new Set(['1-1', '2-2', '3-3']) });
     expect(r.skipped).toBe(3);
     expect(r.updates.length + r.listed.length + r.unchanged).toBe(0);
   });
 
-  it('stops with an error when fewer than half of the matchable verified sets are matched', () => {
+  it('stops when fewer than a third of all verified sets are matched', () => {
     const sets = [set('1', '1-1', 1000), set('2', '2-2', 1000), set('3', '3-3', 1000), set('4', '4-4', 1000)];
-    expect(() => planListPriceChanges(sets, new Map([['1-1', 1000]]), { storeSetNumbers: new Set(['1-1', '2-2', '3-3', '4-4']) })).toThrow(/stopped/);
+    expect(() => planListPriceChanges(sets, new Map([['1-1', 1000]]), { storeSetNumbers: new Set(['1-1', '2-2']) })).toThrow(/stopped/);
   });
 
-  it('an empty match is an error, not a success', () => {
+  it('an empty match (no key matches anything) stops with an error, not a success', () => {
+    const sets = [set('1', '1-1', 1000), set('2', '2-2', 1000)];
+    expect(() => planListPriceChanges(sets, new Map(), { storeSetNumbers: new Set(['9-9']) })).toThrow(/stopped/);
+  });
+
+  it('an empty store list stops with an error', () => {
     const sets = [set('1', '1-1', 1000)];
-    expect(() => planListPriceChanges(sets, new Map(), { storeSetNumbers: new Set(['1-1']) })).toThrow();
+    expect(() => planListPriceChanges(sets, new Map(), { storeSetNumbers: new Set() })).toThrow(/store price list is empty/);
+  });
+
+  it('today\'s shape passes: 839 verified, 505 matched, 505 unchanged', () => {
+    const sets = [];
+    const prices = new Map<string, number>();
+    const store = new Set<string>();
+    for (let i = 0; i < 839; i += 1) {
+      const number = `N${i}`;
+      sets.push(set(`u${i}`, number, 1000));
+      if (i < 505) { prices.set(number, 1000); store.add(number); }
+    }
+    for (let i = 505; i < 839; i += 1) store.add(`N${i}`); // rows exist but carry no current price
+    const r = planListPriceChanges(sets, prices, { storeSetNumbers: store });
+    expect(r.verifiedAll).toBe(839);
+    expect(r.matched).toBe(505);
+    expect(r.unchanged).toBe(505);
+    expect(r.updates.length).toBe(0);
+    expect(r.listed.length).toBe(0);
   });
 
   it('keeps the newest in-stock row per set number and ignores stale, empty and out-of-stock rows', () => {

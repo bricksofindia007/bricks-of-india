@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Weekly list-price check (see scripts/lib/list-price-check.mjs). Dry run unless --write is given.
 // Reads our own tables only. Prints counts only; the listed differences go to a file for Chat, not to the log.
-// Needs SUPABASE_URL and SUPABASE_SERVICE_KEY (set by the workflow, never printed).
+// Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (set by the workflow, never printed).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
@@ -25,9 +25,9 @@ async function pageAll(build) {
 
 async function main() {
   const write = process.argv.includes('--write');
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_KEY;
-  if (!url || !key) { console.error('SUPABASE_URL or SUPABASE_SERVICE_KEY is not set; stopped'); process.exit(1); }
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) { console.error('NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set; stopped'); process.exit(1); }
   const sb = createClient(url, key);
   const sets = await pageAll(() => sb.from('sets').select('id, set_number, lego_mrp_inr, mrp_verified')
     .eq('mrp_verified', true).not('lego_mrp_inr', 'is', null).order('id'));
@@ -35,7 +35,7 @@ async function main() {
     .eq('store_id', STORE_ID).eq('in_stock', true).order('set_id'));
   const storeSetNumbers = new Set(rows.map((r) => String(r.set_id)));
   const plan = planListPriceChanges(sets, latestFullPrices(rows, Date.now(), MAX_AGE_MS), { storeSetNumbers });
-  console.log(`list-price check: ${sets.length} verified sets, ${plan.verifiedWithRow} with a store row, ${plan.matched} matched, ${plan.updates.length} to correct, ${plan.listed.length} listed for Chat, ${plan.unchanged} unchanged, ${plan.skipped} skipped`);
+  console.log(`list-price check: ${plan.verifiedAll} verified sets, ${plan.verifiedWithRow} with a store row, ${plan.matched} matched, ${plan.updates.length} to correct, ${plan.listed.length} listed for Chat, ${plan.unchanged} unchanged, ${plan.skipped} skipped`);
   const outDir = process.env.OUT_DIR || 'list-price-out';
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'listed.json'), JSON.stringify(plan.listed, null, 2));
