@@ -8,6 +8,7 @@ import { SITE_URL } from '@/lib/metadata';
 import { hasIndianPrice } from '@/lib/indexing-price';
 import { themeIsThin } from '@/lib/theme-metadata';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
+import { STORIES, storyPath } from '@/content/brick-stories';
 import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { readStorePriceRows } from '@/lib/price-index';
 
@@ -72,6 +73,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages = [
     // Brick-Mas Bash (D-2026-12-20-05): listed only while its switch is on.
     ...(FEATURE_FLAGS.brickmasBashPage ? [{ url: `${base}/brickmas-bash`, priority: 0.8 }] : []),
+    ...(FEATURE_FLAGS.brickStories ? [{ url: `${base}/brick-stories`, priority: 0.8 }] : []),
     // A7 (1 Oct 2026): the homepage exactly as Google inspects it ("https://bricksofindia.com/"),
     // which Search Console reported as having no referring sitemap.
     { url: `${base}/`, priority: 1.0 },
@@ -198,5 +200,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  return [...staticPages, ...setPages, ...newsPages, ...reviewPages, ...guidePages, ...communityPages];
+  // Brick Stories: from the code, no database read. Listed only while the section is on.
+  const storyPages = (FEATURE_FLAGS.brickStories ? STORIES : []).map((s) => ({
+    url: `${base}${storyPath(s.slug)}`,
+    ...(s.publishedOn && { lastModified: new Date(s.publishedOn) }),
+    changeFrequency: 'monthly' as const,
+    priority: 0.8,
+  }));
+
+  return [...staticPages, ...storyPages, ...setPages, ...newsPages, ...reviewPages, ...guidePages, ...communityPages];
 }
