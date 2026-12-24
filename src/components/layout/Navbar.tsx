@@ -7,6 +7,7 @@ import { Menu, X, Search, ChevronDown } from 'lucide-react';
 import { TricolourStripe } from '@/components/ui/TricolourStripe';
 import { LAB_TOOLS } from '@/lib/lab-tools';
 import { BRAND } from '@/lib/brand';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 
 const NAV_LINKS = [
   { href: '/sets',       label: 'Sets'       },
@@ -16,6 +17,7 @@ const NAV_LINKS = [
   { href: '/reviews',    label: 'Reviews'    },
   { href: '/news',       label: 'News'       },
   { href: '/guides',     label: 'Guides'     },
+  ...(FEATURE_FLAGS.brickStories ? [{ href: '/brick-stories', label: 'Brick Stories' }] : []),
   { href: '/minifig-hq', label: 'Minifig HQ' },
   // '/shareables' temporarily removed (2026-08-08) -- page content isn't
   // ready yet (see src/app/shareables/page.tsx's SHAREABLES_LIVE flag).
@@ -103,7 +105,7 @@ export function Navbar() {
           <Wordmark size="md" />
 
           {/* Centre — horizontal nav (desktop only) */}
-          <nav className="hidden md:flex items-center gap-0 xl:gap-1 flex-1 justify-center">
+          <nav className="hidden lg:flex items-center gap-0 xl:gap-1 flex-1 justify-center">
             {/* Regular links (Sets → News) */}
             {NAV_LINKS.map(({ href, label }) => {
               const active = pathname === href || (href !== '/' && pathname.startsWith(href));
@@ -202,7 +204,7 @@ export function Navbar() {
               )}
             </div>
 
-            {/* About */}
+            {/* About. With Brick Stories in the row it shows from 1280 px; below that it is in the footer. */}
             {(() => {
               const active = pathname === '/about';
               return (
@@ -213,7 +215,7 @@ export function Navbar() {
                     textDecoration: active ? `underline 2px var(--boi-red)` : 'none',
                     textUnderlineOffset: '3px',
                   }}
-                  className="px-2 xl:px-3 py-1.5 whitespace-nowrap rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4"
+                  className={`${FEATURE_FLAGS.brickStories ? 'hidden xl:block ' : ''}px-2 xl:px-3 py-1.5 whitespace-nowrap rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4`}
                 >
                   About
                 </Link>
@@ -226,7 +228,7 @@ export function Navbar() {
             {/* Desktop CTA */}
             <Link
               href="/search"
-              className="hidden md:inline-flex whitespace-nowrap items-center gap-1.5 text-white font-bold text-sm px-4 py-2 rounded-xl transition-opacity hover:opacity-90"
+              className="hidden lg:inline-flex whitespace-nowrap items-center gap-1.5 text-white font-bold text-sm px-4 py-2 rounded-xl transition-opacity hover:opacity-90"
               style={{
                 background: 'var(--boi-red)',
                 boxShadow: '0 2px 0 var(--boi-red-dark)',
@@ -241,7 +243,7 @@ export function Navbar() {
             <Link
               href="/search"
               aria-label="Search sets"
-              className="md:hidden p-2 rounded-lg"
+              className="lg:hidden p-2 rounded-lg"
               style={{ color: 'var(--boi-navy)' }}
             >
               <Search className="w-5 h-5" />
@@ -249,7 +251,7 @@ export function Navbar() {
 
             {/* Mobile: hamburger */}
             <button
-              className="md:hidden p-2 rounded-lg"
+              className="lg:hidden p-2 rounded-lg"
               style={{ color: 'var(--boi-navy)' }}
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
@@ -265,7 +267,7 @@ export function Navbar() {
 
       {/* Mobile menu drawer */}
       {mobileOpen && (
-        <div className="md:hidden bg-white border-t border-border shadow-lg">
+        <div className="lg:hidden bg-white border-t border-border shadow-lg">
           <nav className="max-w-site mx-auto px-4 py-4 flex flex-col gap-1">
             {/* Regular links (Sets → News) */}
             {NAV_LINKS.map(({ href, label }) => (

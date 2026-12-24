@@ -9,6 +9,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { waitingCutoffIso, knownIssueRows, WAITING_DAYS } from './lib/brief-known-issues.mjs';
 import { formatReserveLine } from './lib/reserve-line.mjs';
+import { guardClosedLine } from './lib/guard-line.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -215,7 +216,7 @@ function todaySignoff() {
 
 // ── HTML builder ──────────────────────────────────────────────────────────────
 
-function buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues, reserve }) {
+function buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues, reserve, guardLine = null }) {
   const pipeRows = pipelines.map(p => {
     const out = outputs[p.file] ?? {};
     const ok = p.status === "success";
@@ -314,6 +315,7 @@ function buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues,
         <p style="margin:0;font-size:22px;font-weight:bold;color:${SAFFRON};">&#129521; Bricks of India</p>
         <p style="margin:5px 0 0;font-size:13px;color:#FFFFFF;opacity:0.75;">
           Morning Brief &mdash; ${today}</p>
+        ${guardLine ? `<p style="margin:6px 0 0;font-size:13px;color:#FFFFFF;">${guardLine}</p>` : ''}
       </td></tr>
       <tr><td style="background:#EBEBEB;padding:14px 0 0;">
         <table width="100%" cellpadding="0" cellspacing="0">
@@ -355,7 +357,9 @@ console.log('Freshness:', freshness.map(f => `${f.label}=${f.days != null ? f.da
 console.log(`Pending: approved=${pending.approved} draft=${pending.draft} waiting>${WAITING_DAYS}d=${pending.waitingOver14}`);
 
 const knownIssues = loadKnownIssues();
-const html = buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues, reserve });
+let guardState = {};
+try { guardState = JSON.parse(readFileSync(process.env.QUOTA_STATE_FILE || '.quota-state/state.json', 'utf8')); } catch { /* no state: the guard is taken as open */ }
+const html = buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues, reserve, guardLine: guardClosedLine(guardState) });
 
 const res = await fetch('https://api.resend.com/emails', {
   method: 'POST',

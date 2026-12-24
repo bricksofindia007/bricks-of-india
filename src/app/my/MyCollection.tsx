@@ -213,8 +213,8 @@ export function MyCollection() {
 
       <div id="collection-panel" role="tabpanel" aria-labelledby={tab === 'wish' ? 'tab-wish' : 'tab-owned'}>
       {!ready && <Skeleton />}
-      {ready && tab === 'wish' && <CollectionShare kind="wishlist" count={wish.length} />}
-      {ready && tab === 'owned' && <CollectionShare kind="collection" count={owned.length} />}
+      {ready && tab === 'wish' && <CollectionShare kind="wishlist" count={wish.length} imageUrls={wish.map((w) => w.image_url ?? null)} />}
+      {ready && tab === 'owned' && <CollectionShare kind="collection" count={owned.length} imageUrls={owned.map((o) => o.image_url ?? null)} />}
 
       {ready && tab === 'wish' && (
         wish.length === 0 ? (

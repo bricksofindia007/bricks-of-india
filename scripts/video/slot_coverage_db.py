@@ -20,23 +20,34 @@ from datetime import datetime, timedelta
 import slot_coverage as sc
 
 SOCIAL_WORKFLOW = 'social-automation.yml'
+VIDP4_WORKFLOW = 'video-publish-poller.yml'
 
 
-def read_social_workflow_state() -> dict:
-    """One read of the weekly social workflow's state in GitHub (read only). Never raises: a failed read is {ok: False}."""
+def read_workflow_state(workflow: str = SOCIAL_WORKFLOW) -> dict:
+    """One read of a scheduled workflow's state in GitHub (read only). Never raises: a failed read is {ok: False}.
+
+    Each slot reads its own workflow: the weekly social slot reads social-automation.yml, the VID-P4 slot reads
+    video-publish-poller.yml (24 Dec 2026).
+    """
     token = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
     repo = os.environ.get('GITHUB_REPOSITORY')
     if not token or not repo:
         return {'ok': False, 'error': 'no token or repository in the environment'}
     try:
         req = urllib.request.Request(
-            f'https://api.github.com/repos/{repo}/actions/workflows/{SOCIAL_WORKFLOW}',
+            f'https://api.github.com/repos/{repo}/actions/workflows/{workflow}',
             headers={'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json'})
         with urllib.request.urlopen(req, timeout=20) as resp:
             data = json.loads(resp.read().decode('utf-8'))
         return {'ok': True, 'state': data.get('state')}
     except Exception as e:  # any failure: posting stays on, so the alert still fires
         return {'ok': False, 'error': type(e).__name__}
+
+def posting_on_for(workflow: str, read=None) -> bool:
+    """Posting is on for a slot unless its own workflow's read worked and says it is not active (24 Dec 2026)."""
+    reader = read if read is not None else read_workflow_state
+    return sc.posting_on_from_workflow(reader(workflow))
+
 
 # Every value below is one the publish_attempts table accepts (checked by Chat, order 1906):
 #   pipeline in (vidp4, vidqp); kind in (publish, retry, missed_slot_alert, error_alert, skipped);
@@ -137,7 +148,7 @@ def check_and_send(sb, key: str, now_utc: datetime, send, dry_run: bool = False)
     watch_from = first_run_marker(sb, now_utc, dry_run)
 
     # One read per run, for the social slot only (23 Dec 2026).
-    social_on = sc.posting_on_from_workflow(read_social_workflow_state()) if key == 'SOCIAL' else None
+    social_on = posting_on_for(SOCIAL_WORKFLOW) if key == 'SOCIAL' else None
     if key == 'SOCIAL' and social_on is False:
         return [{'pipeline': key, 'action': 'on hold: weekly social posting is switched off (social-automation.yml is not active), so no social alert is sent'}]
 

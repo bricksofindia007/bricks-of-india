@@ -90,7 +90,7 @@ export function HeartButton({ size = 'sm', ...ref }: SetRef & { size?: 'sm' | 'l
       )}
       {note && size === 'lg' && (
         <span role="status" className="absolute left-0 top-full mt-1 z-10 whitespace-nowrap text-xs text-gray-600 bg-white border border-border rounded px-2 py-1 shadow-sm">
-          <NoteText text={note} /> <Link href="/my" className="underline">See your list</Link>
+          <NoteText text={note} /> <Link href={FEATURE_FLAGS.myCollectionPage ? '/my' : '/wishlist'} className="underline">See your list</Link>
         </span>
       )}
     </span>

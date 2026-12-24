@@ -1,20 +1,16 @@
 """Reads one drafting file (the codex or a copy of it) for a job.
 
-When the environment variable named by env_name is set, the file it names is read. When it is not set, the
-public default path is read. A path that is set but cannot be read, or a file that is empty, stops the job
-before any text is generated. Nothing read here is printed.
+The environment variable named by env_name must be set and name a readable, non-empty file; otherwise the job stops
+before any text is generated. No public copy is read. Nothing read here is printed.
 """
 import os
 from pathlib import Path
 
 
-def load_text(env_name, default_path):
+def load_text(env_name):
     configured = os.environ.get(env_name, '').strip()
     if not configured:
-        path = Path(default_path)
-        if not path.is_file():
-            raise FileNotFoundError(f'{path.name} not found; stopped')
-        return path.read_text(encoding='utf-8')
+        raise SystemExit(f'{env_name} is not set; the job stops (no public text is used)')
     try:
         text = Path(configured).read_text(encoding='utf-8')
     except OSError:
