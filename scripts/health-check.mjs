@@ -3,6 +3,7 @@
  * Sends one email per failed check via Resend. Silence = green.
  */
 
+import { lastRunWithJobs, pausedByGuard, newsStaleMail, githubJobsOf } from './lib/health-runs.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
@@ -101,10 +102,24 @@ try {
   console.log(`[1] /news freshness: last article ${ageDays.toFixed(1)} days ago`);
   if (ageDays > 7) {
     failures.push('news-stale');
-    await sendAlert(
-      '⚠️ BOI Health Alert — /news stale',
-      `Last news article published ${ageDays.toFixed(1)} days ago.\n\nThreshold: 7 days.\n\nCheck /admin/pending for approved drafts waiting to publish.`
-    );
+    // Did the cost guard pause collection? Read the newest radar run on main in which a job ran (draft C-N84).
+    let paused = false;
+    try {
+      const GH_TOKEN = process.env.GITHUB_TOKEN;
+      const REPO_N = process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india';
+      if (GH_TOKEN) {
+        const rr = await fetch(`https://api.github.com/repos/${REPO_N}/actions/workflows/radar.yml/runs?branch=main&per_page=10`,
+          { headers: { Authorization: `Bearer ${GH_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28' } });
+        if (rr.ok) {
+          const picked = await lastRunWithJobs((await rr.json()).workflow_runs ?? [], githubJobsOf(REPO_N, GH_TOKEN));
+          paused = picked ? pausedByGuard(picked.jobs) : false;
+        }
+      }
+    } catch (pe) {
+      console.warn('[1] pause check could not read the radar runs:', pe.message);
+    }
+    const mail = newsStaleMail({ ageDays, paused, threshold: 7 });
+    await sendAlert(mail.subject, mail.body);
   }
 } catch (e) {
   console.error('[1] news freshness check failed:', e.message);
@@ -593,14 +608,16 @@ try {
   ];
 
   for (const wf of workflows) {
+    // Draft C-N84: only runs on main in which a job ran count (a run on another branch, or one where every job was skipped, does not).
     const res = await fetch(
-      `https://api.github.com/repos/${REPO}/actions/workflows/${wf.file}/runs?per_page=1`,
+      `https://api.github.com/repos/${REPO}/actions/workflows/${wf.file}/runs?branch=main&per_page=10`,
       { headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28' } }
     );
     if (!res.ok) { console.warn(`[9] ${wf.file}: API error ${res.status}`); continue; }
     const json = await res.json();
-    const lastRun = json.workflow_runs?.[0];
-    if (!lastRun) { console.log(`[9] ${wf.label}: no runs found`); continue; }
+    const picked = await lastRunWithJobs(json.workflow_runs ?? [], githubJobsOf(REPO, GITHUB_TOKEN));
+    const lastRun = picked?.run;
+    if (!lastRun) { console.log(`[9] ${wf.label}: no run on main with a job that ran`); continue; }
     const ageHours = (Date.now() - new Date(lastRun.created_at).getTime()) / 3_600_000;
     const status   = lastRun.conclusion ?? lastRun.status;
     console.log(`[9] ${wf.label}: last run ${ageHours.toFixed(1)}h ago (${status})`);
