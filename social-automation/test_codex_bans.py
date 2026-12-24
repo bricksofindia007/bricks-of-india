@@ -1,6 +1,6 @@
 """
 Issue #181 tests -- the Voice Codex ban list is parsed from
-docs/codex/BOI_Codex_v2.md PAGE 17 (not a hand copy), and a banned-phrase
+the private copy of the Voice Codex (BOI_CODEX_PATH) PAGE 17 (not a hand copy), and a banned-phrase
 hit regenerates the caption (max 2 retries) instead of failing the run.
 No network: generate_caption is stubbed for the pipeline-loop tests.
 
