@@ -1,4 +1,4 @@
-// The two answers on a set page (D-2026-12-24-04). The words and the order of the cases are the approved ones in
+// The two answers on a set page. The words and the order of the cases follow the spec in
 // docs/specs/set-page-answers.md; these functions are pure. Facts come from the daily list (set-answers-copy.ts) and the
 // current price index. Any missing fact hides the question; nothing is guessed.
 
