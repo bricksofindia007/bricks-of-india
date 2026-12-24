@@ -2,7 +2,7 @@
 /**
  * RADAR-01 fetcher — multi-tier RSS/API/scrape/reddit/youtube ingestion.
  *
-  * Reads the private source list (BOI_SOURCES_PATH), fetches each source, normalises items, writes
+ * Reads the private source list (BOI_SOURCES_PATH), fetches each source, normalises items, writes
  * to raw_signals with dedup_status='pending'. Dedup is RADAR-02's job.
  *
  * Usage:

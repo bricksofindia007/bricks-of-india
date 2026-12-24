@@ -5,9 +5,8 @@
  * "I want a system that automates it... I don't want manual dependency
  * anywhere... do not auto select reddit or youtube videos."
  *
- * Tier 1/2 sources (the private source list: 4 editorial outlets — Brothers
- * Brick, Jay's Brick Blog, New Elementary, BrickNerd; 3 official/catalogue —
- * Brickset, Rebrickable, LEGO.com) are curated, edited publications, not
+ * Tier 1/2 sources (named in the private source list: editorial outlets and
+ * official or catalogue sites) are curated, edited publications, not
  * anonymous user-generated content. They skip the human "Approve signal"
  * click in /admin/pending entirely and go straight into the generator queue.
  *
