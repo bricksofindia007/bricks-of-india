@@ -19,11 +19,11 @@ const TEXT_VARS = [
 
 function py(cwd: string, code: string, env: Record<string, string>) {
   // The runner's own environment never supplies these variables: each check sets exactly what it needs.
-  const base: Record<string, string | undefined> = { ...process.env };
+  const base = { ...process.env };
   for (const v of TEXT_VARS) delete base[v];
   return spawnSync('python', ['-c', code], {
     cwd: join(ROOT, cwd),
-    env: { ...base, PYTHONIOENCODING: 'utf-8', PYTHONPATH: [stubDir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter), ...env } as NodeJS.ProcessEnv,
+    env: { ...base, PYTHONIOENCODING: 'utf-8', PYTHONPATH: [stubDir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter), ...env },
     encoding: 'utf8',
   });
 }
