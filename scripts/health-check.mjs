@@ -3,7 +3,10 @@
  * Sends one email per failed check via Resend. Silence = green.
  */
 
-import { lastRunWithJobs, pausedByGuard, newsStaleMail, githubJobsOf } from './lib/health-runs.mjs';
+import { pauseStateOf, newsStaleMail, radarStaleMail, guardMailDue, readGuardState, writeGuardState, lastRunWithJobs, githubJobsOf } from './lib/health-runs.mjs';
+
+const HEALTH_STATE_FILE = process.env.HEALTH_STATE_FILE ?? '.health-state.json';
+const healthState = readGuardState(HEALTH_STATE_FILE);
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
@@ -102,22 +105,12 @@ try {
   console.log(`[1] /news freshness: last article ${ageDays.toFixed(1)} days ago`);
   if (ageDays > 7) {
     failures.push('news-stale');
-    // Did the cost guard pause collection? Read the newest radar run on main in which a job ran (draft C-N84).
-    let paused = false;
-    try {
-      const GH_TOKEN = process.env.GITHUB_TOKEN;
-      const REPO_N = process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india';
-      if (GH_TOKEN) {
-        const rr = await fetch(`https://api.github.com/repos/${REPO_N}/actions/workflows/radar.yml/runs?branch=main&per_page=10`,
-          { headers: { Authorization: `Bearer ${GH_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28' } });
-        if (rr.ok) {
-          const picked = await lastRunWithJobs((await rr.json()).workflow_runs ?? [], githubJobsOf(REPO_N, GH_TOKEN));
-          paused = picked ? pausedByGuard(picked.jobs) : false;
-        }
-      }
-    } catch (pe) {
-      console.warn('[1] pause check could not read the radar runs:', pe.message);
-    }
+    // Did the cost guard pause collection? true, false, or null when GitHub cannot be read (then the mail says the reason is unknown).
+    const paused = await pauseStateOf({
+      workflow: 'radar.yml',
+      repo: process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india',
+      token: process.env.GITHUB_TOKEN,
+    });
     const mail = newsStaleMail({ ageDays, paused, threshold: 7 });
     await sendAlert(mail.subject, mail.body);
   }
@@ -243,10 +236,23 @@ try {
   console.log(`[3] RADAR pipeline: last signal ${ageHours.toFixed(1)}h ago`);
   if (ageHours > 25) {
     failures.push('radar-stale');
-    await sendAlert(
-      '⚠️ BOI Health Alert — RADAR pipeline stale',
-      `Last raw_signal fetched ${ageHours.toFixed(1)} hours ago.\n\nThreshold: 25 hours.\n\nCheck GitHub Actions → radar.yml for failures.`
-    );
+    // Amendment 23 (a)/(b): same first line about the cost guard; unknown reason when GitHub cannot be read.
+    const paused = await pauseStateOf({
+      workflow: 'radar.yml',
+      repo: process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india',
+      token: process.env.GITHUB_TOKEN,
+    });
+    const mail = radarStaleMail({ ageHours, paused, threshold: 25 });
+    const now = Date.now();
+    if (paused === true && !guardMailDue(healthState, now)) {
+      console.log('[3] RADAR late because of the cost guard: mail already sent within 3 days, not sent again');
+    } else {
+      await sendAlert(mail.subject, mail.body);
+      if (paused === true) {
+        healthState.radarGuardMailAt = new Date(now).toISOString();
+        writeGuardState(HEALTH_STATE_FILE, healthState);
+      }
+    }
   }
 } catch (e) {
   console.error('[3] RADAR pipeline check failed:', e.message);
@@ -608,7 +614,7 @@ try {
   ];
 
   for (const wf of workflows) {
-    // Draft C-N84: only runs on main in which a job ran count (a run on another branch, or one where every job was skipped, does not).
+    // Only runs on main in which a job ran count (a run on another branch, or one where every job was skipped, does not).
     const res = await fetch(
       `https://api.github.com/repos/${REPO}/actions/workflows/${wf.file}/runs?branch=main&per_page=10`,
       { headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28' } }
