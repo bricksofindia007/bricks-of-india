@@ -108,7 +108,7 @@ describe('reviewed exceptions (Chat, 24 Dec 2026)', () => {
     expect(f.map((x) => x.kind)).toEqual(['closed-place']);
   });
 
-  it('the owner personal address is never an exception', () => {
-    expect(REVIEWED_ADDRESSES.every((a) => !a.startsWith('bhargav'))).toBe(true);
+  it('the list holds exactly one address, the BOI one', () => {
+    expect(REVIEWED_ADDRESSES).toEqual(['bricksofindia007@gmail.com']);
   });
 });
