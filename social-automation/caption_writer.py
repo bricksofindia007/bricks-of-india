@@ -37,20 +37,18 @@ CODEX_PATH = os.path.normpath(
 )
 
 
+import sys as _sys
+_sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts', 'lib'))
+import codex_source as _codex_source  # noqa: E402
+
 def _load_codex() -> str:
     """Raises loudly if the codex is missing rather than silently falling
     back to an ungrounded prompt -- same reasoning as newsletter/llm.py's
     _load_codex(): a silent fallback here would be worse than the original
     bug, since nobody would know voice grounding had quietly stopped
-    working."""
-    if not os.path.isfile(CODEX_PATH):
-        raise FileNotFoundError(
-            f'BOI Voice Codex not found at {CODEX_PATH} -- refusing to generate '
-            'a caption without voice grounding. Restore docs/codex/BOI_Codex_v2.md '
-            'before running pipeline.py again.'
-        )
-    with open(CODEX_PATH, 'r', encoding='utf-8') as f:
-        return f.read()
+    working. BOI_CODEX_PATH, when set, names a private copy (see
+    scripts/lib/codex_source.py)."""
+    return _codex_source.load_text('BOI_CODEX_PATH', CODEX_PATH)
 
 _SYSTEM_PROMPT_PUBLIC = """You are the content writer for Bricks of India, India's only LEGO price \
 comparison platform. Voice: Jeremy Clarkson meets Indian wallet anxiety. \
