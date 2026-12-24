@@ -200,10 +200,10 @@ export function wrapLines(ctx: Pick<CardCanvas, 'measureText'>, text: string, ma
   return first;
 }
 
-/** Pure: the largest heading size (from 96 down to 64) that wraps a title into two lines or fewer. */
-export function headingSize(ctx: Pick<CardCanvas, 'measureText' | 'font'>, title: string, maxWidth: number, family: string | null): { size: number; lines: string[] } {
+/** Pure: the largest heading size (from the first in `sizes`, down) that wraps a title into two lines or fewer. */
+export function headingSize(ctx: Pick<CardCanvas, 'measureText' | 'font'>, title: string, maxWidth: number, family: string | null, sizes: number[] = [96, 80, 64]): { size: number; lines: string[] } {
   let best: { size: number; lines: string[] } | null = null;
-  for (const size of [96, 80, 64]) {
+  for (const size of sizes) {
     ctx.font = fontString(700, size, family);
     const lines = wrapLines(ctx, title, maxWidth);
     best = { size, lines };
@@ -259,21 +259,27 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
   ctx.fillStyle = SAFFRON;
   ctx.fillText(CARD_WORDMARK, W / 2, 130);
 
-  // Heading, count pill and line, measured first so the panel fits them.
-  const heading = headingSize(ctx, copy.heading, textW, family);
+  // Heading, count pill and line, measured first so the panel fits them. The square card with pictures uses a smaller type
+  // and less space, so the picture tiles get room (the words are the same). Other cards keep their layout.
+  const compact = format === 'square' && (assets.setImages?.length ?? 0) > 0;
+  const vPad = compact ? 40 : PANEL_PAD;
+  const pillGap = compact ? 20 : 28;
+  const pillH = compact ? 68 : 84;
+  const lineGap = compact ? 24 : 36;
+  const bodyFont = compact ? 40 : 52;
+  const lineLineH = compact ? 50 : 64;
+  const heading = headingSize(ctx, copy.heading, textW, family, compact ? [72, 64, 56] : [96, 80, 64]);
   const headingLineH = heading.size * 1.1;
-  ctx.font = fontString(600, 52, family);
+  ctx.font = fontString(600, bodyFont, family);
   const lineLines = wrapLines(ctx, copy.line, textW);
-  const lineLineH = 64;
-  const pillH = 84;
   const pillText = copy.count;
   let pillW = 0;
   if (pillText) {
-    ctx.font = fontString(600, 52, family);
+    ctx.font = fontString(600, bodyFont, family);
     pillW = ctx.measureText(pillText).width + 90;
   }
   const headingH = heading.lines.length * headingLineH;
-  const panelH = PANEL_PAD + headingH + (pillText ? 28 + pillH : 0) + 36 + lineLines.length * lineLineH + PANEL_PAD;
+  const panelH = vPad + headingH + (pillText ? pillGap + pillH : 0) + lineGap + lineLines.length * lineLineH + vPad;
   const panelY = 200;
 
   // White panel.
@@ -281,7 +287,7 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
   roundRectPath(ctx, panelX, panelY, panelW, panelH, PANEL_RADIUS);
   ctx.fill();
 
-  let y = panelY + PANEL_PAD;
+  let y = panelY + vPad;
   ctx.fillStyle = INK;
   ctx.font = fontString(700, heading.size, family);
   for (const l of heading.lines) {
@@ -289,18 +295,18 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
     y += headingLineH;
   }
   if (pillText) {
-    y += 28;
+    y += pillGap;
     ctx.fillStyle = RED;
     roundRectPath(ctx, W / 2 - pillW / 2, y, pillW, pillH, pillH / 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = fontString(600, 52, family);
+    ctx.font = fontString(600, bodyFont, family);
     ctx.fillText(pillText, W / 2, y + pillH / 2);
     y += pillH;
   }
-  y += 36;
+  y += lineGap;
   ctx.fillStyle = INK;
-  ctx.font = fontString(600, 52, family);
+  ctx.font = fontString(600, bodyFont, family);
   for (const l of lineLines) {
     ctx.fillText(l, W / 2, y + lineLineH / 2);
     y += lineLineH;

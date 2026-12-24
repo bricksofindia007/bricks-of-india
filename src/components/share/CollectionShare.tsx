@@ -15,12 +15,18 @@ import { loadCardAssets, loadSetImages } from '@/lib/share-card-assets';
 export function CollectionShare({ kind, count, imageUrls = [] }: { kind: ListKind; count: number; imageUrls?: (string | null)[] }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  // The set pictures are loaded when the visitor opens the share box, not on the page, and kept for the card.
-  const picturesRef = useRef<HTMLImageElement[] | null>(null);
+  // The set pictures are loaded when the visitor opens the share box, not on the page. The request itself is kept, so the box
+  // and the button share one load, however fast they are used.
+  const picturesRef = useRef<Promise<HTMLImageElement[]> | null>(null);
+
+  function setPictures(): Promise<HTMLImageElement[]> {
+    if (picturesRef.current === null) picturesRef.current = loadSetImages(imageUrls.filter((u): u is string => !!u));
+    return picturesRef.current;
+  }
 
   async function openBox() {
     setOpen(true);
-    if (picturesRef.current === null) picturesRef.current = await loadSetImages(imageUrls.filter((u): u is string => !!u));
+    void setPictures();
   }
 
   if (!shareEnabled(FEATURE_FLAGS) || !FEATURE_FLAGS.shareCardImage) return null;
@@ -34,7 +40,7 @@ export function CollectionShare({ kind, count, imageUrls = [] }: { kind: ListKin
     if (!ctx) return null;
     const copy = cardCopy(kind, count);
     const assets = await loadCardAssets(copy.mascot);
-    const pictures = picturesRef.current ?? (picturesRef.current = await loadSetImages(imageUrls.filter((u): u is string => !!u)));
+    const pictures = await setPictures();
     drawShareCard(ctx, format, copy, { ...assets, setImages: pictures });
     return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
   }
