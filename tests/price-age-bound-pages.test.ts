@@ -37,8 +37,8 @@ const PAGES: Page[] = [
   { page: '/reviews/[slug] (prices)', edgeSeconds: routeClass('/reviews/x').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
   // Wishlist: summaries from the summary list (4 h); the set rows hold no price.
   { page: '/wishlist/[sets]', edgeSeconds: routeClass('/wishlist/x').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
-  // Compare: read from the database on each request (set numbers typed in the address), so the only age is the scrape.
-  { page: '/compare', edgeSeconds: routeClass('/compare').ttl, chains: [[0]] },
+  // Compare: prices from the shared price list (4 h); the search list and set rows hold no price (24 h, not a term).
+  { page: '/compare', edgeSeconds: routeClass('/compare').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
   { page: '/lab/budget-calculator', edgeSeconds: routeClass('/lab/budget-calculator').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
   { page: '/lab/retiring-soon', edgeSeconds: routeClass('/lab/retiring-soon').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },
   { page: '/lab/deals', edgeSeconds: routeClass('/lab/deals').ttl, chains: [[h(LIST_CLOCKS.priceList)]] },

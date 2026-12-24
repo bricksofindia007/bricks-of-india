@@ -20,11 +20,8 @@ const COPY_CALL = /\b(storedCache|changeCheckedCache|sharedCopy|sharedCopyStampe
 const DB_CALL = /(?<![\w.])(?:createServerClient|createPublicClient|supabaseRead)\s*\((?!\s*\)\s*\{)|(?<![\w.])(?!(?:Array|Buffer|Object|Promise)\.)\w+\??\.(?:from|rpc)\(/g;
 
 /** Direct calls allowed outside a copy, each with its reason. Keyed by file. Filled in as the conversion settles. */
-export const ALLOWED_OUTSIDE: Record<string, { text: string; why: string }[]> = {
-  // The compare page reads the set numbers typed into the address (?sets=). Those keys are not bounded, so a copy per set number
-  // would fill the store with what visitors type. Left as a direct read; a decision for the owner (see the report).
-  'src/app/compare/page.tsx': [{ text: 'const supabase = createServerClient();', why: 'visitor-typed set numbers, unbounded keys: no copy' }],
-};
+// Empty (24 Dec 2026): every public read goes through a copy. The compare page's search reads one shared list in memory.
+export const ALLOWED_OUTSIDE: Record<string, { text: string; why: string }[]> = {};
 
 /** Writes stay on the database (A6): a sign-up is a write, not a public read. */
 export const WRITES: string[] = ['src/app/actions/newsletter.ts'];
