@@ -1,3 +1,4 @@
+import { must, mustOne } from '@/lib/read-result';
 import Image from 'next/image';
 import { visitorPicture, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { socialCardImage } from '@/lib/utils';
@@ -6,6 +7,8 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
 import { formatDate, readingTime, whatsappShareUrl, twitterShareUrl } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
@@ -17,14 +20,38 @@ import { buildArticleSchema } from '@/lib/schemas';
 
 interface Props { params: Promise<{ slug: string }> }
 
-export async function generateMetadata(props: Props): Promise<Metadata> {
-  const params = await props.params;
-  const { data: post } = await supabase
+// The opinion piece and its related pieces: one copy per address for 24 hours (cleared when published or edited). A missing
+// piece is kept in this Worker's memory only.
+const loadOpinionMeta = storedCache(async (slug: string) => {
+  const data = mustOne(await supabase
     .from('blog_posts')
     .select('title, excerpt, hero_image, seo_title, seo_description, category')
-    .eq('slug', params.slug)
+    .eq('slug', slug)
     .eq('category', 'Opinion')
-    .single();
+    .single());
+  return data ?? null;
+}, ['opinion_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
+
+const loadOpinionPage = storedCache(async (slug: string) => {
+  const post = mustOne(await supabase
+    .from('blog_posts')
+    .select('*')
+    .eq('slug', slug)
+    .eq('category', 'Opinion')
+    .single());
+  if (!post) return { post: null, related: [] as any[] };
+  const related = must(await supabase
+    .from('blog_posts')
+    .select('*')
+    .eq('category', 'Opinion')
+    .neq('slug', slug)
+    .limit(3));
+  return { post, related: related ?? [] };
+}, ['opinion_page'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.post ? ARTICLE_COPY_SECONDS : 0));
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
+  const post = await loadOpinionMeta(params.slug);
   if (!post) return { title: 'Post Not Found' };
   return buildMetadata({
     title: post.seo_title || post.title,
@@ -39,25 +66,13 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function OpinionPostPage(props: Props) {
   const params = await props.params;
-  const { data: post } = await supabase
-    .from('blog_posts')
-    .select('*')
-    .eq('slug', params.slug)
-    .eq('category', 'Opinion')
-    .single();
+  const { post, related } = await loadOpinionPage(params.slug);
   if (!post) notFound();
 
   const cleanContent = post.content
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^THE [A-Z\s]+$/gm, '')
     .trim();
-
-  const { data: related } = await supabase
-    .from('blog_posts')
-    .select('*')
-    .eq('category', 'Opinion')
-    .neq('slug', params.slug)
-    .limit(3);
 
   const shareUrl = `https://bricksofindia.com/opinion/${params.slug}`;
   const waText = `${post.title} — via Bricks of India. Use code ABHINAV12 for 12% off full-price sets at Toycra!`;

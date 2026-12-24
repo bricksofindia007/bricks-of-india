@@ -321,7 +321,7 @@ def check_caption_length_budget(segments: list) -> dict:
     return {'pass': False, 'detail': detail, 'estimated_total': estimated_total, 'segments': segment_breakdown}
 
 
-PERSONA_RULES = """
+_PERSONA_RULES_PUBLIC = """
 PERSONA: "The Overly Serious Whisperer" -- series banner "The Quiet Panic".
 
 Core rule: grandiosity of DELIVERY, not vocabulary. Simple, common
@@ -632,6 +632,7 @@ import sys as _sys_qp
 _sys_qp.path.insert(0, str(Path(__file__).resolve().parent))
 from private_values import load_text as _load_text_qp
 SYSTEM_PROMPT_TEMPLATE = _load_text_qp('BOI_QUIET_PANIC_PROMPT_PATH', _SYSTEM_PROMPT_TEMPLATE_PUBLIC)
+PERSONA_RULES = _load_text_qp('BOI_QUIET_PANIC_PERSONA_PATH', _PERSONA_RULES_PUBLIC)
 
 
 def _build_reference_block() -> str:

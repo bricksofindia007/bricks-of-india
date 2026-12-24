@@ -1,4 +1,4 @@
-import { unverifiedSetCitations, citationFeedback } from './set-identity';
+import { unverifiedSetCitations, citationFeedback } from './set-identity-read';
 import { buildSystemPrompt, buildUserPrompt, parseDraftResponse } from './prompts/draft-prompt';
 import { GeminiProvider, GroqProvider, CerebrasProvider } from './providers';
 import type { Provider } from './providers';

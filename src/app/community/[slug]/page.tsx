@@ -1,9 +1,12 @@
+import { mustOne } from '@/lib/read-result';
 import { staticParamsForBuild } from '@/lib/no-storage-render';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { notFound } from 'next/navigation';
 import { supabaseRead as supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { formatDate } from '@/lib/utils';
 import { JsonLd } from '@/components/JsonLd';
@@ -29,14 +32,31 @@ export async function generateStaticParams() {
 
 interface Props { params: Promise<{ slug: string }> }
 
-export async function generateMetadata(props: Props): Promise<Metadata> {
-  const params = await props.params;
-  const { data: spotlight } = await supabase
+// The builder spotlight: one copy per address for 24 hours (cleared when published or edited). A missing spotlight is kept in
+// this Worker's memory only.
+const loadSpotlightMeta = storedCache(async (slug: string) => {
+  const data = mustOne(await supabase
     .from('community_spotlights')
     .select('builder_name, location, bio')
-    .eq('slug', params.slug)
+    .eq('slug', slug)
     .eq('published', true)
-    .single();
+    .single());
+  return data ?? null;
+}, ['spotlight_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
+
+const loadSpotlight = storedCache(async (slug: string) => {
+  const data = mustOne(await supabase
+    .from('community_spotlights')
+    .select('*')
+    .eq('slug', slug)
+    .eq('published', true)
+    .single());
+  return data ?? null;
+}, ['spotlight_page'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
+  const spotlight = await loadSpotlightMeta(params.slug);
   if (!spotlight) return { title: 'Builder Not Found' };
   return buildMetadata({
     title: `${spotlight.builder_name} — Indian LEGO Builder Spotlight`,
@@ -49,13 +69,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function SpotlightPage(props: Props) {
   const params = await props.params;
-  const { data: spotlight } = await supabase
-    .from('community_spotlights')
-    .select('*')
-    .eq('slug', params.slug)
-    .eq('published', true)
-    .single();
-
+  const spotlight = await loadSpotlight(params.slug);
   if (!spotlight) notFound();
 
   const photos: string[] = Array.isArray(spotlight.photos) ? spotlight.photos : [];

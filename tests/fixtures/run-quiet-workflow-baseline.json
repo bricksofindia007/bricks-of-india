@@ -7,7 +7,7 @@
   "generate-drafts.yml": "0d1aa320d7bc449a69d5466e89ad8f992993702909242c8a60f5a069657d2082",
   "generate-guide-weekly.yml": "2948edcf5bb65e2045ed28971a723281c1a6cb442d47841903b8ce1899056b1f",
   "guide-staleness-monthly.yml": "9e8c04084bbbd62cd853d48e893b6bc510fbd386e162554eda37113e7c9e4a31",
-  "health-check.yml": "342c9f2a402fe4a24ab988e590976544e2ba706b78bf3d9f7e89f5d46dcdbc8b",
+  "health-check.yml": "fc28af23e86000520a5bcdeb01146d392db7c77f3c7713e1225d5fe59c2e3912",
   "model-canary.yml": "41ce932a71969d80813d235f2da0aeb8ef34eeb3eb1c944f4072892e9e29273f",
   "quota-gate.yml": "1f6dda13c1eb9160da9ec4407d16681d21e29944af7986fb4e21b80878debb49",
   "radar.yml": "349f5d9eb6e9cf9bf74a1a138820a608a609e13ae02af5ef83f560a81f8924ae",
@@ -21,5 +21,5 @@
   "video-missed-slot-watchdog.yml": "0f82ba7392700517e37a8dbbf2178aabaea5e682293d15fac93fbb907721aab8",
   "video-pending-approval-digest.yml": "81fa4c5968a284434e8348c7fbe9e22870f2cd5b647497af958a3b2ea80be62d",
   "video-rejudge-quiet-panic.yml": "af773a9160b459f0a2d94d8aaef8552faefed356cef11e2d3be084df6fb68ae4",
-  "video-script-gen-test-quiet-panic.yml": "970f1d895f577603f6ee09aa4408d4860301d73bfc96a23473a9701067355351"
+  "video-script-gen-test-quiet-panic.yml": "cf20c9098adf8cb8216beb44c4812571849528785b4527c2abac317d747810fa"
 }
