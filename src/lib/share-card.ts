@@ -109,7 +109,12 @@ export type CardCanvas = {
 };
 
 /** What the browser could load before drawing. Each part is null when it did not load: the card is drawn without it. */
+/** A set picture that loaded. Whole pictures are drawn contained on white tiles. */
+export type CardImage = CanvasImageSource & { naturalWidth: number; naturalHeight: number };
+
 export type CardAssets = {
+  /** Up to four set pictures that loaded, in the order the list holds them. Empty when none loaded: the card then keeps the mascot. */
+  setImages?: CardImage[];
   /** The Fredoka family name for the canvas font, or null (the card then uses the system sans-serif). */
   family: string | null;
   /** The mascot image, or null (the card is then drawn without a mascot). */
@@ -127,6 +132,35 @@ const SAFFRON = '#FFC72C';
 const INK = '#1a2332';
 const RED = '#E3000B';
 const STRIP_COLOURS = ['#FF9933', '#FFFFFF', '#138808'];
+
+export type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * Pure: where up to four picture tiles go inside an area. Each tile is a square. The layout is the one with the largest
+ * tiles: one row, or a grid with 2 or more columns, whichever fits the area better. Tiles are centred in the area.
+ */
+export function pictureTiles(n: number, area: Box, gap = 24): Box[] {
+  if (n <= 0) return [];
+  const count = Math.min(n, 4);
+  let best: { cols: number; cell: number } | null = null;
+  for (let cols = 1; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols);
+    const cell = Math.min((area.w - gap * (cols - 1)) / cols, (area.h - gap * (rows - 1)) / rows);
+    if (!best || cell > best.cell) best = { cols, cell };
+  }
+  const { cols, cell } = best!;
+  const rows = Math.ceil(count / cols);
+  const gridW = cell * cols + gap * (cols - 1);
+  const gridH = cell * rows + gap * (rows - 1);
+  const x0 = area.x + (area.w - gridW) / 2;
+  const y0 = area.y + (area.h - gridH) / 2;
+  return Array.from({ length: count }, (_, i) => ({
+    x: x0 + (i % cols) * (cell + gap),
+    y: y0 + Math.floor(i / cols) * (cell + gap),
+    w: cell,
+    h: cell,
+  }));
+}
 
 /** Pure: the font string for the canvas. Falls back to the system sans-serif. */
 export function fontString(weight: number, size: number, family: string | null): string {
@@ -277,7 +311,23 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
   const top = panelY + panelH + 40;
   const bottom = footerY - 50;
   const avail = bottom - top;
-  if (assets.mascot && avail >= 120) {
+  const pictures = assets.setImages ?? [];
+  if (pictures.length > 0 && avail >= 120) {
+    const area: Box = { x: panelX, y: top, w: panelW, h: avail };
+    const tiles = pictureTiles(pictures.length, area);
+    const pad = 14;
+    pictures.slice(0, tiles.length).forEach((img, i) => {
+      const t = tiles[i];
+      ctx.fillStyle = '#ffffff';
+      roundRectPath(ctx, t.x, t.y, t.w, t.h, 24);
+      ctx.fill();
+      const iw = img.naturalWidth, ih = img.naturalHeight;
+      if (!(iw > 0 && ih > 0)) return;
+      const k = Math.min((t.w - pad * 2) / iw, (t.h - pad * 2) / ih);
+      const dw = iw * k, dh = ih * k;
+      ctx.drawImage(img, 0, 0, iw, ih, t.x + (t.w - dw) / 2, t.y + (t.h - dh) / 2, dw, dh);
+    });
+  } else if (assets.mascot && avail >= 120) {
     const src = CARD_MASCOT_SOURCE[copy.kind];
     const ratio = src.sw / src.sh;
     // The story card has room for a tall figure; the square card keeps it smaller. Width never exceeds the panel.

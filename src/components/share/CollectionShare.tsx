@@ -9,9 +9,10 @@ import { useState } from 'react';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { SHARE_TEXT, shareEnabled } from '@/lib/share';
 import { cardCopy, cardFileName, drawShareCard, CARD_SIZES, type CardFormat, type ListKind } from '@/lib/share-card';
-import { loadCardAssets } from '@/lib/share-card-assets';
+import { loadCardAssets, loadSetImages } from '@/lib/share-card-assets';
 
-export function CollectionShare({ kind, count }: { kind: ListKind; count: number }) {
+// imageUrls: the set pictures the page already holds, in list order. Up to four are drawn; any that fail to load are left out.
+export function CollectionShare({ kind, count, imageUrls = [] }: { kind: ListKind; count: number; imageUrls?: (string | null)[] }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
@@ -25,7 +26,8 @@ export function CollectionShare({ kind, count }: { kind: ListKind; count: number
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     const copy = cardCopy(kind, count);
-    drawShareCard(ctx, format, copy, await loadCardAssets(copy.mascot));
+    const [assets, pictures] = await Promise.all([loadCardAssets(copy.mascot), loadSetImages(imageUrls.filter((u): u is string => !!u))]);
+    drawShareCard(ctx, format, copy, { ...assets, setImages: pictures });
     return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
   }
 

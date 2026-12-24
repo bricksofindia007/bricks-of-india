@@ -30,6 +30,29 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   }), null);
 }
 
+const MAX_SET_PICTURES = 4;
+
+/**
+ * Loads up to four set pictures for the card. Each is requested with cross-origin access, so a picture whose host does not
+ * allow it fails to load and is left out: the canvas is never tainted, and the card is drawn without that picture.
+ * Never rejects.
+ */
+export async function loadSetImages(urls: readonly string[]): Promise<HTMLImageElement[]> {
+  try {
+    const list = urls.filter((u) => /^https:\/\//.test(u)).slice(0, MAX_SET_PICTURES);
+    const loaded = await Promise.all(list.map((src) => withTimeout(new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    }), null)));
+    return loaded.filter((x): x is HTMLImageElement => x !== null);
+  } catch {
+    return [];
+  }
+}
+
 /** Loads what the card draws with. Waits for the font and the mascot (or the timeout); never throws. */
 export async function loadCardAssets(mascotPath: string | null): Promise<CardAssets> {
   try {
