@@ -31,10 +31,11 @@ async function main() {
   const sb = createClient(url, key);
   const sets = await pageAll(() => sb.from('sets').select('id, set_number, lego_mrp_inr, mrp_verified')
     .eq('mrp_verified', true).not('lego_mrp_inr', 'is', null).order('id'));
-  const rows = await pageAll(() => sb.from('store_prices').select('set_id, compare_at_price_inr, scraped_at')
-    .eq('store_id', STORE_ID).eq('in_stock', true).not('compare_at_price_inr', 'is', null).order('set_id'));
-  const plan = planListPriceChanges(sets, latestFullPrices(rows, Date.now(), MAX_AGE_MS));
-  console.log(`list-price check: ${sets.length} verified sets, ${plan.updates.length} to correct, ${plan.listed.length} listed for Chat, ${plan.unchanged} unchanged, ${plan.skipped} skipped`);
+  const rows = await pageAll(() => sb.from('store_prices').select('set_id, compare_at_price_inr, price_inr, scraped_at, in_stock')
+    .eq('store_id', STORE_ID).eq('in_stock', true).order('set_id'));
+  const storeSetNumbers = new Set(rows.map((r) => String(r.set_id)));
+  const plan = planListPriceChanges(sets, latestFullPrices(rows, Date.now(), MAX_AGE_MS), { storeSetNumbers });
+  console.log(`list-price check: ${sets.length} verified sets, ${plan.verifiedWithRow} with a store row, ${plan.matched} matched, ${plan.updates.length} to correct, ${plan.listed.length} listed for Chat, ${plan.unchanged} unchanged, ${plan.skipped} skipped`);
   const outDir = process.env.OUT_DIR || 'list-price-out';
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'listed.json'), JSON.stringify(plan.listed, null, 2));
