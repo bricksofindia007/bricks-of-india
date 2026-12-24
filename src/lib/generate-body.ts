@@ -1,3 +1,4 @@
+import { readPageText } from './page-read';
 /**
  * Shared article generation logic — no Next.js imports.
  * Used by: src/app/admin/pending/actions.ts (Server Action context)
@@ -57,7 +58,7 @@ export async function fetchFullBody(url: string): Promise<string | null> {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return null;
-    const html = await res.text();
+    const html = await readPageText(res);
     const $ = load(html);
 
     $('nav, header, footer, aside, script, style, iframe, figure').remove();
