@@ -75,7 +75,7 @@ describe('the price reads use it', () => {
     expect(s).toMatch(/const getPriceDropsData = \(\) => cachedValue\('price-drops', LIST_CLOCKS\.priceDrops/);
   });
   it('the price pages carry the price window (the per-request rule is in the root layout, order 0710)', () => {
-    for (const f of ['src/app/page.tsx', 'src/app/deals/page.tsx', 'src/app/lab/deals/page.tsx', 'src/app/reviews/[slug]/page.tsx']) {
+    for (const f of ['src/app/page.tsx', 'src/app/deals/page.tsx', 'src/app/lab/deals/page.tsx', 'src/lib/review-prices.ts']) {
       expect(read(f), f).toContain('createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })');
     }
   });

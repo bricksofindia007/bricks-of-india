@@ -12,22 +12,24 @@ function codeOnly(src: string): string {
 
 describe('reviews page: server-side price reads (service role, server only)', () => {
   const page = readFileSync(join(root, 'src/app/reviews/[slug]/page.tsx'), 'utf8');
+  // The price reads moved to their own module (a page file may export only page fields).
+  const prices = readFileSync(join(root, 'src/lib/review-prices.ts'), 'utf8');
 
   it('does not name the service key in the page (the client helper reads it)', () => {
     expect(page).not.toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
   });
 
   it('reads the store prices from the shared price list, and the stock history through the price function', () => {
-    expect(page).toMatch(/readPriceIndex\(/);
-    expect(page).toMatch(/rpc\('get_price_history'/);
-    expect(page).not.toMatch(/\.from\('store_prices'\)/);
-    expect(page).not.toMatch(/\.from\('price_history'\)/);
+    expect(prices).toMatch(/readPriceIndex\(/);
+    expect(prices).toMatch(/rpc\('get_price_history'/);
+    expect(prices).not.toMatch(/\.from\('store_prices'\)/);
+    expect(prices).not.toMatch(/\.from\('price_history'\)/);
   });
 
   it('takes only the deal tier from the summary (no reference price, no price source)', () => {
-    expect(page).toMatch(/deal_tier/);
-    expect(page).not.toMatch(/getPriceSummaries\(/);
-    expect(page).not.toMatch(/anchor_source|anchor_mrp_inr|best_store_ids/);
+    expect(prices).toMatch(/deal_tier/);
+    expect(prices).not.toMatch(/getPriceSummaries\(/);
+    expect(prices).not.toMatch(/anchor_source|anchor_mrp_inr|best_store_ids/);
   });
 });
 
