@@ -7,6 +7,7 @@ import { Menu, X, Search, ChevronDown } from 'lucide-react';
 import { TricolourStripe } from '@/components/ui/TricolourStripe';
 import { LAB_TOOLS } from '@/lib/lab-tools';
 import { BRAND } from '@/lib/brand';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 
 const NAV_LINKS = [
   { href: '/sets',       label: 'Sets'       },
@@ -16,6 +17,7 @@ const NAV_LINKS = [
   { href: '/reviews',    label: 'Reviews'    },
   { href: '/news',       label: 'News'       },
   { href: '/guides',     label: 'Guides'     },
+  ...(FEATURE_FLAGS.brickStories ? [{ href: '/brick-stories', label: 'Brick Stories' }] : []),
   { href: '/minifig-hq', label: 'Minifig HQ' },
   // '/shareables' temporarily removed (2026-08-08) -- page content isn't
   // ready yet (see src/app/shareables/page.tsx's SHAREABLES_LIVE flag).
@@ -202,7 +204,7 @@ export function Navbar() {
               )}
             </div>
 
-            {/* About */}
+            {/* About. With Brick Stories in the row it shows from 1280 px; below that it is in the footer. */}
             {(() => {
               const active = pathname === '/about';
               return (
@@ -213,7 +215,7 @@ export function Navbar() {
                     textDecoration: active ? `underline 2px var(--boi-red)` : 'none',
                     textUnderlineOffset: '3px',
                   }}
-                  className="px-2 xl:px-3 py-1.5 whitespace-nowrap rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4"
+                  className={`${FEATURE_FLAGS.brickStories ? 'hidden xl:block ' : ''}px-2 xl:px-3 py-1.5 whitespace-nowrap rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4`}
                 >
                   About
                 </Link>
