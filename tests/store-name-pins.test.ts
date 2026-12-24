@@ -1,6 +1,7 @@
 // Pinned output for every generated line that carries a store name. The expected text is what those lines produced
 // before they read the shared display-name file. These tests check the output, not the source.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+vi.mock('../src/lib/prompts/drafting-text', async () => (await import('./drafting-stand-in')).STAND_IN);
 import { buildSystemPrompt, buildUserPrompt } from '../src/lib/prompts/draft-prompt';
 import { setMetaDescription } from '../src/lib/utils';
 import { buildIndiaPriceContext } from '../src/lib/generate-body';

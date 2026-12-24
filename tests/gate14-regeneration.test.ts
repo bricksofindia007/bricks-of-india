@@ -1,3 +1,4 @@
+vi.mock('../src/lib/prompts/drafting-text', async () => (await import('./drafting-stand-in')).STAND_IN);
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // #398 1b: Gate 14 joins the shared Gates 11-13 regeneration. Providers and the

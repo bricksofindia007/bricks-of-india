@@ -13,6 +13,30 @@ import {
 } from './drafting-text';
 export { VOICE_EXAMPLES, OUTPUT_FORMAT, VERDICT_TEMPLATES, WORD_TARGETS, BATCH_OPENING_SHAPES };
 
+/**
+ * Thrown before any AI service is called, when the private drafting text is not in place (the committed stub has
+ * empty values). The message names no private text.
+ */
+export class DraftingTextEmptyError extends Error {
+  constructor() {
+    super('Drafting text is empty: the private drafting text was not written in. No draft was made and no AI service was called.');
+    this.name = 'DraftingTextEmptyError';
+  }
+}
+
+/** True when the private drafting text is in place. Pure: reads the module values only. */
+export function draftingTextLoaded(): boolean {
+  return VOICE_EXAMPLES.trim() !== ''
+    && OUTPUT_FORMAT.trim() !== ''
+    && Object.keys(WORD_TARGETS).length > 0
+    && BATCH_OPENING_SHAPES.length > 0;
+}
+
+/** Stops with DraftingTextEmptyError when the private text is missing. Called by both prompt builders. */
+export function requireDraftingText(): void {
+  if (!draftingTextLoaded()) throw new DraftingTextEmptyError();
+}
+
 export const MODEL_CONFIG = {
   model: 'gemini-2.5-flash-lite',
   temperature: 0.7,
@@ -98,6 +122,7 @@ INDIA PARAGRAPH FOR THIS ARTICLE: write the usual India Paragraph inside <!-- IN
  * recentOpenings: opening sentences of the last published pieces. With neither, it is the unchanged prompt.
  */
 export function buildSystemPrompt(earlierOpenings: string[] = [], recentOpenings: string[] = []): string {
+  requireDraftingText();
   const base = VOICE_EXAMPLES + OUTPUT_FORMAT;
   const batch = earlierOpenings.map((s) => s.trim()).filter(Boolean);
   const used = [...new Set([...batch, ...recentOpenings.map((s) => s.trim()).filter(Boolean)])];
@@ -113,6 +138,7 @@ Do not open with any of them, and do not reuse their shape or wording.${shapeLin
 }
 
 export function buildUserPrompt(input: BuildUserPromptInput): string {
+  requireDraftingText();
   const {
     format, sourceTitle, sourceUrl, sourcePublishedAt,
     setNumber, fullBody, sourceExcerpt, indiaPriceContext, forceOpinionTake,
