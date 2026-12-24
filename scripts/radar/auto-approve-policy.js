@@ -5,7 +5,7 @@
  * "I want a system that automates it... I don't want manual dependency
  * anywhere... do not auto select reddit or youtube videos."
  *
- * Tier 1/2 sources (config/sources.json: 4 editorial outlets — Brothers
+ * Tier 1/2 sources (the private source list: 4 editorial outlets — Brothers
  * Brick, Jay's Brick Blog, New Elementary, BrickNerd; 3 official/catalogue —
  * Brickset, Rebrickable, LEGO.com) are curated, edited publications, not
  * anonymous user-generated content. They skip the human "Approve signal"
