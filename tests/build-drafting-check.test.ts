@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-// @ts-expect-error plain .mjs module
 import { scan, windowsOf, WINDOW } from '../scripts/build/check-drafting-text.mjs';
 
 const PRIVATE = ('Write the opener in the voice of a seasoned collector who never names the shop and never quotes a price. '.repeat(6));
