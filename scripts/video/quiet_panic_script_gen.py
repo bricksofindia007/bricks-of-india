@@ -44,7 +44,7 @@ load_dotenv(BASE_DIR / '.env')
 # repo-root utility, not engine.py/publish.py-specific.
 sys.path.insert(0, str((BASE_DIR.parent.parent).resolve()))
 from config.feature_flags import FEATURE_FLAGS  # noqa: E402
-from config.g19 import PROMPT_RULE as G19_RULE, g19_hits  # noqa: E402  (G19, 1 Oct 2026)
+from config.g19 import g19_hits  # noqa: E402  (G19, 1 Oct 2026)
 
 
 def get_secret(name: str, default: str = '') -> str:

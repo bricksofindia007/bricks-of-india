@@ -9,7 +9,7 @@ construction pattern list are duplicated here as their own independent
 copies, not shared functions. Own output/temp directories, own gate
 implementations, own DB writes (quiet_panic_posts only).
 
-Test-batch entry point: --test-batch reads quiet_panic_test_candidates.json
+Test-batch entry point: --test-batch reads a JSON file of candidates, given by path (the examples are in the private copy)
 (pre-validated segment scripts, not regenerated here) and runs each
 through TTS -> gates -> assembly -> audio QC -> quiet_panic_posts insert.
 """
@@ -167,41 +167,19 @@ DURATION_TOLERANCE = 0.10  # +-10% per the VID-QP-02 brief (private repository) 
 # car_build_texture bed (see mix_bed_into_segment) fills any extra time.
 READING_SPEED_CPS = 15.0
 
-# Duplicated from scripts/video/gates.py BANNED_PATTERNS (gates.py:21-58) --
+# The same private copy as scripts/video/gates.py (banned_patterns) --
 # not imported, per this build's isolation precedent. Quiet Panic is a
 # spoken-script format like VID-P4, so the same spoken-word bans apply.
-BANNED_PATTERNS = [
-    r"today we'?re looking",
-    r"lego has announced",
-    r"\bhello\b",
-    r"hey everyone",
-    r"\bwelcome\b",
-    r"^\s*so,",
-    r"\bfollow\b",
-    r"\blike (and |, )?(subscribe|comment|follow)\b",
-    r"\bhit (that |the )?like\b",
-    r"\bsmash (that |the )?like\b",
-    # Broadened 2026-08-01: the like-specific hit/smash pair above didn't
-    # catch a Quiet Panic script that swapped in "button" instead of
-    # "like" ("Smash that button.") -- same engagement-bait CTA echo, just
-    # a different object noun. This is a persona-voice violation (BOI
-    # satirizes marketing tropes, it doesn't deploy them), not a factual
-    # error, but belongs in this same banned-construction family.
-    r"\b(hit|smash) (that |the )?(button|subscribe|bell|notification)\b",
-    r"\blike (this|the) video\b",
-    r"\blike button\b",
-    r"\bsubscribe\b",
-    r"\bcomment\b",
-    r"\bromanticism\b",
-    r"\barchitectural\b",
-    r"\bgrandeur\b",
-    r"\btestament\b",
-    r"\bmagnificence\b",
-    r"\bquintessential\b",
-    r"\bundeniable statement\b",
-    r"\bmakes a statement\b",
-    r"\bcommands attention\b",
-]
+import json as _json_bp  # noqa: E402
+from functools import lru_cache as _lru_cache  # noqa: E402
+from private_values import load_text as _load_text_bp  # noqa: E402
+
+
+@_lru_cache(maxsize=None)
+def banned_patterns() -> tuple:
+    """The G2 banned patterns: the private copy named by BOI_BANNED_PATTERNS_PATH (order 39 amendment 2, step 6).
+    Stops when it is not set, cannot be read or is empty; no built-in copy is used."""
+    return tuple(_json_bp.loads(_load_text_bp("BOI_BANNED_PATTERNS_PATH")))
 
 # New for Quiet Panic -- small manually curated list per the VID-QP-01 brief (private repository)
 # section 2's rule ("no words like 'hubris' that need a dictionary") and
@@ -945,7 +923,7 @@ def gate_sfx_tags(segments: list) -> dict:
 
 def gate_banned_constructions(script_text: str) -> dict:
     lower = script_text.lower()
-    hits = [pat for pat in BANNED_PATTERNS if re.search(pat, lower, re.IGNORECASE | re.MULTILINE)]
+    hits = [pat for pat in banned_patterns() if re.search(pat, lower, re.IGNORECASE | re.MULTILINE)]
     ok = len(hits) == 0
     return {'pass': ok, 'detail': 'clean' if ok else f'matched: {hits}'}
 

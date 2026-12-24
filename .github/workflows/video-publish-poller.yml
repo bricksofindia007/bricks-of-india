@@ -37,6 +37,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Fetch the private judge texts (pinned)
+        uses: ./.github/actions/private-judge-text
+        with:
+          token: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'

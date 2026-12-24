@@ -8,6 +8,7 @@ loader, and checks the loaded text equals the file (line endings and outer space
 A file that did not load falls back to the public text and fails the check.
 """
 import importlib
+import json
 import os
 import sys
 from pathlib import Path
@@ -27,6 +28,9 @@ CHECKS = [
     ('codex/BOI_Codex_v2.md', 'BOI_CODEX_PATH', 'caption_writer', '_load_codex()'),
     ('codex/BOI_Codex_v2_qp_condensed.md', 'BOI_CODEX_QP_CONDENSED_PATH', 'quiet_panic_script_gen', '_load_codex()'),
     ('codex/BOI_Codex_v2_qp_trimmed.md', 'BOI_CODEX_QP_TRIMMED_PATH', 'quiet_panic_script_gen', '_load_trimmed_codex()'),
+    ('prompts/coherence-judge.txt', 'BOI_COHERENCE_JUDGE_PATH', 'coherence_judge', 'judge_prompt()'),
+    ('prompts/banned-patterns.json', 'BOI_BANNED_PATTERNS_PATH', 'gates', 'banned_patterns()'),
+    ('prompts/g19-rule.txt', 'BOI_G19_RULE_PATH', 'config.g19', 'g19_rule()'),
 ]
 
 
@@ -66,7 +70,10 @@ def main() -> int:
             loaded = getattr(module, attr[:-2])()
         else:
             loaded = getattr(module, attr)
-        ok = bool(expected) and norm(loaded) == expected
+        if isinstance(loaded, str):
+            ok = bool(expected) and norm(loaded) == expected
+        else:  # a list (the banned patterns): compare the parsed JSON
+            ok = bool(expected) and json.loads(expected) == list(loaded)
         print(f'{rel} via {mod}.{attr.rstrip("()")}: {"ok" if ok else "FAILED"}')
         if not ok:
             failures += 1

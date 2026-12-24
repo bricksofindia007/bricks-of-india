@@ -1,0 +1,23 @@
+# Fetches the private judge texts from boi-jobs at a pinned commit and sets their paths for the steps after it
+# (order 39 amendment 2, step 6). Used in place of the public copies, which are removed. Stops when the fetch fails.
+# DRAFT: the pin is PIN_AFTER_BOI_JOBS_2_MERGE until boi-jobs #2 is merged; the fetch then fails on purpose.
+name: Fetch the private judge texts (pinned)
+description: Fetches the coherence judge text, the G19 rule and the banned-pattern list from the private repository.
+inputs:
+  token:
+    description: BOI_JOBS_READ_TOKEN (read-only, the private repository only)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Fetch the private judge texts (pinned)
+      shell: bash
+      env:
+        BOI_JOBS_READ_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch PIN_AFTER_BOI_JOBS_2_MERGE prompts/coherence-judge.txt prompts/banned-patterns.json prompts/g19-rule.txt
+        D="$RUNNER_TEMP/boi-jobs-files/prompts"
+        echo "BOI_COHERENCE_JUDGE_PATH=$D/coherence-judge.txt" >> "$GITHUB_ENV"
+        echo "BOI_BANNED_PATTERNS_PATH=$D/banned-patterns.json" >> "$GITHUB_ENV"
+        echo "BOI_G19_RULE_PATH=$D/g19-rule.txt" >> "$GITHUB_ENV"
