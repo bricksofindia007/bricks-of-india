@@ -44,7 +44,7 @@ jobs:
             const repo = process.env.GITHUB_REPOSITORY;
             // Jobs the quota guard is holding (its state file, read only): these are not reported as stale.
             let held = [];
-            try { held = Object.keys(JSON.parse(require("fs").readFileSync(".quota-state/state.json", "utf8")).guard?.held ?? {}); } catch { /* no state: nothing held */ }
+            try { held = Object.values(JSON.parse(require("fs").readFileSync(".quota-state/state.json", "utf8")).guards ?? {}).flatMap((g) => Object.keys(g?.held ?? {})); } catch { /* no state: nothing held */ }
 
             // filename -> [expected interval hours, alert multiple]. Interval
             // read directly off each workflow'"'"'s own cron schedule; multiple

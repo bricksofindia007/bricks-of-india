@@ -26,8 +26,8 @@ import { readUsage, mayUpload, mayWriteNonEssential, mayReadNonEssential } from 
 import {
   resolveEgress, takeUnreadableNotice, unreadableNotice, isVideoGeneration,
 } from './lib/quota-unreadable.mjs';
-import { nextGuard } from './lib/guard-notices.mjs';
-import { sendAlert } from './lib/alert.mjs';
+import { stepGuards, trustedReading } from './lib/guard-notices.mjs';
+import { sendAlert, sendAlertChecked } from './lib/alert.mjs';
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const job = arg('--job') ?? 'unknown-job';
@@ -113,28 +113,37 @@ async function main() {
 
   const blocked = decisions.filter(([, d]) => !d.allowed);
 
-  // One mail per guard change (scripts/lib/guard-notices.mjs): the close, its 3-day repeat, and the open. Never one per job.
-  if (blocked.length === 0) {
-    const g = nextGuard(state.guard, { now, job, blocked: false });
-    state.guard = g.next;
-    saveState(state);
-    if (g.mail) await sendAlert(g.mail.subject, g.mail.body).catch((e) => console.error('[quota-gate] alert send failed:', e?.message ?? e));
-    return output(true);
-  }
-
+  // One mail per guard change (scripts/lib/guard-notices.mjs), kept per guard. Only a real reading moves the guards: a
+  // simulated run or an unreadable reading never changes the state and never sends these mails (the unreadable notice has its own).
   const uploadBlocked = blocked.some(([n]) => n === 'upload');
   const cleanup = uploadBlocked ? await dispatchCleanup() : null;
-  const lines = blocked.map(([n, d]) => `- ${n}: ${d.detail}${d.reason === 'usage-unreadable' ? ` (${usage.error})` : ''}`).join('\n');
-
-  const g = nextGuard(state.guard, { now, job, blocked: true, detail: lines.replace(/\n/g, '; '), video: isVideoGeneration(job) });
-  state.guard = g.next;
-  saveState(state);
-  if (g.mail) {
-    const simulated = usage.simulated ? '\n\nThis reading is SIMULATED (BOI_QUOTA_SIMULATE) -- a proof run, not a real breach.' : '';
-    const cleanupLine = cleanup ? `\nStorage upload guard closed: ${cleanup}.` : '';
-    await sendAlert(g.mail.subject + tag, g.mail.body + cleanupLine + simulated).catch((e) => console.error('[quota-gate] alert send failed:', e?.message ?? e));
+  state.guards = state.guards ?? {};
+  let pending = {};
+  let mails = {};
+  if (trustedReading(usage, resolved)) {
+    const checked = Object.fromEntries(decisions.map(([n, d]) => [n, {
+      allowed: d.allowed,
+      detail: d.allowed ? undefined : `${d.detail}${d.reason === 'usage-unreadable' ? ` (${usage.error})` : ''}`,
+    }]));
+    ({ pending, mails } = stepGuards(state.guards, { now, job, decisions: checked, video: isVideoGeneration(job) }));
   }
+
+  // A state changes only once its mail has gone out (or Resend has it already, a 409 on the same key). A failed send keeps the
+  // old state, so the next run sends the mail again.
+  for (const [n, next] of Object.entries(pending)) {
+    const mail = mails[n];
+    if (!mail) { state.guards[n] = next; continue; }
+    const cleanupLine = mail.kind === 'closed' && n === 'upload' && cleanup ? `\nStorage upload guard closed: ${cleanup}.` : '';
+    try {
+      const sent = await sendAlertChecked(mail.subject, mail.body + cleanupLine, { idempotencyKey: mail.key });
+      if (sent) state.guards[n] = next;
+    } catch (e) {
+      console.error(`[quota-gate] ${n} guard mail not sent, state kept:`, e?.message ?? e);
+    }
+  }
+  saveState(state);
   if (cleanup) console.log(`[quota-gate] ${cleanup}`);
+  if (blocked.length === 0) return output(true);
   return output(false, blocked.map(([n, d]) => `${n}: ${d.detail}`).join('; '));
 }
 

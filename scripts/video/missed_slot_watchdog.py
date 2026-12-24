@@ -56,11 +56,12 @@ def main() -> int:
                else datetime.now(timezone.utc))
     sb = get_supabase()
 
-    # Posting switched off (the weekly social workflow is not active): no missed-slot mail for either pipeline (24 Dec 2026).
-    # A failed read leaves posting on, as before.
+    # Posting switched off for a slot: no missed-slot mail for it (24 Dec 2026). The VID-P4 slot reads its own workflow
+    # (video-publish-poller.yml); the weekly social slot reads its own (social-automation.yml) inside check_and_send.
+    # A failed read leaves the alert on, as before.
     import slot_coverage as sc
     import slot_coverage_db
-    posting_on = sc.posting_on_from_workflow(slot_coverage_db.read_social_workflow_state())
+    posting_on = slot_coverage_db.posting_on_for(slot_coverage_db.VIDP4_WORKFLOW)
 
     def send(p, day, blocked):
         if args.dry_run:

@@ -9,7 +9,7 @@
   "guide-staleness-monthly.yml": "9e8c04084bbbd62cd853d48e893b6bc510fbd386e162554eda37113e7c9e4a31",
   "health-check.yml": "fc28af23e86000520a5bcdeb01146d392db7c77f3c7713e1225d5fe59c2e3912",
   "model-canary.yml": "41ce932a71969d80813d235f2da0aeb8ef34eeb3eb1c944f4072892e9e29273f",
-  "quota-gate.yml": "0d1cff41f66480ae1851d0ba7d206173981181ef7f730068a67faad9275e33f7",
+  "quota-gate.yml": "1f6dda13c1eb9160da9ec4407d16681d21e29944af7986fb4e21b80878debb49",
   "radar.yml": "349f5d9eb6e9cf9bf74a1a138820a608a609e13ae02af5ef83f560a81f8924ae",
   "retention-cleanup.yml": "8f75791ab2048a6447baf6d62267817b3aefc7e88854249e7f9279eb8af2cf7b",
   "reviews-weekly-refresh.yml": "09d5fb1969dbf03492a3be30efce8b1b31f04a15ff244240531e426549f1dcac",

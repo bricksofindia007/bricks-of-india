@@ -60,7 +60,7 @@ jobs:
 
       - name: Run slot coverage unit tests
         working-directory: scripts/video
-        run: python -m unittest test_slot_coverage -v
+        run: python -m unittest test_slot_coverage test_posting_switch -v
 
       - name: Run slot alert row-kind tests (allowed kinds from the migration)
         working-directory: scripts/video
