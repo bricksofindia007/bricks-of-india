@@ -309,7 +309,7 @@ jobs:
           AUDIT_BASE=http://localhost:3000 AUDIT_SAMPLES=ci npx tsx scripts/ci/revalidate-audit.ts || FAIL=1
           # Page checks: one h1, structured data that parses, no doubled title or description, and the
           # page under its weight line, on the routes the stub renders. The first run measures only.
-          node scripts/ci/page-html-check.mjs http://localhost:3000 --measure || FAIL=1
+          node scripts/ci/page-html-check.mjs http://localhost:3000 || FAIL=1
           kill $SERVER_PID
           exit $FAIL
 
