@@ -24,6 +24,9 @@ const poppins = localFont({
   ],
   variable: "--font-poppins",
   display: "swap",
+  // Poppins is only the fallback in the font stacks (Inter comes first), so no page asks for it early.
+  // Its files load when a character needs them. Inter and Fredoka keep their early request: the first screen uses them.
+  preload: false,
 });
 
 const fredoka = localFont({
@@ -78,7 +81,7 @@ export const metadata: Metadata = {
       `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
     images: [
       {
-        url: "/assets/og-image.jpg",
+        url: "/assets/share-default.jpg",
         width: 1200,
         height: 630,
         alt: "Bricks of India — LEGO Price Comparison India",
@@ -89,7 +92,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Bricks of India — LEGO Price Comparison India",
     description: `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
-    images: ["/assets/og-image.jpg"],
+    images: ["/assets/share-default.jpg"],
   },
   robots: {
     index: true,

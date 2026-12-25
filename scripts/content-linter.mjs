@@ -325,7 +325,8 @@ for (const art of all) {
     // the duplicate-image check exists to catch (two DIFFERENT real
     // products accidentally ending up with the same scraped photo).
     const KNOWN_INTENTIONAL_FALLBACKS = new Set([
-      '/fallback-hero.png',       // generic sourcing-failure fallback (already excluded pre-2026-08-24)
+      '/fallback-hero.png',       // generic sourcing-failure fallback, old address (already excluded pre-2026-08-24)
+      '/no-picture-yet.jpg',      // the same placeholder under its current address
       '/lego-news-fallback.png',  // news: fan-MOC/community articles with no set_number to source from
     ]);
     if (!KNOWN_INTENTIONAL_FALLBACKS.has(imgUrl)) {

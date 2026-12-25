@@ -119,8 +119,8 @@ describe('wiring and flags', () => {
     expect(send).toBeGreaterThan(guard);
     expect(record).toBeGreaterThan(send);
   });
-  it('the pilot flag is off in both flag files', () => {
-    expect(readFileSync(join(root, 'src/lib/feature-flags.ts'), 'utf8')).toMatch(/aiSpendGuardPilot: false,/);
-    expect(readFileSync(join(root, 'config/feature_flags.py'), 'utf8')).toMatch(/"ai_spend_guard_pilot": False,/);
+  it('the pilot flag is on in both flag files', () => {
+    expect(readFileSync(join(root, 'src/lib/feature-flags.ts'), 'utf8')).toMatch(/aiSpendGuardPilot: true,/);
+    expect(readFileSync(join(root, 'config/feature_flags.py'), 'utf8')).toMatch(/"ai_spend_guard_pilot": True,/);
   });
 });

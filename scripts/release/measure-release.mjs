@@ -103,6 +103,18 @@ export function visibleBody(html) {
 }
 
 /**
+ * The per-page verdict for the blocking page rule. Pure.
+ * A refusal (HTTP 4xx or 5xx on either side) is never "the same page": both sites answering 403 to the runner
+ * is a refusal, not an answer. Otherwise the status must match and the visible text must match, in order.
+ * Returns null when the pages are the same, or the difference.
+ */
+export function comparePageText(candidateStatus, rollbackStatus, candidateHtml, rollbackHtml) {
+  if (candidateStatus >= 400 || rollbackStatus >= 400) return { refused: { candidate: candidateStatus, rollback: rollbackStatus } };
+  if (candidateStatus !== rollbackStatus) return { status: { candidate: candidateStatus, rollback: rollbackStatus } };
+  return firstDifference(visibleBody(candidateHtml), visibleBody(rollbackHtml)) || null;
+}
+
+/**
  * Blocking page rule: the status is the same and the visible text is the same, in order.
  * The raw markup comparison is returned as a report line only; it never blocks.
  */
@@ -111,7 +123,7 @@ async function cmdPages(env) {
   for (const p of FIXED_URLS) {
     const [c, r] = await Promise.all([fetch(env.STAGING_SITE.replace(/\/$/, '') + p, { redirect: 'manual' }), fetch(env.ROLLBACK_SITE.replace(/\/$/, '') + p, { redirect: 'manual' })]);
     const [ct, rt] = [await c.text(), await r.text()];
-    const text = c.status !== r.status ? { status: { candidate: c.status, rollback: r.status } } : firstDifference(visibleBody(ct), visibleBody(rt));
+    const text = comparePageText(c.status, r.status, ct, rt);
     const markupSame = normalisePage(ct) === normalisePage(rt);
     out.push({ path: p, candidate_status: c.status, rollback_status: r.status, same: !text, difference: text, markup_same: markupSame });
   }

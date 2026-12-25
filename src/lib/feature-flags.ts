@@ -13,6 +13,9 @@
 export const FEATURE_FLAGS = {
   // "Lowest in 90 days" on a shop's price (src/lib/lowest-90.ts). Off: not shown anywhere. Added 25 Dec 2026.
   lowestIn90Days: false,
+  // Short links /v/<n> and /q/<n> (video captions): on, they go to the set page with the UTM tags. Off (an emergency brake only):
+  // both send the visitor to the home page with the same tags and do no lookup. A click writes no row either way. Added 25 Dec 2026.
+  shortLinksEnabled: true,
 
   // Accounts (wishlist, sign-in, legal pages). Off until the accounts launch; the legal pages
   // and footer links stay hidden while this is false. Mirrors config/feature_flags.py
@@ -104,8 +107,9 @@ export const FEATURE_FLAGS = {
   // "USD x 1.35" estimate that turned spend thresholds into invented import prices.
   // ON 29 Sep 2026 (P11 item 2, Abhinav, Tier 2): this is the cause of invented import prices.
   gwpNoPriceContext: true,
-  // Spend guard pilot (AI daily caps). Off: the Groq provider makes no guard check and writes no counts.
-  aiSpendGuardPilot: false,
+  // Daily AI caps (decided by the owner, 24 Oct; on from the release that carries it). Gemini, Groq and Cerebras calls are
+  // counted per UTC day and refused at the stop line; the warn and stop mails come from the hourly job (ai-day-alert).
+  aiSpendGuardPilot: true,
 
   // My Collection (Bundle 2): hearts on set cards and set pages, and the My Collection page.
   // Both off until launch. Mirrored in config/feature_flags.py; keep in sync.
