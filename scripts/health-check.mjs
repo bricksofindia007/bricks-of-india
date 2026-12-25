@@ -20,7 +20,7 @@ import { LIMITS } from './lib/quota-guard.mjs';
 import { causeAlert } from './lib/cause-alert.mjs';
 import { sendAlertChecked } from './lib/alert.mjs';
 import { alertTestRequested, alertTestMessage } from './lib/alert-test.mjs';
-import { freshnessCheck, REVIEW_MAX_DAYS, PRICE_MAX_HOURS } from './lib/freshness.mjs';
+import { freshnessCheck, REVIEW_MAX_DAYS, PRICE_MAX_HOURS, NEWS_MAX_DAYS, GUIDE_MAX_DAYS, NEW_SETS_MAX_DAYS, priceShareVerdict, alarmPlan } from './lib/freshness.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -92,38 +92,23 @@ const failures = [];
 // sendAlert moved verbatim to scripts/lib/alert.mjs (FP6.4) so the quota
 // guards reuse this exact sender.
 
-// ── Check 1: /news freshness (> 7 days = alert) ─────────────────────────────
-try {
-  const { data, error } = await sb
-    .from('news_articles')
-    .select('published_at')
-    .order('published_at', { ascending: false })
-    .limit(1)
-    .single();
-  if (error) throw error;
-  const ageDays = (Date.now() - new Date(data.published_at).getTime()) / 86_400_000;
-  console.log(`[1] /news freshness: last article ${ageDays.toFixed(1)} days ago`);
-  if (ageDays > 7) {
-    failures.push('news-stale');
-    // Did the cost guard pause collection? true, false, or null when GitHub cannot be read (then the mail says the reason is unknown).
-    const paused = await pauseStateOf({
-      workflow: 'radar.yml',
-      repo: process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india',
-      token: process.env.GITHUB_TOKEN,
-    });
-    const mail = newsStaleMail({ ageDays, paused, threshold: 7 });
-    await sendAlert(mail.subject, mail.body);
-  }
-} catch (e) {
-  console.error('[1] news freshness check failed:', e.message);
-  failures.push('news-check-error');
-  await sendAlert(
-    '🔥 [BOI INFRA FAILURE] — /news freshness check crashed',
-    `Check 1 itself failed to run (this is not a normal staleness alert): ${e.message}\n\nThe health check's own query broke — Supabase error, schema drift, or similar. The real /news freshness state is unknown until this is fixed. Investigate scripts/health-check.mjs Check 1 directly.`
-  );
-}
+// ── Check 1: /news freshness (owner target: alarm after 3 days without any) ──
+// Read through the shared helper: one mail per cause, and the cost-guard mail when the job is paused.
+const newsFresh = await freshnessCheck({
+  read: async () => {
+    const { data, error } = await sb.from('news_articles').select('published_at').not('published_at', 'is', null)
+      .order('published_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.published_at ?? null;
+  },
+  maxAge: NEWS_MAX_DAYS, unitMs: 86_400_000,
+});
+await freshnessAlarm('news', newsFresh, {
+  label: '/news', threshold: { text: `${NEWS_MAX_DAYS} days`, unit: 'days' }, subject: 'stale', pausedWorkflow: 'radar.yml',
+  body: (r) => `Newest article is ${r.state === 'empty' ? 'missing (no articles)' : `${r.age.toFixed(1)} days old`}.\n\nThreshold: ${NEWS_MAX_DAYS} days (news daily when there is real news).`,
+});
 
-// ── Check 2: /guides freshness -- the page /blog now serves (> 14 days = alert) ──
+// ── Check 2: /guides freshness -- the page /blog now serves (owner target: alarm after 9 days) ──
 // Issue #180 (2026-09-24): this used to read blog_posts with .single(). /blog
 // has 308-redirected to /guides since the 2026-08-09 Nav & Content Overhaul
 // (next.config.mjs), and blog_posts was hard-deleted to 0 rows on 2026-09-21
@@ -131,7 +116,7 @@ try {
 // single JSON object", so Check 2 crashed daily from 2026-09-22. It now reads
 // the table /guides actually renders from, uses .maybeSingle(), and treats
 // "no rows at all" as an explicit staleness alert rather than a crash.
-// 14 days = two missed runs of the weekly guide pipeline
+// 9 days = one missed weekly guide run plus a margin (owner target, 25 Dec 2026)
 // (generate-guide-weekly.yml, Thursdays).
 try {
   const { data, error } = await sb
@@ -155,14 +140,14 @@ try {
   } else {
     const ageDays = (Date.now() - new Date(data.published_at).getTime()) / 86_400_000;
     console.log(`[2] /guides (/blog) freshness: last guide ${ageDays.toFixed(1)} days ago (${data.slug})`);
-    await causeAlert(sb, 'guides-stale', ageDays > 14, {
+    await causeAlert(sb, 'guides-stale', ageDays > GUIDE_MAX_DAYS, {
       onFiring: () => sendAlertChecked(
         '⚠️ BOI Health Alert — /guides stale',
-        `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}).\n\nThreshold: 14 days (two missed weekly guide runs). /blog redirects here.\n\nCheck generate-guide-weekly.yml runs and /admin/pending for guide-format drafts.`
+        `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}).\n\nThreshold: ${GUIDE_MAX_DAYS} days (one guide a week). /blog redirects here.\n\nCheck generate-guide-weekly.yml runs and /admin/pending for guide-format drafts.`
       ),
-      onCleared: () => sendAlertChecked('✅ BOI Health — /guides is current again', `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}). The 14-day threshold is met again.`),
+      onCleared: () => sendAlertChecked('✅ BOI Health — /guides is current again', `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}). The ${GUIDE_MAX_DAYS}-day threshold is met again.`),
     });
-    if (ageDays > 14) failures.push('guides-stale');
+    if (ageDays > GUIDE_MAX_DAYS) failures.push('guides-stale');
   }
 } catch (e) {
   console.error('[2] guides freshness check failed:', e.message);
@@ -176,7 +161,7 @@ try {
 // ── Checks 2a and 2b: reviews (newest published review > 10 days) and store prices (newest scrape > 30 hours) ──
 // One single-row read each per nightly run. A failed read is reported as unknown (infra email, alert state
 // left as it was); it is never reported as fine (G14). Stale or empty fires the cause alert once, then clears once.
-async function freshnessAlarm(name, r, { label, threshold, subject, body }) {
+async function freshnessAlarm(name, r, { label, threshold, subject, body, pausedWorkflow }) {
   if (r.state === 'unknown') {
     console.error(`[${name}] freshness check failed: ${r.error ?? 'value is not a date'}`);
     failures.push(`${name}-check-error`);
@@ -188,8 +173,15 @@ async function freshnessAlarm(name, r, { label, threshold, subject, body }) {
   }
   const firing = r.state === 'stale' || r.state === 'empty';
   console.log(`[${name}] ${label} freshness: ${r.state}${r.age == null ? '' : `, newest ${r.age.toFixed(1)} ${threshold.unit} old`}`);
+  // The cost guard's pause is asked only when the value is late and the job has one (then no cause mail goes).
+  const paused = firing && pausedWorkflow
+    ? await pauseStateOf({ workflow: pausedWorkflow, repo: process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india', token: process.env.GITHUB_TOKEN })
+    : null;
+  const plan = alarmPlan({ firing, paused });
   await causeAlert(sb, `${name}-stale`, firing, {
-    onFiring: () => sendAlertChecked(`⚠️ BOI Health Alert — ${label} ${subject}`, body(r)),
+    onFiring: () => plan === 'paused'
+      ? sendAlertChecked(`⚠️ BOI Health Alert — ${label}: cost guard paused collection`, `${label} is late because the cost guard has paused collection. This is not a pipeline fault; no cause mail is sent while the pause lasts.`)
+      : sendAlertChecked(`⚠️ BOI Health Alert — ${label} ${subject}`, body(r)),
     onCleared: () => sendAlertChecked(`✅ BOI Health — ${label} is current again`, `The ${label} freshness limit (${threshold.text}) is met again.`),
   });
   if (firing) failures.push(`${name}-stale`);
@@ -222,6 +214,43 @@ await freshnessAlarm('prices', pricesFresh, {
   label: 'store prices', threshold: { text: '30 hours', unit: 'hours' }, subject: 'prices stale',
   body: (r) => `Newest store price check is ${r.state === 'empty' ? 'missing (no store prices)' : `${r.age.toFixed(1)} hours old`}.\n\nThreshold: ${PRICE_MAX_HOURS} hours (the price job runs daily).\n\nCheck the price job runs.`,
 });
+
+// ── Check 2c: new sets and list prices (owner target: alarm after 9 days) ──
+const newSetsFresh = await freshnessCheck({
+  read: async () => {
+    const { data, error } = await sb.from('sets').select('published_at').not('published_at', 'is', null)
+      .order('published_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.published_at ?? null;
+  },
+  maxAge: NEW_SETS_MAX_DAYS, unitMs: 86_400_000,
+});
+await freshnessAlarm('new-sets', newSetsFresh, {
+  label: 'new sets', threshold: { text: `${NEW_SETS_MAX_DAYS} days`, unit: 'days' }, subject: 'stale',
+  body: (r) => `Newest set added is ${r.state === 'empty' ? 'missing' : `${r.age.toFixed(1)} days old`}.\n\nThreshold: ${NEW_SETS_MAX_DAYS} days.`,
+});
+
+// ── Check 2d: priced rows older than the price limit, as a share of all priced rows (owner target: one mail above 10 percent) ──
+// Counted on rows, not sets (the count is one head request each). A failed count is unknown, never fine.
+{
+  let share;
+  try {
+    const cutoff = new Date(Date.now() - PRICE_MAX_HOURS * 3_600_000).toISOString();
+    const total = await sb.from('store_prices').select('set_id', { count: 'exact', head: true }).not('price_inr', 'is', null);
+    const stale = await sb.from('store_prices').select('set_id', { count: 'exact', head: true }).not('price_inr', 'is', null).lt('scraped_at', cutoff);
+    if (total.error || stale.error) throw new Error((total.error ?? stale.error).message);
+    share = priceShareVerdict({ stale: stale.count, total: total.count });
+  } catch (e) {
+    share = { state: 'unknown', share: null, error: e.message };
+  }
+  console.log(`[2d] priced rows past the price limit: ${share.state}${share.share == null ? '' : ` (${(share.share * 100).toFixed(1)} percent)`}`);
+  await causeAlert(sb, 'priced-share-stale', share.state === 'over', {
+    onFiring: () => sendAlertChecked('⚠️ BOI Health Alert — more than 10 percent of price rows are past the limit',
+      `Share of priced rows older than ${PRICE_MAX_HOURS} hours: ${(share.share * 100).toFixed(1)} percent (rows, not sets).\n\nThreshold: 10 percent. Check the price job.`),
+    onCleared: () => sendAlertChecked('✅ BOI Health — price rows are current again', 'The share of priced rows past the limit is back under 10 percent.'),
+  });
+  if (share.state === 'over') failures.push('priced-share-stale');
+}
 
 // ── Check 3: RADAR pipeline (> 25 hours = alert) ────────────────────────────
 try {
