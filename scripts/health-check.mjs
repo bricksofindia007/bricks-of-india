@@ -218,10 +218,11 @@ await freshnessAlarm('prices', pricesFresh, {
 // ── Check 2c: new sets and list prices (owner target: alarm after 9 days) ──
 const newSetsFresh = await freshnessCheck({
   read: async () => {
-    const { data, error } = await sb.from('sets').select('published_at').not('published_at', 'is', null)
-      .order('published_at', { ascending: false }).limit(1).maybeSingle();
+    // sets has created_at (no published_at in any migration): the newest set added.
+    const { data, error } = await sb.from('sets').select('created_at').not('created_at', 'is', null)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (error) throw error;
-    return data?.published_at ?? null;
+    return data?.created_at ?? null;
   },
   maxAge: NEW_SETS_MAX_DAYS, unitMs: 86_400_000,
 });
@@ -230,26 +231,42 @@ await freshnessAlarm('new-sets', newSetsFresh, {
   body: (r) => `Newest set added is ${r.state === 'empty' ? 'missing' : `${r.age.toFixed(1)} days old`}.\n\nThreshold: ${NEW_SETS_MAX_DAYS} days.`,
 });
 
-// ── Check 2d: priced rows older than the price limit, as a share of all priced rows (owner target: one mail above 10 percent) ──
-// Counted on rows, not sets (the count is one head request each). A failed count is unknown, never fine.
+// ── Check 2d: priced rows older than the site's own bound (48 hours, src/lib/price-freshness.ts PRICE_BOUND_HOURS), as a share ──
+// Counted on enabled shops only (a switched-off shop must not keep this alarm on). Owner target: one mail above 10 percent.
+// An unknown count is a failed check: it is reported as an infra failure and the alarm state is left as it was.
+const PRICED_ROW_BOUND_HOURS = 48; // = PRICE_BOUND_HOURS in src/lib/price-freshness.ts (a test checks the two are equal)
 {
   let share;
   try {
-    const cutoff = new Date(Date.now() - PRICE_MAX_HOURS * 3_600_000).toISOString();
-    const total = await sb.from('store_prices').select('set_id', { count: 'exact', head: true }).not('price_inr', 'is', null);
-    const stale = await sb.from('store_prices').select('set_id', { count: 'exact', head: true }).not('price_inr', 'is', null).lt('scraped_at', cutoff);
+    const enabledRes = await sb.from('stores').select('id').eq('display_enabled', true);
+    if (enabledRes.error) throw new Error(enabledRes.error.message);
+    const enabledIds = (enabledRes.data ?? []).map((r) => r.id);
+    if (enabledIds.length === 0) throw new Error('no enabled stores read');
+    const cutoff = new Date(Date.now() - PRICED_ROW_BOUND_HOURS * 3_600_000).toISOString();
+    const base = () => sb.from('store_prices').select('set_id', { count: 'exact', head: true }).not('price_inr', 'is', null).in('store_id', enabledIds);
+    const total = await base();
+    const stale = await base().lt('scraped_at', cutoff);
     if (total.error || stale.error) throw new Error((total.error ?? stale.error).message);
     share = priceShareVerdict({ stale: stale.count, total: total.count });
   } catch (e) {
     share = { state: 'unknown', share: null, error: e.message };
   }
-  console.log(`[2d] priced rows past the price limit: ${share.state}${share.share == null ? '' : ` (${(share.share * 100).toFixed(1)} percent)`}`);
-  await causeAlert(sb, 'priced-share-stale', share.state === 'over', {
-    onFiring: () => sendAlertChecked('⚠️ BOI Health Alert — more than 10 percent of price rows are past the limit',
-      `Share of priced rows older than ${PRICE_MAX_HOURS} hours: ${(share.share * 100).toFixed(1)} percent (rows, not sets).\n\nThreshold: 10 percent. Check the price job.`),
-    onCleared: () => sendAlertChecked('✅ BOI Health — price rows are current again', 'The share of priced rows past the limit is back under 10 percent.'),
-  });
-  if (share.state === 'over') failures.push('priced-share-stale');
+  if (share.state === 'unknown') {
+    console.error(`[2d] priced-row share check failed: ${share.error ?? 'count is not a number'}`);
+    failures.push('priced-share-check-error');
+    await sendAlert(
+      '🔥 [BOI INFRA FAILURE] — priced-row share check crashed',
+      `The priced-row share read failed (this is not a normal staleness alert): ${share.error ?? 'the count is not a number'}\n\nThe state is left as it was until this is fixed.`,
+    );
+  } else {
+    console.log(`[2d] priced rows older than ${PRICED_ROW_BOUND_HOURS} hours (enabled shops): ${share.state} (${(share.share * 100).toFixed(1)} percent)`);
+    await causeAlert(sb, 'priced-share-stale', share.state === 'over', {
+      onFiring: () => sendAlertChecked('⚠️ BOI Health Alert — more than 10 percent of price rows are past the limit',
+        `Share of priced rows older than ${PRICED_ROW_BOUND_HOURS} hours (enabled shops): ${(share.share * 100).toFixed(1)} percent.\n\nThreshold: 10 percent. Check the price job.`),
+      onCleared: () => sendAlertChecked('✅ BOI Health — price rows are current again', 'The share of priced rows past the limit is back under 10 percent.'),
+    });
+    if (share.state === 'over') failures.push('priced-share-stale');
+  }
 }
 
 // ── Check 3: RADAR pipeline (> 25 hours = alert) ────────────────────────────
