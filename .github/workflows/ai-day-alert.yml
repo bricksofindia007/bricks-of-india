@@ -1,0 +1,33 @@
+name: "Daily limits - mails"
+
+# Reads today's call counts every three hours and sends at most one warn mail and one stop mail per provider (and one for the
+# shared rupee line) per UTC day, through the central alert sender. It refuses nothing; the call guard does that.
+# If the counts cannot be read, the run fails and says so; no mail is sent on a guess.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-limits-mails
+  cancel-in-progress: false
+
+jobs:
+  daily-limits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      BRIEF_EMAIL: ${{ secrets.BRIEF_EMAIL }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+      - name: "Daily limits: read counts, send mails if due"
+        run: node scripts/ci/ai-day-alert.mjs

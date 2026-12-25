@@ -27,6 +27,8 @@ import {
   resolveEgress, takeUnreadableNotice, unreadableNotice, isVideoGeneration,
 } from './lib/quota-unreadable.mjs';
 import { stepGuards, trustedReading } from './lib/guard-notices.mjs';
+import { usesNewsTraffic, fetchUsageReading, newsTrafficDecision, newsJobDecisions, cycleKeyFor, READING_REPO } from './lib/news-traffic.mjs';
+import { appendFileSync as appendSummary } from 'fs';
 import { sendAlert, sendAlertChecked } from './lib/alert.mjs';
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
@@ -105,8 +107,21 @@ async function main() {
     }
   }
 
+  // News restart: radar and generate-drafts answer the traffic question from the private reading.
+  const isNews = usesNewsTraffic(job);
   const fns = { upload: mayUpload, write: mayWriteNonEssential, read: mayReadNonEssential };
-  const decisions = needs.filter((n) => fns[n]).map((n) => [n, fns[n](usage)]);
+  let news = null;
+  let decisions;
+  if (isNews) {
+    const reading = await fetchUsageReading({ token: clean(process.env.BOI_OPS_TOKEN), repo: READING_REPO });
+    news = newsTrafficDecision({ reading, apiCallsNow: usage.apiCallsNow, now });
+    decisions = newsJobDecisions({ needs, usage, news });
+    console.log(`[quota-gate] news traffic: ${news.detail}`);
+    const f = process.env.GITHUB_STEP_SUMMARY;
+    if (f) { try { appendSummary(f, `news traffic: ${news.open ? 'open' : 'closed'}\n`); } catch { /* summary is optional */ } }
+  } else {
+    decisions = needs.filter((n) => fns[n]).map((n) => [n, fns[n](usage)]);
+  }
   const tag = usage.simulated ? ' [SIMULATED READING]' : '';
   console.log(`[quota-gate] ${job} needs ${needs.join(',')}: storage=${usage.storageMb} MB db=${usage.dbMb} MB egress_projected=${Number.isFinite(usage.egressProjectedGb) ? usage.egressProjectedGb.toFixed(2) : usage.egressProjectedGb} GB (egress source: ${resolved.source})${tag}`);
   for (const [n, d] of decisions) console.log(`[quota-gate]   ${n}: ${d.allowed ? 'OK' : 'CLOSED'} (${d.level}) ${d.detail}`);
@@ -121,7 +136,9 @@ async function main() {
   let pending = {};
   let mails = {};
   if (trustedReading(usage, resolved)) {
-    const checked = Object.fromEntries(decisions.map(([n, d]) => [n, {
+    // The news traffic decision never moves the egress guard state, which belongs to the other jobs.
+    const forGuards = isNews ? decisions.filter(([n]) => n !== 'read') : decisions;
+    const checked = Object.fromEntries(forGuards.map(([n, d]) => [n, {
       allowed: d.allowed,
       detail: d.allowed ? undefined : `${d.detail}${d.reason === 'usage-unreadable' ? ` (${usage.error})` : ''}`,
     }]));
@@ -140,6 +157,12 @@ async function main() {
     } catch (e) {
       console.error(`[quota-gate] ${n} guard mail not sent, state kept:`, e?.message ?? e);
     }
+  }
+  // One mail per news stop per cycle; the key keeps a repeat run from sending it again.
+  if (isNews && news && news.reason === 'stop') {
+    const subject = `BOI news paused at the stop line (${job})`;
+    const body = `${job} did not run: database traffic this cycle is at the news stop line. ${news.detail}. The news jobs stay paused until a new reading is written to the private repository.`;
+    await sendAlertChecked(subject, body, { idempotencyKey: `news-stop-${job}-${cycleKeyFor(now)}` }).catch((e) => console.error('[quota-gate] news stop mail not sent:', e?.message ?? e));
   }
   saveState(state);
   if (cleanup) console.log(`[quota-gate] ${cleanup}`);

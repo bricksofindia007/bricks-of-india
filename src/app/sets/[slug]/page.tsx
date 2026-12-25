@@ -39,6 +39,8 @@ import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
 import { hasIndianPrice } from '@/lib/indexing-price';
 import { FootRow } from '@/components/layout/FootRow';
+import { ShareControl } from '@/components/share/ShareControl';
+import { SET_PAGE_TARGET, shareEnabled } from '@/lib/share';
 // Durable-cache guard (2026-07-02): a revalidate must always be set, or
 // rendered pages persist across deploys. 14 days = UNPRICED_SET_REVALIDATE_SECONDS
 // (approved 10 Oct 2026; segment config must be a literal). A priced
@@ -396,7 +398,13 @@ export default async function SetPage(props: Props) {
                   />
                 </div>
               </div>
-              {/* Share */}
+              {/* Share: the set card through the share control (switch on), otherwise the WhatsApp button as before */}
+              {FEATURE_FLAGS.setShareCard && shareEnabled(FEATURE_FLAGS) ? (
+                <ShareControl
+                  target={{ ...SET_PAGE_TARGET, title: set.name, path: `/sets/${canonicalSetSlugFor(set)}` }}
+                  setCard={{ setNumber: set.set_number, name: set.name, imageUrl: set.image_url ?? null }}
+                />
+              ) : (
               <div className="mt-4 flex gap-3">
                 <a
                   href={whatsappShareUrl(waText, shareUrl)}
@@ -410,6 +418,7 @@ export default async function SetPage(props: Props) {
                   Share on WhatsApp
                 </a>
               </div>
+              )}
             </div>
           </div>
 
