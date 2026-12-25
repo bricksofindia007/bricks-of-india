@@ -1,5 +1,5 @@
 // Tests for the database copies dry run (scripts/db-copies-dry-run.mjs). Made-up copies; no database.
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { planCopies, copiesQuery, parseCopies } from './db-copies-dry-run.mjs';
 

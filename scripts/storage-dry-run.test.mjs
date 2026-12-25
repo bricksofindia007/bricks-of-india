@@ -1,5 +1,5 @@
 // Tests for the file storage dry run (scripts/storage-dry-run.mjs). Made-up rows and names; no network, no database.
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { classifyFiles, parseRows, rowsQuery, GROUPS } from './storage-dry-run.mjs';
 
