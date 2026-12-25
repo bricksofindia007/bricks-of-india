@@ -32,4 +32,5 @@ export function checkUnsubscribeToken(token: string | null | undefined, key: str
   return timingSafeEqual(want, got) ? id : null;
 }
 
-export const UNSUB_PAGE = '/newsletter/unsubscribe';
+/** The address that serves the page (GET) and takes the one-tap POST. The header and the mail link both name it. */
+export const UNSUB_PATH = '/api/newsletter/unsubscribe';

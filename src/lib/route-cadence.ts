@@ -82,6 +82,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/q/[n]': DYNAMIC,
   '/api/img': DYNAMIC,
   '/api/saved-sets': DYNAMIC,
+  '/api/newsletter/unsubscribe': DYNAMIC,
   '/api/last-seen-prices': DYNAMIC,
   '/my': STATIC,
   '/api/sets/search': DYNAMIC,

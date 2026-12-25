@@ -1,7 +1,7 @@
 'use server';
 
 import { createServerClient } from '@/lib/supabase';
-import { makeUnsubscribeToken, UNSUB_PAGE } from '@/lib/newsletter-unsubscribe';
+import { makeUnsubscribeToken, UNSUB_PATH, UNSUB_KEY_NAME } from '@/lib/newsletter-unsubscribe';
 import { Resend } from 'resend';
 
 export async function subscribeNewsletter(email: string): Promise<{ ok: boolean; duplicate?: boolean }> {
@@ -28,7 +28,8 @@ export async function subscribeNewsletter(email: string): Promise<{ ok: boolean;
       const resend = new Resend(process.env.RESEND_API_KEY);
       // One-tap unsubscribe: the link in the mail and the two list headers. No link when the key is not provisioned.
       const unsubToken = row?.id ? makeUnsubscribeToken(row.id) : null;
-      const unsubUrl = unsubToken ? `https://bricksofindia.com${UNSUB_PAGE}?t=${unsubToken}` : null;
+      if (row?.id && !unsubToken) console.error(`[newsletter] unsubscribe link not sent: ${UNSUB_KEY_NAME} is not set`);
+      const unsubUrl = unsubToken ? `https://bricksofindia.com${UNSUB_PATH}?t=${unsubToken}` : null;
       console.log('[newsletter] sending confirmation');
       const { error: mailErr } = await resend.emails.send({
         from: 'Bricks of India <abhinav@bricksofindia.com>',
@@ -50,7 +51,7 @@ export async function subscribeNewsletter(email: string): Promise<{ ok: boolean;
           "On that bombshell,",
           "Abhinav",
           "Bricks of India — https://bricksofindia.com",
-          ...(unsubUrl ? ["", `Leave the list in one press: ${unsubUrl}`] : []),
+          ...(unsubUrl ? ["", `Wallet had enough? Unsubscribe in one tap: ${unsubUrl}`] : []),
         ].join('\n'),
         html: `
 <!DOCTYPE html>
@@ -78,7 +79,7 @@ export async function subscribeNewsletter(email: string): Promise<{ ok: boolean;
   <p style="font-size:13px;color:#6b7280;margin-top:32px;">
     Prices from Toycra and LEGO.in, all in one place. We check prices daily.<br>
     <a href="https://bricksofindia.com/legal/privacy" style="color:#6b7280;">Privacy Policy</a> ·
-    You subscribed at <a href="https://bricksofindia.com" style="color:#6b7280;">bricksofindia.com</a>${unsubUrl ? ` · <a href="${unsubUrl}" style="color:#6b7280;">Leave the list in one press</a>` : ''}
+    You subscribed at <a href="https://bricksofindia.com" style="color:#6b7280;">bricksofindia.com</a>${unsubUrl ? ` · <a href="${unsubUrl}" style="color:#6b7280;">Wallet had enough? Unsubscribe in one tap</a>` : ''}
   </p>
 
   <p style="font-size:13px;color:#6b7280;">
