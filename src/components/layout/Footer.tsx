@@ -55,6 +55,8 @@ const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
       { href: '/legal/terms', label: 'Terms' },
       { href: '/legal/affiliate-disclosure', label: 'Affiliate disclosure' },
       { href: '/legal/disclaimer', label: 'Disclaimer' },
+      ...(FEATURE_FLAGS.ageRulePage ? [{ href: '/legal/age-rule', label: 'Age rule' }] : []),
+      ...(FEATURE_FLAGS.dataDeletionPage ? [{ href: '/legal/data-deletion', label: 'Delete your BOI account' }] : []),
     ],
   },
 ];

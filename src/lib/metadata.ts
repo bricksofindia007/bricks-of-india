@@ -24,7 +24,7 @@ import type { Metadata } from 'next';
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://bricksofindia.com').replace(/\/$/, '');
 export const SITE_NAME = 'Bricks of India';
 export const DEFAULT_OG_IMAGE = {
-  url: '/assets/og-image.jpg',
+  url: '/assets/share-default.jpg',
   width: 1200,
   height: 630,
   alt: 'Bricks of India — LEGO Price Comparison India',

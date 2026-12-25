@@ -67,12 +67,12 @@ const EMPTY: HomeCopy = {
 export async function loadHomeCopy(): Promise<{ value: HomeCopy; storable: boolean }> {
   const [reviewsRes, newsRes, guidesRes, featuredRes, setsCountRes, newsCountRes, reviewsCountRes, cmfCountRes] = await Promise.allSettled([
     supabase.from('reviews').select(REVIEW_CARD_COLS).not('published_at', 'is', null).order('published_at', { ascending: false }).limit(3),
-    supabase.from('news_articles').select(NEWS_CARD_COLS).order('published_at', { ascending: false }).limit(3),
+    supabase.from('news_articles').select(NEWS_CARD_COLS).eq('not_listed', false).order('published_at', { ascending: false }).limit(3),
     // The guide card's reading time is computed from the text here, so the text is read (the card gets only the time).
     supabase.from('guides').select('slug, title, category, excerpt, content, featured_image_url, published_at').order('published_at', { ascending: false }).limit(3),
     supabase.from('featured_videos').select('youtube_video_id, title').eq('is_active', true).order('display_order', { ascending: true }).limit(3),
     supabase.from('sets').select('*', { count: 'exact', head: true }),
-    supabase.from('news_articles').select('id', { count: 'exact', head: true }),
+    supabase.from('news_articles').select('id', { count: 'exact', head: true }).eq('not_listed', false),
     supabase.from('reviews').select('id', { count: 'exact', head: true }),
     // #379: same table /minifig-hq renders (every cmf_figures row).
     supabase.from('cmf_figures').select('*', { count: 'exact', head: true }),

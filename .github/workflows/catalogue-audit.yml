@@ -63,21 +63,7 @@ jobs:
           BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
         run: |
           bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check live search endpoint" <<'QUIET'
-          F=$(mktemp)
-          CODE=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o "$F" -w '%{http_code}' --max-time 30 "https://bricksofindia.com/api/sets/search?q=Concorde") || true
-          case "$CODE" in
-            200) ;;
-            000|"") echo "UNVERIFIED: /api/sets/search?q=Concorde could not be reached from the runner"; exit 1 ;;
-            403) echo "UNVERIFIED: /api/sets/search?q=Concorde returned HTTP 403 to the runner (not an answer from the site)"; exit 1 ;;
-            *) echo "FAIL: /api/sets/search?q=Concorde returned HTTP $CODE, expected 200"; exit 1 ;;
-          esac
-          RESULT=$(cat "$F")
-          COUNT=$(echo "$RESULT" | node -e "let d=''; process.stdin.on('data',c=>d+=c).on('end',()=>{ try { const j=JSON.parse(d); console.log(j.total??0); } catch(e) { console.log(0); } })")
-          echo "Search for Concorde: $COUNT results"
-          if [ "$COUNT" -eq "0" ]; then
-            echo "FAIL: /api/sets/search?q=Concorde returned 0 results"
-            exit 1
-          fi
+          bash "$GITHUB_WORKSPACE/scripts/ci/catalogue-search-check.sh" "https://bricksofindia.com/api/sets/search?q=Concorde"
           QUIET
 
       - name: Check /compare page renders sets (no 'Nothing found')

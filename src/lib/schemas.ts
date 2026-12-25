@@ -103,14 +103,13 @@ export function buildItemListSchema(
     name,
     numberOfItems: total,
     itemListElement: items.map((item, i) => {
-      const product: Record<string, unknown> = {
-        '@type': 'Product',
-        name: item.name,
-        productID: item.set_number,
-        brand: { '@type': 'Brand', name: 'LEGO' },
-      };
+      const priced = !!(item.bestPrice && item.bestPrice.price_inr > 0);
+      // Only a set with a shop price is a product (Google needs an offer or a review on a product); other sets are plain things.
+      const product: Record<string, unknown> = priced
+        ? { '@type': 'Product', name: item.name, productID: item.set_number, brand: { '@type': 'Brand', name: 'LEGO' } }
+        : { '@type': 'Thing', name: item.name };
       if (item.image_url) product.image = item.image_url;
-      if (item.bestPrice && item.bestPrice.price_inr > 0) {
+      if (priced && item.bestPrice) {
         product.offers = {
           '@type': 'Offer',
           price: item.bestPrice.price_inr,

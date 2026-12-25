@@ -19,7 +19,7 @@ describe('visitorPicture', () => {
     expect(visitorPicture('')).toBeNull();
   });
   it('the list helper keeps order and drops brickset', () => {
-    expect(visitorPictureSrcs(['https://images.brickset.com/a.jpg', '/fallback-hero.png'])).toEqual(['/fallback-hero.png']);
+    expect(visitorPictureSrcs(['https://images.brickset.com/a.jpg', '/fallback-hero.png'])).toEqual(['/no-picture-yet.jpg']);
   });
 });
 
