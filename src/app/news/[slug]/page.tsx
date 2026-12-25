@@ -68,6 +68,7 @@ const loadNewsPage = storedCache(async (slug: string) => {
     : `category.eq.${article.category}`;
   const relatedRows = must(await supabase.from('news_articles')
     .select('id, slug, title, category, excerpt, hero_image, published_at, set_number')
+    .eq('not_listed', false)
     .not('published_at', 'is', null)
     .or(orFilter)
     .neq('slug', slug)
@@ -80,7 +81,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
   const { article } = await loadNewsPage(params.slug);
   if (!article) return { title: 'Article Not Found' };
-  return buildMetadata({
+  const meta = buildMetadata({
     title: article.seo_title || article.title,
     description: article.seo_description || article.excerpt,
     path: `/news/${params.slug}`,
@@ -89,6 +90,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     ogDescription: article.excerpt,
     ogType: 'article',
   });
+  // Old news kept at its address: open, but not indexed.
+  return article.not_listed === true ? { ...meta, robots: { index: false, follow: true } } : meta;
 }
 
 export default async function NewsArticlePage(props: Props) {

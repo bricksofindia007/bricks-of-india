@@ -155,6 +155,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // News articles
   // Read a page at a time: a request returns at most 1,000 rows (24 Dec 2026).
   const news = await readAllRows<any>((from, to) => supabase.from('news_articles').select('slug, published_at')
+    .eq('not_listed', false)
     .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const newsPages = (news || []).map((n: any) => ({
     url: `${base}/news/${n.slug}`,

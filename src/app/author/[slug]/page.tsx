@@ -38,6 +38,7 @@ const loadAuthor = storedCache(async (slug: string): Promise<AuthorRow | null> =
 const loadAuthorNews = storedCache(async () => {
   const data = must(await supabase.from('news_articles')
     .select('slug, title, published_at')
+    .eq('not_listed', false)
     .not('published_at', 'is', null)
     .order('published_at', { ascending: false })
     .limit(10));
