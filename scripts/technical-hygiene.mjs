@@ -31,7 +31,7 @@
  *  10.  Homepage         — reviews alias · deals price coverage
  *  11.  PageCoverage     — /deals · /themes · /themes/technic · /compare ·
  *                          /blog · /opinion · /community · /lab/which-set ·
- *                          /lab/deals · /lab/budget-calculator · /lab/heat-map
+ *                          /lab/budget-calculator · /lab/heat-map
  *  12.  ExtDependencies  — Rebrickable API · Brickset API · 3 Shopify stores ·
  *                          D3/TopoJSON/India map CDNs · GH_DISPATCH_TOKEN ·
  *                          IG_ACCESS_TOKEN expiry
@@ -168,7 +168,6 @@ const ROUTES = [
   '/lab/retiring-soon',
   '/minifig-hq',
   '/lab/price-drops',
-  '/lab/deals',
   '/lab/which-set',
   '/lab/heat-map',
   '/themes/technic',
@@ -1088,7 +1087,6 @@ const PAGE_CHECKS = [
   { route: '/opinion',            contains: null,             label: 'opinion loads'        },
   { route: '/community',          contains: null,             label: 'community loads'      },
   { route: '/lab/which-set',      contains: 'question',       label: 'quiz form'            },
-  { route: '/lab/deals',          contains: '₹',              label: 'lab/deals ₹ data'    },
   { route: '/lab/budget-calculator', contains: 'budget',      label: 'budget input'         },
   { route: '/lab/heat-map',       contains: null,             label: 'heat-map loads'       },
 ];

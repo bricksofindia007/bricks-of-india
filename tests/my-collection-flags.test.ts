@@ -10,14 +10,14 @@ const root = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
 describe('My Collection flags', () => {
-  it('hearts on for guests (release 2), My Collection page off', () => {
+  it('hearts on for guests (release 2), My Collection page on', () => {
     expect(FEATURE_FLAGS.myCollectionHearts).toBe(true);
-    expect(FEATURE_FLAGS.myCollectionPage).toBe(false);
+    expect(FEATURE_FLAGS.myCollectionPage).toBe(true);
   });
-  it('the Python flag file agrees (hearts on, page off)', () => {
+  it('the Python flag file agrees (hearts on, page on)', () => {
     const py = read('config/feature_flags.py');
     expect(py).toMatch(/"my_collection_hearts": True/);
-    expect(py).toMatch(/"my_collection_page": False/);
+    expect(py).toMatch(/"my_collection_page": True/);
   });
 });
 
