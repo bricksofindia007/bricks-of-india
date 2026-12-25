@@ -1,6 +1,5 @@
 // Stale admin sign-in attempt rows: the rule, the dry run, and that a blocked row is never removed by age.
 import { describe, it, expect } from 'vitest';
-// @ts-expect-error plain .mjs helper without types
 import { staleLoginAttemptsFilter, purgeLoginAttempts, LOGIN_ATTEMPT_DAYS } from '../scripts/lib/login-attempts-cleanup.mjs';
 
 const NOW = Date.parse('2026-12-25T12:00:00Z');
