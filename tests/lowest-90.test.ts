@@ -115,12 +115,26 @@ describe('the tag: the five faults of the review', () => {
     expect(lowestTagsFor(hist, st, NOW)).toEqual(['off-shop']);
     expect(lowestTagsFor(hist, st, NOW, new Set(['lego']))).toEqual(['lego']);
   });
-  it('a change row without a price is dropped: the old price runs on, and the tag holds', () => {
+  it('a change row without a price ends the old price: 50 priced days, not 90, so no tag', () => {
+    // priced from the window start until 40 days ago; then a row without a price (the shop stopped listing); the current scrape still shows 1000
+    const WS = NOW - 90 * D;
+    const shops = {
+      a: {
+        changes: [
+          { at: WS - D, price: 1000, inStock: true },
+          { at: NOW - 40 * D, price: null, inStock: null },
+        ],
+        current: { price: 1000, inStock: true, scrapedAt: NOW - 3600_000 },
+      },
+    };
+    expect(lowestInNinetyDays(shops, NOW)).toEqual([]);
+  });
+  it('a change row without a price: the 80 priced days before it still count, and the tag can hold', () => {
     const hist = [
       { store_id: 'lego', price_inr: 1000, in_stock: true, recorded_at: iso(NOW - 120 * D) },
       { store_id: 'lego', price_inr: null, in_stock: true, recorded_at: iso(NOW - 10 * D) },
     ];
-    expect(lowestTagsFor(hist, stores, NOW)).toEqual(['lego']);
+    expect(lowestTagsFor(hist, [{ store_id: 'lego', price_inr: 1000, in_stock: true, scraped_at: iso(NOW - 3600_000) }], NOW)).toEqual(['lego']);
   });
   it('the badge sits inside the freshness check and the storage key is not doubled', () => {
     const page = readFileSync('src/app/sets/[slug]/page.tsx', 'utf8');

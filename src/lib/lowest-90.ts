@@ -19,29 +19,33 @@ export type ShopHistory = { changes: ChangeRow[]; current: CurrentRow | null };
 
 type Seg = { from: number; to: number; price: number; inStock: boolean | null };
 
-/** The priced segments of one shop inside the window, from its change rows and its current row. */
+/**
+ * The priced segments of one shop inside the window, from its change rows and its current row.
+ * A change row without a price means the shop stopped listing the set there: the old price ends at that row.
+ */
 function segmentsOf(h: ShopHistory, start: number, now: number): Seg[] {
-  const rows = [...h.changes].filter((r) => Number.isFinite(r.at) && r.at <= now).sort((a, b) => a.at - b.at);
-  const priced = rows.filter((r) => r.price != null) as (ChangeRow & { price: number })[];
-  if (priced.length === 0) return [];
-  const last = priced[priced.length - 1];
+  const changes = [...h.changes].filter((r) => Number.isFinite(r.at) && r.at <= now).sort((a, b) => a.at - b.at);
+  if (changes.length === 0) return [];
+  const lastRow = changes[changes.length - 1];
   const cur = h.current;
   const fresh = !!cur && now - cur.scrapedAt <= STALE_MS;
-  const curMatches = !!cur && fresh && cur.price != null && cur.price === last.price;
-  const trailingEnd = curMatches ? now : last.at;
+  const curMatches = lastRow.price != null && !!cur && fresh && cur.price != null && cur.price === lastRow.price;
+  const trailingEnd = curMatches ? now : lastRow.at;
 
-  // The baseline: the last change at or before the window start.
-  const points: { at: number; price: number; inStock: boolean | null }[] = [];
-  let baseline: (ChangeRow & { price: number }) | null = null;
-  for (const r of priced) if (r.at <= start) baseline = r;
+  // The baseline: the last change at or before the window start (its price may be null: then nothing is priced from the start).
+  const points: { at: number; price: number | null; inStock: boolean | null }[] = [];
+  let baseline: ChangeRow | null = null;
+  for (const r of changes) if (r.at <= start) baseline = r;
   if (baseline) points.push({ at: start, price: baseline.price, inStock: baseline.inStock });
-  for (const r of priced) if (r.at > start) points.push({ at: r.at, price: r.price, inStock: r.inStock });
+  for (const r of changes) if (r.at > start) points.push({ at: r.at, price: r.price, inStock: r.inStock });
 
   const segs: Seg[] = [];
   for (let i = 0; i < points.length; i++) {
+    const price = points[i].price;
+    if (price == null) continue;
     const to = i + 1 < points.length ? points[i + 1].at : trailingEnd;
     const from = Math.max(points[i].at, start);
-    if (to > from) segs.push({ from, to, price: points[i].price, inStock: points[i].inStock });
+    if (to > from) segs.push({ from, to, price, inStock: points[i].inStock });
   }
   return segs;
 }
@@ -97,7 +101,7 @@ export function historyIsWhole(rows: { recorded_at: string }[], nowMs: number): 
 /**
  * Pure. Rows as the database holds them (price_history: store_id, price_inr, in_stock, recorded_at; store_prices:
  * store_id, price_inr, in_stock, scraped_at) to the store ids that carry the tag. Only enabled shops count, on both sides.
- * A change row without a price is dropped, so the old price runs on.
+ * A change row without a price ends the old price there: the shop stopped listing the set.
  */
 export function lowestTagsFor(
   historyRows: { store_id: string; price_inr: number | string | null; in_stock: boolean | null; recorded_at: string }[],
@@ -112,9 +116,7 @@ export function lowestTagsFor(
   const slot = (id: string): ShopHistory => (shops[id] ??= { changes: [], current: null });
   for (const r of historyRows) {
     if (!on(r.store_id)) continue;
-    const price = num(r.price_inr);
-    if (price == null) continue;
-    slot(r.store_id).changes.push({ at: Date.parse(r.recorded_at), price, inStock: r.in_stock });
+    slot(r.store_id).changes.push({ at: Date.parse(r.recorded_at), price: num(r.price_inr), inStock: r.in_stock });
   }
   for (const r of storeRows) {
     if (!on(r.store_id)) continue;
