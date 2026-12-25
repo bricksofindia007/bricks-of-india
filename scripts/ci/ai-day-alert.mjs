@@ -85,11 +85,11 @@ async function main() {
   const alerts = dayAlerts(rows, day);
   for (const a of alerts) {
     const r = await sendAlertChecked(a.subject, a.body, { idempotencyKey: a.key });
-    console.log(`[ai-day-alert] ${a.key}: ${r === 'already-sent' ? 'already sent today' : r ? 'sent' : 'not sent (test mode or not from main)'}`);
+    console.log(`[daily-limits] a ${a.level} mail: ${r === 'already-sent' ? 'already sent today' : r ? 'sent' : 'not sent (test mode or not from main)'}`);
   }
-  console.log(`[ai-day-alert] ${day}: ${rows.length} model row(s) read; ${alerts.length} level(s) at warn or stop`);
+  console.log(`[daily-limits] ${day}: ${rows.length} row(s) read; ${alerts.length} level(s) at warn or stop`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((e) => { console.error(`[ai-day-alert] FAILED: ${e.message}. No mail was sent on a guess.`); process.exitCode = 1; });
+  main().catch((e) => { console.error(`[daily-limits] FAILED: ${e.message}. No mail was sent on a guess.`); process.exitCode = 1; });
 }
