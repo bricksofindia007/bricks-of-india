@@ -1,5 +1,5 @@
 // Inactive-account dates for the retention job (design in logs/evidence/2026-10-25/t2-1114-items.md, section 4).
-// Pure date logic only. Nothing calls this yet: the account tables are not on main, so the job is not wired.
+// Pure date logic only. The account tables are in production (do not run them again). The job is not wired yet: it runs only behind the sign-in switch, which is off.
 // Activity is a real sign-in or a change to the collection or wishlist. A click on a warning email is not activity.
 // Months are calendar months in UTC, and a day past the end of a shorter month is clamped to its last day.
 

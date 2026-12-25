@@ -16,7 +16,7 @@ describe('approved wording is exact', () => {
   });
   it('deletion heading and body', () => {
     expect(DELETION_COPY.heading).toBe('Delete your BOI account');
-    expect(DELETION_COPY.body).toBe('Changed your mind? No hard feelings, and no guilt trips. We keep it quick. What gets deleted: your account, your Collection, your Wishlist, your price alerts, and your email address from our sign-in records. How: sign in, open My BOI, choose Delete my account, and confirm with the code we email you. Done within 30 days. Can’t sign in? To delete your account or data, use our contact page and choose ‘Privacy request’. Copies held only as safety backups are removed within 13 months. Newsletter only? The unsubscribe link in any email takes you off the list straight away.');
+    expect(DELETION_COPY.body).toBe('Changed your mind? No hard feelings, and no guilt trips. We keep it quick. What gets deleted: your account, your Collection, your Wishlist, and your email address from our sign-in records. How: sign in, open My BOI, choose Delete my account, and confirm with the code we email you. Done within 30 days. Can’t sign in? To delete your account or data, use our contact page and choose ‘Privacy request’. Copies held only as safety backups are removed within 13 months. Newsletter only? The unsubscribe link in any email takes you off the list straight away.');
   });
   it('no bracketed field is left: all three gaps are filled (18 and 23 Oct approvals)', () => {
     expect(placeholdersIn(DELETION_COPY.body)).toEqual([]);
@@ -74,5 +74,17 @@ describe('pages render the approved text', () => {
       expect(src).not.toContain('Copy pending');
       expect(src).not.toContain('not built');
     }
+  });
+});
+
+describe('deletion words name only what exists', () => {
+  it('the deletion copy does not name price alerts', () => {
+    expect(DELETION_COPY.body.toLowerCase()).not.toContain('price alert');
+  });
+  it('the retention header says the tables are in production and the job is behind the switch', () => {
+    const src = readFileSync('src/lib/account-retention.ts', 'utf8');
+    expect(src).not.toContain('not on main');
+    expect(src).toContain('in production');
+    expect(src).toContain('sign-in switch');
   });
 });
