@@ -11,6 +11,8 @@
  */
 
 export const FEATURE_FLAGS = {
+  // "Lowest in 90 days" on a shop's price (src/lib/lowest-90.ts). Off: not shown anywhere. Added 25 Dec 2026.
+  lowestIn90Days: false,
   // Short links /v/<n> and /q/<n> (video captions): on, they go to the set page with the UTM tags. Off (an emergency brake only):
   // both send the visitor to the home page with the same tags and do no lookup. A click writes no row either way. Added 25 Dec 2026.
   shortLinksEnabled: true,
