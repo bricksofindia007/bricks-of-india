@@ -58,3 +58,10 @@ describe('the weekly walk: the table and the mail', () => {
     expect(requestBudget()).toBe(660);
   });
 });
+
+describe('the weekly walk: header and footer links are not read', () => {
+  it('a link in the header or footer is left out; a link in the page body is kept', () => {
+    const html = '<header><a href="/menu-a">m</a></header><main><a href="/body-a">b</a></main><footer><a href="/foot">f</a></footer>';
+    expect(internalLinks(html, 10)).toEqual(['/body-a']);
+  });
+});

@@ -19,11 +19,16 @@ const WEEK = Number(opt('--week', isoWeek(new Date())));
 const FIXED = ['/', '/sets', '/deals', '/themes', '/reviews', '/news', '/guides', '/compare', '/lab', '/minifig-hq', '/upcoming-sets', '/about', '/contact', '/corrections', '/community', '/precision'];
 
 let requests = 0;
+// Each address is read once per run: the first read is kept, and every later mention reuses it.
+const seen = new Map();
 async function get(path) {
+  if (seen.has(path)) return seen.get(path);
   requests += 1;
   const res = await fetch(BASE + path, { redirect: 'manual', headers: HEADERS, signal: AbortSignal.timeout(15_000) });
   const text = res.status === 200 ? await res.text() : '';
-  return { status: res.status, text };
+  const got = { status: res.status, text };
+  seen.set(path, got);
+  return got;
 }
 
 const sm = await get('/sitemap.xml');
@@ -43,7 +48,7 @@ for (const path of pages) {
   rows.push({ path, status: page.status, problems: pageProblems({ status: page.status, html: page.text, linkStatuses }) });
 }
 
-const table = `# Weekly walk, week ${WEEK}\n\n${walkTable(rows)}\n\nRequests made: ${requests} (at most ${requestBudget(pages.length)}).\n`;
+const table = `# Weekly walk, week ${WEEK}\n\n${walkTable(rows)}\n\nRequests made: ${requests} (each address read once per run; at most ${requestBudget(pages.length)}; header and footer links are not read).\n`;
 writeFileSync(OUT, table);
 console.log(table);
 

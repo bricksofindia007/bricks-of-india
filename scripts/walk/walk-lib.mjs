@@ -16,10 +16,14 @@ export function pickPages(fixed, sitemapPaths, week, n = WALK_PAGES_PER_WEEK) {
   return [...fixedList, ...picked];
 }
 
-/** The page's own links inside our site (paths starting with a single slash), unique, capped. */
+/**
+ * The page's own links inside our site (paths starting with a single slash), unique, capped. Header and footer links are
+ * left out: they are the same on every page, so reading them would read the same few addresses sixty times a week.
+ */
 export function internalLinks(html, cap = LINKS_PER_PAGE) {
+  const body = String(html).replace(/<header\b[\s\S]*?<\/header>/gi, '').replace(/<footer\b[\s\S]*?<\/footer>/gi, '');
   const out = new Set();
-  for (const m of html.matchAll(/<a[^>]+href="(\/[^"]*)"/g)) {
+  for (const m of body.matchAll(/<a[^>]+href="(\/[^"]*)"/g)) {
     const p = m[1].split(/[#?]/)[0];
     if (p && !p.startsWith('//')) out.add(p);
     if (out.size >= cap) break;
