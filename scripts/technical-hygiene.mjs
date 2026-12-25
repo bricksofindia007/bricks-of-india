@@ -1688,7 +1688,7 @@ try {
   }
 } catch (e) { alertFail('Performance', `Gemini queue check error: ${e.message.slice(0, 80)}`); }
 
-// Switched off (order 56 amendment 7, A3): a social job GitHub reports as not active is posting on hold on purpose. It is not
+// Switched off: a social job GitHub reports as not active is posting on hold on purpose. It is not
 // alarmed on; this report names it once, with its state and the date GitHub gives for the last change.
 async function readWorkflowState(file) {
   try {
