@@ -38,91 +38,11 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        # The check is a script in the repository (scripts/ci/workflow-freshness.mjs), tested on its own. A workflow the
+        # GitHub switch reports as off is named, not called stale.
         run: |
-          node -e '
-            const { execSync } = require("child_process");
-            const repo = process.env.GITHUB_REPOSITORY;
-            // Jobs the quota guard is holding (its state file, read only): these are not reported as stale.
-            let held = [];
-            try { held = Object.values(JSON.parse(require("fs").readFileSync(".quota-state/state.json", "utf8")).guards ?? {}).flatMap((g) => Object.keys(g?.held ?? {})); } catch { /* no state: nothing held */ }
-
-            // filename -> [expected interval hours, alert multiple]. Interval
-            // read directly off each workflow'"'"'s own cron schedule; multiple
-            // is slack before alerting (avoids false alarms from ordinary
-            // scheduling jitter or a workflow that legitimately skips a run
-            // via an internal gate, e.g. ig-token-refresh'"'"'s 45-day timer --
-            // which is deliberately NOT on this list for that reason).
-            const WATCHLIST = {
-              "technical-hygiene.yml":      [7 * 24, 2],
-              "catalogue-audit.yml":        [7 * 24, 2],
-              "code-audit.yml":             [7 * 24, 2],
-              "health-check.yml":           [24, 2],
-              // Weekly schedule (Monday 06:30 UTC, 12:00 IST). It was listed as daily, which alerted every week.
-              // 192 hours (one week plus one day), the same limit the health check uses.
-              "social-automation.yml":      [7 * 24 + 24, 1],
-              // Prices are scraped once a day (03:00 UTC). The threshold is 26 hours, the same window the site uses for a fresh price.
-              "scrape-prices.yml":          [26, 1],
-              "generate-drafts.yml":        [24, 2],
-              "generate-guide-weekly.yml":  [7 * 24, 2],
-              "radar.yml":                  [24, 2],
-              "model-canary.yml":           [24, 2],
-              "snapshot-prices.yml":        [24, 2],
-              "retiring-soon.yml":          [7 * 24, 2],
-              "reviews-weekly-refresh.yml": [7 * 24, 2],
-              "sync-catalogue.yml":         [7 * 24, 2],
-              "retention-cleanup.yml":      [7 * 24, 2],
-            };
-
-            // Paused on purpose: these workflows are reported in the log, not alerted, until they resume.
-            // Both resume after the 16 Nov 2026 catalogue run. Remove an entry when its workflow resumes.
-            const PAUSED = {
-              "retiring-soon.yml": "paused 4 Oct 2026 (egress freeze); resumes after the 16 Nov 2026 catalogue run",
-              "sync-catalogue.yml": "paused 4 Oct 2026 (egress freeze); resumes after the 16 Nov 2026 catalogue run",
-            };
-
-            const stale = [];
-            const errors = [];
-            for (const [file, [hours, mult]] of Object.entries(WATCHLIST)) {
-              if (held.includes(file.replace(/\.yml$/, ""))) {
-                console.log(`  HELD by the quota guard (not alerted): ${file}`);
-                continue;
-              }
-              if (PAUSED[file]) {
-                console.log(`  PAUSED (not alerted): ${file} -- ${PAUSED[file]}`);
-                continue;
-              }
-              try {
-                const out = execSync(
-                  `gh api "repos/${repo}/actions/workflows/${file}/runs?per_page=1&status=completed"`,
-                  { encoding: "utf8" }
-                );
-                const runs = JSON.parse(out).workflow_runs || [];
-                if (runs.length === 0) {
-                  stale.push({ file, reason: "no completed runs found at all" });
-                  continue;
-                }
-                const lastRun = new Date(runs[0].created_at);
-                const ageHours = (Date.now() - lastRun.getTime()) / 3600000;
-                const thresholdHours = hours * mult;
-                if (ageHours > thresholdHours) {
-                  stale.push({
-                    file,
-                    reason: `last run ${ageHours.toFixed(1)}h ago, expected within ~${thresholdHours}h (${hours}h interval x${mult})`,
-                    lastRun: runs[0].created_at,
-                  });
-                }
-              } catch (e) {
-                errors.push({ file, error: e.message.slice(0, 200) });
-              }
-            }
-
-            const fs = require("fs");
-            fs.writeFileSync("/tmp/stale.json", JSON.stringify(stale));
-            fs.writeFileSync("/tmp/errors.json", JSON.stringify(errors));
-            console.log(`Checked ${Object.keys(WATCHLIST).length} workflows: ${stale.length} stale, ${errors.length} check errors.`);
-            for (const s of stale) console.log(`  STALE: ${s.file} -- ${s.reason}`);
-            for (const e of errors) console.log(`  ERROR checking ${e.file}: ${e.error}`);
-          '
+          node scripts/ci/workflow-freshness.mjs
           echo "stale_count=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/stale.json")).length)')" >> "$GITHUB_OUTPUT"
 
       - name: Send email alert (Resend)
@@ -136,11 +56,13 @@ jobs:
               const apiKey = process.env.RESEND_API_KEY.split(String.fromCharCode(65279)).join("").trim();
               const stale = JSON.parse(require("fs").readFileSync("/tmp/stale.json"));
               const errors = JSON.parse(require("fs").readFileSync("/tmp/errors.json"));
+              const off = JSON.parse(require("fs").readFileSync("/tmp/off.json"));
               const lines = [
                 `${stale.length} watched workflow(s) have gone stale -- no recent run within their expected interval.`,
                 "",
                 ...stale.map((s) => `- ${s.file}: ${s.reason}`),
                 ...(errors.length ? ["", `${errors.length} workflow(s) could not be checked:`, ...errors.map((e) => `- ${e.file}: ${e.error}`)] : []),
+                ...(off.length ? ["", `Switched off, not checked for freshness: ${off.map((o) => `${o.file} (${o.state}${o.since ? " since " + o.since.slice(0, 10) : ""})`).join("; ")}.`] : []),
                 "",
                 "Check: https://github.com/'"$GITHUB_REPOSITORY"'/actions",
               ];

@@ -18,7 +18,7 @@ export function NewsletterSignup() {
       const result = await subscribeNewsletter(email.trim());
       if (!result.ok) throw new Error('subscribe failed');
       setStatus('success');
-      if (!result.duplicate) trackEvent('submit_newsletter_signup', { page_type: 'other' });
+      if (!result.duplicate) trackEvent('submit_newsletter_signup', { page_type: 'home' });
       setMessage(result.duplicate ? "Already subscribed — you're ahead of the curve." : "You're in. Your wallet has been warned.");
       setEmail('');
     } catch {

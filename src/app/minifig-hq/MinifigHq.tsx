@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { visitorPicture } from '@/lib/visitor-pictures';
+import { tabLabel } from '@/lib/cmf-labels';
 import type { SeriesData, FigureData } from './page';
 import { abhinav12Price } from '@/lib/abhinav12';
 
@@ -12,13 +13,6 @@ function fmtInr(n: number) {
 }
 
 // "Series 28 Minifigures" → "Series 28"  |  "Collectible Minifigures" → "Classic"
-function shortLabel(theme: string): string {
-  return theme.replace(' Minifigures', '').replace('Collectible', 'Classic');
-}
-
-function tabLabel(s: SeriesData): string {
-  return `${shortLabel(s.theme)} (${s.year})`;
-}
 
 /** Enlarge-on-click lightbox — larger image, name, figure number. Closes
  * on backdrop click, close button, or Escape. Pure presentation, no

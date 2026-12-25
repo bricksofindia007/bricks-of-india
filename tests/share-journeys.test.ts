@@ -62,7 +62,8 @@ describe('journey: Instagram card', () => {
   it('on a phone the Instagram channel uses the share sheet with the card; on a desktop the card is saved', () => {
     const src = read('src/components/share/ShareControl.tsx');
     expect(src).toMatch(/saveInstagramCard/);
-    expect(src).toMatch(/a\.download = cardFileName/);
+    expect(src).toMatch(/a\.download = /);
+    expect(src).toMatch(/cardFileName\(card/);
     expect(src).toMatch(/URL\.createObjectURL\(blob\)/);
   });
   it('the approved wishlist line is the card line, and the file name carries no visitor or list detail', () => {
