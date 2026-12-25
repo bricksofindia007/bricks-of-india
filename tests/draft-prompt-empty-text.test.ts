@@ -8,7 +8,10 @@ afterEach(() => {
   vi.resetModules();
 });
 
-describe('prompt builders with the committed stub', () => {
+import { PRIVATE_DRAFTING_TEXT } from './drafting-private';
+
+// Runs only when the private text is not written in: it checks the committed stub.
+(PRIVATE_DRAFTING_TEXT ? describe.skip : describe)('prompt builders with the committed stub', () => {
   it('buildSystemPrompt stops with DraftingTextEmptyError', async () => {
     const draft = await import('../src/lib/prompts/draft-prompt');
     expect(draft.draftingTextLoaded()).toBe(false);
