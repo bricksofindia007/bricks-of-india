@@ -1,5 +1,5 @@
 // Tests for the mail day gate (scripts/lib/mail-day.mjs). Made-up numbers only; no network.
-import { test, describe } from 'node:test';
+import { test, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
