@@ -57,7 +57,7 @@ describe('the workflow freshness check', () => {
 
   it('a held workflow is not alerted and a paused one is not alerted (both as before)', () => {
     const exec = fakeGh({ lastRun: { 'radar.yml': OLD, 'retiring-soon.yml': OLD } });
-    const r: any = checkAll({ repo: REPO, now: NOW, exec, held: ['radar'] as string[] });
+    const r: any = (checkAll as any)({ repo: REPO, now: NOW, exec, held: ['radar'] });
     const files = r.stale.map((s: { file: string }) => s.file);
     expect(files).not.toContain('radar.yml');
     expect(files).not.toContain('retiring-soon.yml');

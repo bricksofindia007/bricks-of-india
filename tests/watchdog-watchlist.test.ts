@@ -6,7 +6,8 @@ import { join } from 'node:path';
 
 const root = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
-const watchdog = read('.github/workflows/workflow-freshness-watchdog.yml');
+// The lists now live in the module the watchdog workflow runs (scripts/ci/workflow-freshness.mjs).
+const watchdog = read('scripts/ci/workflow-freshness.mjs');
 const social = read('.github/workflows/social-automation.yml');
 
 // The block between "const WATCHLIST = {" and its closing "};".

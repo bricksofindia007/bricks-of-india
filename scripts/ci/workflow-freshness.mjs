@@ -9,29 +9,29 @@ import { resolve } from 'node:path';
 
 // filename -> [expected interval hours, alert multiple]
 export const WATCHLIST = {
-  'technical-hygiene.yml': [7 * 24, 2],
-  'catalogue-audit.yml': [7 * 24, 2],
-  'code-audit.yml': [7 * 24, 2],
-  'health-check.yml': [24, 2],
+  "technical-hygiene.yml": [7 * 24, 2],
+  "catalogue-audit.yml": [7 * 24, 2],
+  "code-audit.yml": [7 * 24, 2],
+  "health-check.yml": [24, 2],
   // Weekly schedule (Monday 06:30 UTC). 192 hours (one week plus one day), the same limit the health check uses.
-  'social-automation.yml': [7 * 24 + 24, 1],
+  "social-automation.yml": [7 * 24 + 24, 1],
   // Prices are scraped once a day (03:00 UTC). The threshold is 26 hours, the same window the site uses for a fresh price.
-  'scrape-prices.yml': [26, 1],
-  'generate-drafts.yml': [24, 2],
-  'generate-guide-weekly.yml': [7 * 24, 2],
-  'radar.yml': [24, 2],
-  'model-canary.yml': [24, 2],
-  'snapshot-prices.yml': [24, 2],
-  'retiring-soon.yml': [7 * 24, 2],
-  'reviews-weekly-refresh.yml': [7 * 24, 2],
-  'sync-catalogue.yml': [7 * 24, 2],
-  'retention-cleanup.yml': [7 * 24, 2],
+  "scrape-prices.yml": [26, 1],
+  "generate-drafts.yml": [24, 2],
+  "generate-guide-weekly.yml": [7 * 24, 2],
+  "radar.yml": [24, 2],
+  "model-canary.yml": [24, 2],
+  "snapshot-prices.yml": [24, 2],
+  "retiring-soon.yml": [7 * 24, 2],
+  "reviews-weekly-refresh.yml": [7 * 24, 2],
+  "sync-catalogue.yml": [7 * 24, 2],
+  "retention-cleanup.yml": [7 * 24, 2],
 };
 
 // Paused on purpose: reported in the log, not alerted, until they resume.
 export const PAUSED = {
-  'retiring-soon.yml': 'paused 4 Oct 2026 (egress freeze); resumes after the 16 Nov 2026 catalogue run',
-  'sync-catalogue.yml': 'paused 4 Oct 2026 (egress freeze); resumes after the 16 Nov 2026 catalogue run',
+  "retiring-soon.yml": "paused 4 Oct 2026 (egress freeze); resumes after the 16 Nov 2026 catalogue run",
+  "sync-catalogue.yml": "paused 4 Oct 2026 (egress freeze); resumes after the 16 Nov 2026 catalogue run",
 };
 
 /**
