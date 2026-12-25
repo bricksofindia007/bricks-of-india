@@ -1007,7 +1007,7 @@ try {
       // Same relative-path bug as the two HeroImages checks above — fixed
       // proactively here even though all 3 reviews currently have real
       // external URLs (passes by luck, not by correctness) — this would
-      // misfire the moment any review row gets hero_image='/fallback-hero.png'.
+      // misfire the moment any review row gets hero_image='/fallback-hero.png' or '/no-picture-yet.jpg'.
       // Also same HEAD->GET+Range fix — see HeroImages check's comment.
       const heroUrl = r.hero_image.startsWith('/') ? `${SITE_URL}${r.hero_image}` : r.hero_image;
       const res = await fetch(heroUrl, { method: 'GET', headers: { 'User-Agent': 'BOI-TechHygiene/1.0', Range: 'bytes=0-0' }, signal: AbortSignal.timeout(8_000) });
