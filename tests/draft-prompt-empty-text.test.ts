@@ -49,7 +49,7 @@ describe('prompt builders with the text in place', () => {
 });
 
 describe('the job path stops before any provider is called', () => {
-  it('generateWithFailover rejects with DraftingTextEmptyError and calls no fetch', async () => {
+  it.skipIf(PRIVATE_DRAFTING_TEXT)('generateWithFailover rejects with DraftingTextEmptyError and calls no fetch', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const gen = await import('../src/lib/generate-with-failover');
     const brokenSupabase = { from: () => { throw new Error('no database in this test'); } } as any;
