@@ -44,11 +44,27 @@ export type CardRow = {
 };
 
 /** The card rows of the given set numbers, in one query per 1,000 rows (not one query per set). */
+/** Set numbers per request: a long list in one address can be refused by the server, so the numbers go in groups. */
+export const CARD_GROUP_SIZE = 200;
+
+/** Splits the numbers into groups of at most `size`, keeping their order. Nothing is dropped. */
+export function groupsOf<T>(items: T[], size: number = CARD_GROUP_SIZE): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/** Reads every group side by side and joins the results in group order. A failed group fails the whole read. */
+export async function readGroupsSideBySide<T>(groups: T[][], readGroup: (group: T[]) => Promise<CardRow[]>): Promise<CardRow[]> {
+  const parts = await Promise.all(groups.map((g) => readGroup(g)));
+  return parts.flat();
+}
+
 async function readCardRows(numbers: string[]): Promise<CardRow[]> {
   if (numbers.length === 0) return [];
   const supabase = createServerClient();
-  return readAllRows<CardRow>((from, to) =>
-    supabase.from('sets').select(CARD_FIELDS).in('set_number', numbers).order('set_number', { ascending: true }).range(from, to));
+  return readGroupsSideBySide(groupsOf(numbers), (group) => readAllRows<CardRow>((from, to) =>
+    supabase.from('sets').select(CARD_FIELDS).in('set_number', group).order('set_number', { ascending: true }).range(from, to)));
 }
 
 /** One shared copy (24 hours) of the card rows of every set that has an in-stock shop price: read once, not per set. */
