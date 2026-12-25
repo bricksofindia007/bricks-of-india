@@ -40,6 +40,13 @@ def _post_raising(exc):
 
 
 class JudgeTests(unittest.TestCase):
+    def setUp(self):
+        # Each test is its own run: the shared per-run budget (scripts/lib/ai_guard.py) must not carry calls across tests.
+        import sys as _s
+        _s.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent.parent / 'lib'))
+        import ai_guard
+        ai_guard._process_budgets.clear()
+
     def test_live_model_not_the_shut_down_qwen(self):
         seen = []
         cj.judge_coherence('A script.', post=_post_returning(_Resp(), seen), api_key='k')
@@ -108,3 +115,22 @@ class JudgeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class JudgeCallCapTests(unittest.TestCase):
+    def setUp(self):
+        import sys as _s
+        _s.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent.parent / 'lib'))
+        import ai_guard
+        ai_guard._process_budgets.clear()
+        self.ai_guard = ai_guard
+
+    def test_call_cap_reached_holds_the_post(self):
+        # The per-run cap for this path is in config/ai-limits.json ('coherence_judge.py'); at the cap the call is refused and held.
+        budget = self.ai_guard.run_budget(scope='video-qp', run_name='coherence_judge.py')
+        budget['calls'] = budget['maxCalls']
+        sent = []
+        r = cj.judge_coherence('x', post=_post_returning(_Resp(content='COHERENT'), sent), api_key='k')
+        self.assertTrue(r.get('held'))
+        self.assertIn('AI call limit', r['detail'])
+        self.assertEqual(sent, [])

@@ -47,6 +47,7 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+import { createMailGate } from './lib/mail-day.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
@@ -2005,7 +2006,8 @@ const emailBody = [
 
 let reportSent = false;
 if (RESEND_API_KEY && BRIEF_EMAIL) {
-  const res = await fetch('https://api.resend.com/emails', {
+  const mailGate = createMailGate({ apiKey: RESEND_API_KEY });
+  const res = await mailGate.send({ essential: false, label: 'weekly tech hygiene report' }, () => fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -2014,8 +2016,10 @@ if (RESEND_API_KEY && BRIEF_EMAIL) {
       subject: `${status} — BOI Weekly Tech Hygiene ${now}`,
       html: `<pre style="font-family:monospace;font-size:13px;line-height:1.6;">${emailBody.replace(/</g, '&lt;')}</pre>`,
     }),
-  });
-  if (res.ok) {
+  }));
+  if (res === null) {
+    console.warn('Weekly report waits: the mail quota is near its limit (see the run summary).');
+  } else if (res.ok) {
     reportSent = true;
     console.log('Weekly report emailed successfully');
   } else {
