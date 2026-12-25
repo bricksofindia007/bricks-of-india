@@ -75,6 +75,7 @@ export async function readUsage(sb, { now = new Date(), simulate = parseSimulati
     storageMb: simulate?.storage_mb ?? live.storageMb,
     dbMb: simulate?.db_mb ?? live.dbMb,
     egressProjectedGb: simulate?.egress_projected_gb ?? live.egressProjectedGb,
+    apiCallsNow: live.apiCallsNow ?? null,
   };
   const ok = [u.storageMb, u.dbMb, u.egressProjectedGb].every((x) => Number.isFinite(x));
   return { ok, ...u, simulated: !!simulate, error: ok ? null : (error ?? 'egress estimate unavailable') };
