@@ -1,6 +1,7 @@
 import { loadSetRowByNumber, loadSetSearchList, matchSets } from '@/lib/compare-sets';
 import { readPriceIndex, inStockPriceRows } from '@/lib/price-index';
 import { keepEnabled } from '@/lib/store-filter';
+import { cheapestFreshPrices, orderCheapestFirst } from '@/lib/compare-order';
 import { enabledStoreIds } from '@/lib/stores';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -141,9 +142,12 @@ export default async function ComparePage(props: Props) {
       }
     } else {
       // No price filter — standard path
+      // Cheapest first across every match: one shared price list, fresh in-stock rows only.
       const matched = matchSets(list, { q, theme: themeFilter });
-      total = matched.length;
-      sets = (await Promise.all(matched.slice(from, to + 1).map((r) => loadSetRowByNumber(r.n)))).filter((x) => x != null);
+      const cheapest = cheapestFreshPrices(keepEnabled(await inStockPriceRows(), enabled));
+      const ordered = orderCheapestFirst(matched, cheapest);
+      total = ordered.length;
+      sets = (await Promise.all(ordered.slice(from, to + 1).map((r) => loadSetRowByNumber(r.n)))).filter((x) => x != null);
     }
   }
 
