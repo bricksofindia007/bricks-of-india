@@ -150,3 +150,14 @@ describe('constants', () => {
     expect(PRE_STANDEE_SOURCE).toBe('pre_standee_seed');
   });
 });
+
+// Growth issue 14: the standee page sends four named clicks, which the count must include.
+import { CLICK_EVENTS as STANDEE_CLICKS } from '../scripts/lib/standee.mjs';
+import { describe as describeClicks, it as itClick, expect as expectClick } from 'vitest';
+describeClicks('standee clicks counted', () => {
+  itClick('the four named clicks and the plain click are counted', () => {
+    for (const name of ['click', 'click_subscribe_youtube', 'click_follow_instagram', 'click_compare_prices', 'click_meet_founder']) {
+      expectClick(STANDEE_CLICKS).toContain(name);
+    }
+  });
+});

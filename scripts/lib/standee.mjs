@@ -13,7 +13,8 @@
 export const STANDEE_START = '2026-10-15';   // the day the QR went up; the since-start window
 // Source tag of the seeded baseline rows: the last follower read before the standee (see the growth migration).
 export const PRE_STANDEE_SOURCE = 'pre_standee_seed';
-export const CLICK_EVENTS = ['click'];        // standee click event name is UNCONFIRMED (growth issue); widen once confirmed
+// The clicks the standee page sends (src/app/precision): the plain click, and the four named actions.
+export const CLICK_EVENTS = ['click', 'click_subscribe_youtube', 'click_follow_instagram', 'click_compare_prices', 'click_meet_founder'];
 const PAGES = ['/about', '/sets'];
 
 const num = (v) => (v == null ? null : Number(v));
