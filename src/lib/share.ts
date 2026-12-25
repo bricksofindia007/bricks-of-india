@@ -55,7 +55,6 @@ const MINIFIG_HQ: ShareTarget = { id: 'minifig-hq', title: 'Minifig HQ', path: '
 // The guest wishlist view: registered so its share taps reach analytics. ShareMount is not mounted on /wishlist.
 const GUEST_WISHLIST: ShareTarget = { id: 'guest-wishlist', title: SHARE_TEXT.guestWishlistHeading, path: '/wishlist', pageType: 'sets_list' };
 
-/** Every shareable page: live Lab tools with a page, and Minifig HQ. Community and coming-soon tools have no tool page here. */
 // The set page's share control. Its own path is set by the page; this entry only registers the analytics id.
 // ShareMount mounts only under the Lab and Minifig layouts, so this entry is never mounted by path.
 const SET_PAGE: ShareTarget = { id: 'set-page', title: 'LEGO set', path: '/sets', pageType: 'set' };

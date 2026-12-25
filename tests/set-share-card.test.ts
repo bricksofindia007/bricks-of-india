@@ -1,4 +1,5 @@
 // The set card carries the set's name (as the set page shows it), "LEGO <number>" and the approved line. No price, no store.
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { setCardCopy, setCardFileName } from '@/lib/set-share-card';
 import { SHARE_TEXT } from '@/lib/share';
@@ -73,5 +74,14 @@ describe('set card heading fit', () => {
     const name = 'Williams Racing FW14B and Nigel Mansell Tribute Edition Collectors Build';
     const r = headingSize(fakeCtx, name, 100, null, [96]);
     expect(r.lines.some((l) => l.endsWith('…'))).toBe(false);
+  });
+});
+
+describe('the shareable-pages comment appears once, above the targets', () => {
+  it('one copy, directly above SHARE_TARGETS', () => {
+    const src = readFileSync('src/lib/share.ts', 'utf8');
+    const line = 'Every shareable page: live Lab tools with a page, and Minifig HQ.';
+    expect(src.split(line).length - 1).toBe(1);
+    expect(src.indexOf(line)).toBeLessThan(src.indexOf('export const SHARE_TARGETS'));
   });
 });
