@@ -71,7 +71,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createServerClient({ revalidate: 86400 });
 
   const staticPages = [
-    // Brick-Mas Bash (D-2026-12-20-05): listed only while its switch is on.
+    // Brick-Mas Bash: listed only while its switch is on.
     ...(FEATURE_FLAGS.brickmasBashPage ? [{ url: `${base}/brickmas-bash`, priority: 0.8 }] : []),
     ...(FEATURE_FLAGS.brickStories ? [{ url: `${base}/brick-stories`, priority: 0.8 }] : []),
     // A7 (1 Oct 2026): the homepage exactly as Google inspects it ("https://bricksofindia.com/"),
