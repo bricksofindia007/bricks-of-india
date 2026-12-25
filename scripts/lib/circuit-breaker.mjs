@@ -37,13 +37,16 @@ export function evaluateBreaker(prev, curr) {
   return { trip: reasons.length > 0, reasons, parsedRatio, changedRatio, compared, changed };
 }
 
+// The trip that reaches this many in a row switches the store off.
+export const STOP_AFTER_CONSECUTIVE_TRIPS = 2;
+
 /** SQL for the atomic trip record (run via the service-role RPC or psql). */
 export const RECORD_TRIP_SQL = `
 UPDATE public.stores
    SET breaker_trips        = breaker_trips + 1,
        last_breaker_trip_at = now(),
-       display_enabled      = CASE WHEN breaker_trips + 1 >= 2 THEN false ELSE display_enabled END,
-       disabled_reason      = CASE WHEN breaker_trips + 1 >= 2 THEN $2 ELSE disabled_reason END
+       display_enabled      = CASE WHEN breaker_trips + 1 >= ${STOP_AFTER_CONSECUTIVE_TRIPS} THEN false ELSE display_enabled END,
+       disabled_reason      = CASE WHEN breaker_trips + 1 >= ${STOP_AFTER_CONSECUTIVE_TRIPS} THEN $2 ELSE disabled_reason END
  WHERE id = $1
 RETURNING breaker_trips, display_enabled`;
 

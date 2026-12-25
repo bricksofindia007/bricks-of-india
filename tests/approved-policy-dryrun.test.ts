@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { approvedPolicy } from '../scripts/lib/approved-policy.mjs';
 
-// Order 55 piece EIGHT, row A16: the dry run compares against the approved hashes in store-baselines.json, not the store row.
+// The dry run compares against the approved hashes in store-baselines.json, not the store row.
 describe('the dry run reads the approved hashes from store-baselines.json', () => {
   const dry = readFileSync('scripts/scraper-contract-dryrun.mjs', 'utf8');
   it('the policy check is given the approved hashes for the store', () => {
