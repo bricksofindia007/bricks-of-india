@@ -60,7 +60,7 @@ const CMF_SERIES = [
   { base: '71051', name: 'Animals Series 28', year: 2026 },
   { base: '71052', name: 'Series 29', year: 2026 },
   { base: '71053', name: 'Shrek Series', year: 2026 },
-  { base: '71054', name: 'Series 30', year: 2026 },
+  { base: '71054', name: 'Series 30', year: 2027 },
 ];
 
 async function fetchFigures(series) {
