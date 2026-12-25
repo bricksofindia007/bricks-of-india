@@ -3,6 +3,8 @@ name: Private-content report (report only)
 # Report only: never fails a pull request. Looks at the lines and files the pull request adds.
 on:
   pull_request:
+    # edited: a change to the title or the text of a pull request runs the check again
+    types: [opened, reopened, synchronize, edited]
 
 permissions:
   contents: read

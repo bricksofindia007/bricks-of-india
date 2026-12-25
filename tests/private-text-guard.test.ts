@@ -68,7 +68,7 @@ describe('private-text guard: internal words and forms', () => {
     'tracker row name': ['the row ', 'C-N', '31 is open'].join(''),
     'decision id': ['decided ', 'D-2026-12-', '15-03 applies'].join(''),
     'owner word': ['wait for Chat', '’s word first'].join(''),
-    'private repository name': ['the ', 'boi', '-ops', ' repo'].join(''),
+    'private repository name': ['// the ', 'boi', '-ops', ' repo'].join(''),
     'private local path': ['work in C:', '\\', 'BOI', '\\', 'x'].join(''),
   };
 
@@ -93,5 +93,38 @@ describe('private-text guard: internal words and forms', () => {
     const r = guard(added(text), listFor(PLANTED), { branch: 'fix-cache-headers', title: 'Tidy the list', body: 'Plain text.' });
     expect(r.ok).toBe(true);
     expect(r.patterns).toEqual([]);
+  });
+});
+
+// Narrowed rules: private names in working lines, row forms that are not ours, two-digit order numbers, lock files.
+describe('private-text guard: narrowed rules', () => {
+  const added2 = (file: string, text: string) => [{ file, line: 1, text }];
+  const kindsOf = (file: string, text: string) => guard(added2(file, text), listFor(PLANTED)).patterns.map((h: { kind: string }) => h.kind);
+  const repo = ['boi', '-ops'].join('');
+  it('a private repository name in a working line is not judged', () => {
+    expect(kindsOf('.github/workflows/x.yml', 'run: node "$RUNNER_TEMP/' + repo + '-files/a.txt"')).toEqual([]);
+    expect(kindsOf('scripts/x.sh', 'URL="https://github.com/owner/' + repo + '.git"')).toEqual([]);
+  });
+  it('a private repository name in a comment, in a text file, or in a title is judged', () => {
+    expect(kindsOf('scripts/x.sh', '# see the ' + repo + ' repo')).toContain('private repository name');
+    expect(kindsOf('docs/notes.md', 'The ' + repo + ' repo holds it.')).toContain('private repository name');
+    const r = guard([], listFor(PLANTED), { title: 'Work in ' + repo });
+    expect(r.patterns.map((h: { kind: string }) => h.kind)).toContain('private repository name');
+  });
+  it('row forms: SHA-1, N-1, AT-1 and UTF-8 pass; our forms fail', () => {
+    for (const ok of ['use SHA-1 here', 'a starfighter, N-1 class', 'the AT-1 test', 'encoded as UTF-8']) expect(kindsOf('src/a.ts', ok)).toEqual([]);
+    expect(kindsOf('src/a.ts', ['the row SL', '-28 is open'].join(''))).toContain('tracker row name');
+    expect(kindsOf('src/a.ts', ['the row CF', '-22 is open'].join(''))).toContain('tracker row name');
+    expect(kindsOf('src/a.ts', ['the row C-N', '31 is open'].join(''))).toContain('tracker row name');
+  });
+  it('a lock file line passes', () => {
+    expect(kindsOf('package-lock.json', ['"integrity": "sha512-AT-1 C-N', '31 ', 'boi', '-ops"'].join(''))).toEqual([]);
+    expect(kindsOf('pnpm-lock.yaml', ['resolution: {integrity: sha512-SL', '-28}'].join(''))).toEqual([]);
+  });
+  it('order: two digits or more fail; one digit, "sort order 10" and "in order 2" pass', () => {
+    expect(kindsOf('src/a.ts', ['see order ', '53 for this'].join(''))).toContain('work-order number');
+    expect(kindsOf('src/a.ts', 'sort order 10 by price')).toEqual([]);
+    expect(kindsOf('src/a.ts', 'in order 2 steps')).toEqual([]);
+    expect(kindsOf('src/a.ts', 'order 5 items')).toEqual([]);
   });
 });
