@@ -19,6 +19,7 @@ const QUEUE: Record<string, string> = {
 };
 
 function walk(d: string, out: string[] = []): string[] {
+  if (!fs.existsSync(d)) return out;
   for (const f of fs.readdirSync(d)) {
     const p = path.join(d, f);
     if (fs.statSync(p).isDirectory()) walk(p, out);
