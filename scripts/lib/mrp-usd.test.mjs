@@ -1,9 +1,10 @@
-// Tests for the US-only write helpers. Run: node --test scripts/lib/mrp-usd.test.cjs
+// Tests for the US-only write helpers. Run: npx vitest run scripts/lib/mrp-usd.test.mjs
 // Stubs only: no database, no network. The rpc stub records every call.
-const test = require('node:test');
-const assert = require('node:assert/strict');
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const { positiveUsdRows, writeUsOnly, batches, WRITE_BATCH } = require('./mrp-usd.cjs');
-
 test('only positive numeric dollar prices become rows', () => {
   const rows = positiveUsdRows({ '10332': 199.99, '21371': 0, '40812': -5, '76304': null, '42210': 'abc', '1000': 49, '2000': NaN });
   assert.deepEqual(rows.map((r) => r.set_number).sort(), ['1000', '10332']);
