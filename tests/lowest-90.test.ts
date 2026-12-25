@@ -56,3 +56,30 @@ describe('"Lowest in 90 days"', () => {
     expect(lowestInNinetyDays(shops, NOW)).toEqual([]);
   });
 });
+
+import { lowestTagsFor } from '../src/lib/lowest-90';
+describe('the tag from database rows', () => {
+  const NOW = Date.parse('2026-12-25T06:00:00Z');
+  const D = 86_400_000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  it('a shop with 90 days of history at the lowest price, fresh and in stock, is tagged', () => {
+    const hist = [{ store_id: 'lego', price_inr: 1000, in_stock: true, recorded_at: iso(NOW - 120 * D) }];
+    const stores = [{ store_id: 'lego', price_inr: 1000, in_stock: true, scraped_at: iso(NOW - 3600_000) }];
+    expect(lowestTagsFor(hist, stores, NOW)).toEqual(['lego']);
+  });
+  it('no history rows at all: no tag', () => {
+    const stores = [{ store_id: 'lego', price_inr: 1000, in_stock: true, scraped_at: iso(NOW - 3600_000) }];
+    expect(lowestTagsFor([], stores, NOW)).toEqual([]);
+  });
+  it('a price that is not the lowest of all shops is not tagged', () => {
+    const hist = [
+      { store_id: 'lego', price_inr: 1000, in_stock: true, recorded_at: iso(NOW - 120 * D) },
+      { store_id: 'toycra', price_inr: 900, in_stock: true, recorded_at: iso(NOW - 120 * D) },
+    ];
+    const stores = [
+      { store_id: 'lego', price_inr: 1000, in_stock: true, scraped_at: iso(NOW - 3600_000) },
+      { store_id: 'toycra', price_inr: 900, in_stock: true, scraped_at: iso(NOW - 3600_000) },
+    ];
+    expect(lowestTagsFor(hist, stores, NOW)).toEqual(['toycra']);
+  });
+});

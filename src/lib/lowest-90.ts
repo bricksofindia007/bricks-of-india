@@ -80,3 +80,20 @@ export function lowestInNinetyDays(shops: Record<string, ShopHistory>, nowMs: nu
 function mergedCoverageMs(segs: Seg[]): number {
   return segs.reduce((sum, s) => sum + (s.to - s.from), 0);
 }
+
+/**
+ * Pure. Rows as the database holds them (price_history: store_id, price_inr, in_stock, recorded_at; store_prices:
+ * store_id, price_inr, in_stock, scraped_at) to the store ids that carry the tag. Shops with no change rows are fine.
+ */
+export function lowestTagsFor(
+  historyRows: { store_id: string; price_inr: number | string | null; in_stock: boolean | null; recorded_at: string }[],
+  storeRows: { store_id: string; price_inr: number | string | null; in_stock: boolean | null; scraped_at: string }[],
+  nowMs: number,
+): string[] {
+  const num = (v: number | string | null) => (v == null ? null : Number(v));
+  const shops: Record<string, ShopHistory> = {};
+  const slot = (id: string): ShopHistory => (shops[id] ??= { changes: [], current: null });
+  for (const r of historyRows) slot(r.store_id).changes.push({ at: Date.parse(r.recorded_at), price: num(r.price_inr), inStock: r.in_stock });
+  for (const r of storeRows) slot(r.store_id).current = { price: num(r.price_inr), inStock: r.in_stock, scrapedAt: Date.parse(r.scraped_at) };
+  return lowestInNinetyDays(shops, nowMs);
+}

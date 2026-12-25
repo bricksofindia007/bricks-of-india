@@ -16,7 +16,8 @@ import { formatPrice, whatsappShareUrl, socialCardImage, setMetaDescription } fr
 import { HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { MASCOTS } from '@/lib/brand';
 import { resolveThemeSlug } from '@/lib/themeMapping';
-import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge } from '@/components/ui/Badge';
+import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge, LowestIn90Badge } from '@/components/ui/Badge';
+import { lowestTagsFor } from '@/lib/lowest-90';
 import { priceLabel, normalise, type SetPriceSummary } from '@/lib/price-summary';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
@@ -70,6 +71,8 @@ interface Props {
 type SetPageData = {
   set: any | null;
   store_prices: any[];
+  // Lowest in 90 days (flag on only): the store ids that carry the tag.
+  lowest90?: string[];
   related: any[];
   related_prices: { set_id: string; price_inr: number; store_id: string; product_url: string | null; in_stock: boolean; scraped_at: string }[];
   coverage: { news: any[]; guides: any[]; reviews: any[] };
@@ -92,14 +95,21 @@ const readPriceSideStored = (setNumber: string) =>
   storedCache(async () => {
     const sb = createServerClient();
     const enabled = await requireEnabledStoreIds();
-    const [sp, sum] = await Promise.all([
+    // Lowest in 90 days: one history read per set on this same six-hour clock, only while the flag is on.
+    const [sp, sum, hist] = await Promise.all([
       sb.from('store_prices').select('*').eq('set_id', setNumber).order('store_id'),
       sb.from('set_price_summary').select('*').eq('set_id', setNumber).maybeSingle(),
+      FEATURE_FLAGS.lowestIn90Days
+        ? sb.from('price_history').select('store_id, price_inr, in_stock, recorded_at').eq('set_id', setNumber)
+        : Promise.resolve({ data: [] as any[], error: null }),
     ]);
     if (sp.error) throw sp.error;
     if (sum.error) throw sum.error;
-    return { store_prices: keepEnabled(sp.data ?? [], enabled), summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null };
-  }, ['set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
+    if (hist.error) throw hist.error;
+    const storePricesKept = keepEnabled(sp.data ?? [], enabled);
+    const lowest90 = FEATURE_FLAGS.lowestIn90Days ? lowestTagsFor(hist.data ?? [], storePricesKept, Date.now()) : [];
+    return { store_prices: storePricesKept, summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null, lowest90 };
+  }, ['set_price_side', 'set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
 
 // A1: which catalogue set a slug names, when its first "-" segment isn't it (set numbers that
 // contain "-"). One extra read, only on that path; the normal page costs nothing more.
@@ -178,7 +188,7 @@ async function getSetPageDataStored(slug: string): Promise<SetPageData | null> {
   const d: SetPageData = { ...rpc };
   if (d.set && d.store_prices?.length) {
     const p = await readPriceSideStored(setNumber);
-    d.store_prices = p.store_prices; d.summary = p.summary;
+    d.store_prices = p.store_prices; d.summary = p.summary; d.lowest90 = p.lowest90;
   }
   if (d.set) return d;
   return withRebrickable(setNumber, d);
@@ -286,6 +296,7 @@ export default async function SetPage(props: Props) {
   const answerItems = summary?.best_price_inr != null ? await answerFaqsSafe(set, summary, storePrices ?? [], loadAnswerList) : [];
   const label = priceLabel(summary);
   const bestStoreIds = new Set(summary?.best_store_ids ?? []);
+  const lowest90Ids = new Set(pageData.lowest90 ?? []);
   // R5: stores at the lowest price first (alphabetical), then the rest.
   const orderedStores = [...TRACKED_STORES].sort((a, b) =>
     Number(bestStoreIds.has(b.id)) - Number(bestStoreIds.has(a.id)) || a.name.localeCompare(b.name));
@@ -485,6 +496,7 @@ export default async function SetPage(props: Props) {
                             {atBest && label?.kind === 'best' && <BestPriceBadge />}
                             {atBest && label?.kind === 'only' && <OnlyAtBadge store={store.name} />}
                           </FreshOnly>
+                          {lowest90Ids.has(store.id) && <LowestIn90Badge />}
                           <span className="font-bold text-dark">{store.name}</span>
                           {!sp.in_stock && (
                             <span className="text-sm text-gray-500 font-bold">Out of stock at {store.name}</span>

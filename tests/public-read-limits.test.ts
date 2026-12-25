@@ -22,6 +22,7 @@ const EXCEPTIONS: Record<string, { count: number; why: string; rows: number }> =
   'src/app/lab/retiring-soon/page.tsx|sets': { count: 1, why: 'the whole retiring list in one read; under 1,000 rows', rows: 340 },
   'src/app/sets/page.tsx|sets': { count: 2, why: 'one page of 48 set numbers (ids), and one range of 48 rows', rows: ROWS.sets },
   'src/app/sets/[slug]/page.tsx|sets': { count: 2, why: 'at most 4 candidate numbers from one address', rows: ROWS.sets },
+  'src/app/sets/[slug]/page.tsx|price_history': { count: 1, why: "one set's own history (change rows only), read only while the lowest-in-90-days flag is on; the largest set's count is not read yet (no live reads before 22:30 IST)", rows: ROWS.price_history },
   'src/lib/brickmas-bash.ts|sets': { count: 1, why: 'in a loop of 150 set numbers', rows: ROWS.sets },
   'src/lib/gate14-facts.ts|sets': { count: 1, why: 'a write (update), not a read', rows: ROWS.sets },
   'src/lib/generate-body.ts|store_prices': { count: 1, why: 'one set\'s offers (one row per store)', rows: ROWS.store_prices },
