@@ -11,6 +11,12 @@
  */
 
 export const FEATURE_FLAGS = {
+  // "Lowest in 90 days" on a shop's price (src/lib/lowest-90.ts). Off: not shown anywhere. Added 25 Dec 2026.
+  lowestIn90Days: false,
+  // Short links /v/<n> and /q/<n> (video captions): on, they go to the set page with the UTM tags. Off (an emergency brake only):
+  // both send the visitor to the home page with the same tags and do no lookup. A click writes no row either way. Added 25 Dec 2026.
+  shortLinksEnabled: true,
+
   // Accounts (wishlist, sign-in, legal pages). Off until the accounts launch; the legal pages
   // and footer links stay hidden while this is false. Mirrors config/feature_flags.py
   // ("accounts_enabled"); keep both in sync by hand. Added 17 Oct 2026.
@@ -101,8 +107,9 @@ export const FEATURE_FLAGS = {
   // "USD x 1.35" estimate that turned spend thresholds into invented import prices.
   // ON 29 Sep 2026 (P11 item 2, Abhinav, Tier 2): this is the cause of invented import prices.
   gwpNoPriceContext: true,
-  // Spend guard pilot (AI daily caps). Off: the Groq provider makes no guard check and writes no counts.
-  aiSpendGuardPilot: false,
+  // Daily AI caps (decided by the owner, 24 Oct; on from the release that carries it). Gemini, Groq and Cerebras calls are
+  // counted per UTC day and refused at the stop line; the warn and stop mails come from the hourly job (ai-day-alert).
+  aiSpendGuardPilot: true,
 
   // My Collection (Bundle 2): hearts on set cards and set pages, and the My Collection page.
   // Both off until launch. Mirrored in config/feature_flags.py; keep in sync.
@@ -156,6 +163,8 @@ export const FEATURE_FLAGS = {
   // The share card image (wishlist and collection, option A). Off until the owner has seen it on staging. Off = no card.
   // Mirrored in config/feature_flags.py (share_card_image); keep in sync.
   shareCardImage: true,
+  // The set card on the set page, through the share control (replaces the single WhatsApp button there when on). Off until the owner says. Added 25 Dec 2026.
+  setShareCard: false,
   // The Brick-Mas Bash page (/brickmas-bash, lego.in's 23 to 27 Dec sale, real prices only; D-2026-12-20-05). Off = the route
   // is not found and it is left out of the sitemap. Built behind this switch; the owner approved the copy in staging (D-2026-12-20-10).
   brickmasBashPage: true,

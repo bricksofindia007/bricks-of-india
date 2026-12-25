@@ -24,6 +24,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { buildArticleSchema, buildFAQSchema, buildReviewSchema, verdictToRating } from '@/lib/schemas';
 import { PriceAsOfNote } from '@/components/content/PriceAsOfNote';
 import { hasTypedStorePrice } from '@/lib/price-as-of';
+import { FootRow } from '@/components/layout/FootRow';
 // Durable-cache guard (2026-07-02): Netlify's Next runtime persists rendered
 // pages ACROSS deploys when no revalidate is set — d25c73b deployed green but
 // served stale for hours. Hourly ISR caps staleness at 60 min, permanently.
@@ -68,6 +69,7 @@ const loadNewsPage = storedCache(async (slug: string) => {
     : `category.eq.${article.category}`;
   const relatedRows = must(await supabase.from('news_articles')
     .select('id, slug, title, category, excerpt, hero_image, published_at, set_number')
+    .eq('not_listed', false)
     .not('published_at', 'is', null)
     .or(orFilter)
     .neq('slug', slug)
@@ -80,7 +82,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
   const { article } = await loadNewsPage(params.slug);
   if (!article) return { title: 'Article Not Found' };
-  return buildMetadata({
+  const meta = buildMetadata({
     title: article.seo_title || article.title,
     description: article.seo_description || article.excerpt,
     path: `/news/${params.slug}`,
@@ -89,6 +91,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     ogDescription: article.excerpt,
     ogType: 'article',
   });
+  // Old news kept at its address: open, but not indexed.
+  return article.not_listed === true ? { ...meta, robots: { index: false, follow: true } } : meta;
 }
 
 export default async function NewsArticlePage(props: Props) {
@@ -211,6 +215,7 @@ export default async function NewsArticlePage(props: Props) {
           </div>
         )}
       </div>
+      <FootRow links={[{ href: '/reviews', label: 'Reviews' }, { href: '/guides', label: 'Guides' }]} />
     </div>
   );
 }
