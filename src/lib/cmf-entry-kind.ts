@@ -1,5 +1,5 @@
 // What a Collectible Minifigures catalogue entry is: one mystery box, one single figure, or a pack. Pure: no network, no database.
-// The rule (amendment 2 of order 55, 25 Dec 2026):
+// The rule (25 Dec 2026):
 //  - no suffix (71051) is ONE mystery box with one figure inside; suffix 0 is the same box;
 //  - suffix 1 to 12 is a single figure (71054-1 is figure 1 of series 30);
 //  - suffix 13 ("complete") and 14 ("sealed box") are packs.

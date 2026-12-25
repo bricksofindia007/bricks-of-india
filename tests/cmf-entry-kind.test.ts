@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { cmfEntryKind } from '@/lib/cmf-entry-kind';
 
-// The four series entries as they are named on the official product pages (order 55, amendment 2).
+// The four series entries as they are named on the official product pages.
 describe('Collectible Minifigures entries: box, single or pack', () => {
   it('71051 "Animals Series 28" is one mystery box', () => {
     expect(cmfEntryKind('71051', 'Animals Series 28')).toEqual({ kind: 'box', problem: null });
