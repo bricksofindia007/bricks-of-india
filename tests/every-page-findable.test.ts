@@ -6,7 +6,7 @@ import path from 'node:path';
 // A page that is not reached must be private, switched off by its flag, leading elsewhere by a redirect, or on its own list with a reason.
 import { FEATURE_FLAGS } from '../src/lib/feature-flags';
 
-const PRIVATE = ['/admin/pending', '/admin/pending/newsletter', '/admin/visitors']; // staff only, never linked
+const PRIVATE = ['/admin/pending', '/admin/pending/newsletter', '/admin/visitors', '/admin/clear-page']; // staff only, never linked
 const SWITCHED_OFF = ['/account']; // sign-in is off until the owner switches it on
 // Pages whose own switch decides whether a visitor can reach them. The footer shows the link only when the switch is on.
 const FLAGGED: Record<string, boolean> = {
