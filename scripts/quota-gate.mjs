@@ -107,7 +107,7 @@ async function main() {
     }
   }
 
-  // News restart (order 61): radar and generate-drafts answer the traffic question from the private reading.
+  // News restart: radar and generate-drafts answer the traffic question from the private reading.
   const isNews = usesNewsTraffic(job);
   const fns = { upload: mayUpload, write: mayWriteNonEssential, read: mayReadNonEssential };
   let news = null;
