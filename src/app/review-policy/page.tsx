@@ -53,7 +53,7 @@ function CorrectionsBody() {
 export default function ReviewPolicyPage() {
   if (!FEATURE_FLAGS.reviewPolicyPage) notFound();
   return (
-    <main className="mx-auto max-w-3xl px-4 py-12">
+    <div className="mx-auto max-w-3xl px-4 py-12">
       <h1 className="font-heading text-dark text-4xl mb-6">Review policy</h1>
       {SECTIONS.map((s) => (
         <section key={s.id} id={s.id} className="mb-8">
@@ -63,6 +63,6 @@ export default function ReviewPolicyPage() {
           </p>
         </section>
       ))}
-    </main>
+    </div>
   );
 }

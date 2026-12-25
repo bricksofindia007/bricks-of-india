@@ -39,7 +39,7 @@ export const SHARE_TEXT = {
 } as const;
 
 /**
- * Pure (order 1510, decision 21a): on phones the phone's own share sheet comes first. A phone-first press needs a browser
+ * Pure: on phones the phone's own share sheet comes first. A phone-first press needs a browser
  * share sheet and a touch-type pointer; anything else opens the channel list.
  */
 export function shouldUseNativeShare(env: { canShare: boolean; coarsePointer: boolean }): boolean {
@@ -52,8 +52,12 @@ export function shareEnabled(flags: { shareEnabled: boolean }): boolean {
 }
 
 const MINIFIG_HQ: ShareTarget = { id: 'minifig-hq', title: 'Minifig HQ', path: '/minifig-hq', pageType: 'minifig_hq' };
-// The guest wishlist view (order 1580): registered so its share taps reach analytics. ShareMount is not mounted on /wishlist.
+// The guest wishlist view: registered so its share taps reach analytics. ShareMount is not mounted on /wishlist.
 const GUEST_WISHLIST: ShareTarget = { id: 'guest-wishlist', title: SHARE_TEXT.guestWishlistHeading, path: '/wishlist', pageType: 'sets_list' };
+
+// The set page's share control. Its own path is set by the page; this entry only registers the analytics id.
+// ShareMount mounts only under the Lab and Minifig layouts, so this entry is never mounted by path.
+const SET_PAGE: ShareTarget = { id: 'set-page', title: 'LEGO set', path: '/sets', pageType: 'set' };
 
 /** Every shareable page: live Lab tools with a page, and Minifig HQ. Community and coming-soon tools have no tool page here. */
 export const SHARE_TARGETS: ShareTarget[] = [
@@ -65,7 +69,10 @@ export const SHARE_TARGETS: ShareTarget[] = [
   })),
   MINIFIG_HQ,
   GUEST_WISHLIST,
+  SET_PAGE,
 ];
+
+export const SET_PAGE_TARGET: ShareTarget = SET_PAGE;
 
 export const SHARE_TARGET_IDS: readonly string[] = SHARE_TARGETS.map((t) => t.id);
 

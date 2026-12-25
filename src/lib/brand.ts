@@ -31,15 +31,14 @@ export const MASCOTS = {
     judging: "/mascots/red-fig-judging.png",
   },
   both: {
-    about: "/mascots/both-figs-about.jpg",
-    hero: "/mascots/both-figs-hero.jpg",
-    celebrate: "/mascots/both-figs-celebrate.png",
+    about: "/mascots/both-figs-about-v2.jpg",
+    celebrate: "/mascots/both-figs-celebrate-v2.jpg",
   },
 } as const;
 
 export const ASSETS = {
   favicon: "/assets/favicon.png",
-  ogImage: "/assets/og-image.jpg",
+  ogImage: "/assets/share-default.jpg",
 } as const;
 
 // image: local static theme-card asset (webp) -- migrated off Rebrickable

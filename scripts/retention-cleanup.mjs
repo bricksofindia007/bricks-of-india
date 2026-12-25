@@ -23,6 +23,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { rejectedDraftsFilter } from './lib/rejected-drafts.mjs';
 import { CLEANUP_RPC, isAbsentError } from './lib/sign-in-cleanup.mjs';
+import { purgeLoginAttempts } from './lib/login-attempts-cleanup.mjs';
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -170,6 +171,7 @@ async function main() {
   await runRetention();
   await signInCleanup();
   await purgeRejectedDrafts();
+  await purgeLoginAttempts(supabase, { dryRun: DRY_RUN });
   await archiveContentQualityIssues();
 }
 

@@ -98,6 +98,6 @@
     "google_side_monthly_cap_inr": 400,
     "spent_this_month_inr": 208.31,
     "as_of": "2026-10-18",
-    "note": "The rupee stop (warn Rs 6, stop Rs 10 per day) is binding for Gemini. The token and call caps are backstops. The Google-side cap is separate and also applies."
+    "note": "The rupee stop (warn Rs 8, stop Rs 13 a day; ceiling Rs 100) is binding for Gemini, as are the token and call caps. The Google-side monthly cap is separate and also applies. Owner figures: 24 Oct, confirmed 29 Nov."
   }
 }
