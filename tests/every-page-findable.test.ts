@@ -2,20 +2,20 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// E1: every public page is reached from the menu, the footer, the home page, the Lab list or the sitemap.
-// A route not in that set fails the test unless it is listed below with its reason. The list is the queue for E3 and E5.
+// Every public page is reached from the menu, the footer, the home page, the Lab list or the sitemap.
+// A route not in that set fails the test unless it is listed below with its reason. The list is what is still to be linked.
 const PRIVATE = ['/admin/pending', '/admin/pending/newsletter', '/admin/visitors']; // staff only, never linked
 const SWITCHED_OFF = ['/account']; // sign-in is off until the owner switches it on
 const QUEUE: Record<string, string> = {
-  '/blog': 'to link from the Lab or the stories page (E3)',
-  '/bot': 'to link from the Lab list (E3)',
-  '/brickmas-bash': 'seasonal page, to link from the home page strip (E3)',
-  '/ig': 'to link from the Lab list (E3)',
-  '/lab/cmf-tracker': 'to link from the Lab list (E3)',
-  '/legal/age-rule': 'to link from the footer legal list (E3)',
-  '/legal/data-deletion': 'to link from the footer legal list (E3)',
-  '/opinion': 'to link from the stories page (E3)',
-  '/precision': 'to link from the Lab list (E3)',
+  '/blog': 'to link from the Lab or the stories page',
+  '/bot': 'to link from the Lab list',
+  '/brickmas-bash': 'seasonal page, to link from the home page strip',
+  '/ig': 'to link from the Lab list',
+  '/lab/cmf-tracker': 'to link from the Lab list',
+  '/legal/age-rule': 'to link from the footer legal list',
+  '/legal/data-deletion': 'to link from the footer legal list',
+  '/opinion': 'to link from the stories page',
+  '/precision': 'to link from the Lab list',
 };
 
 function walk(d: string, out: string[] = []): string[] {
@@ -28,7 +28,7 @@ function walk(d: string, out: string[] = []): string[] {
   return out;
 }
 
-describe('every public page is findable (E1)', () => {
+describe('every public page is findable', () => {
   const root = process.cwd();
   const routes = walk(path.join(root, 'src/app'))
     .filter((f) => path.basename(f) === 'page.tsx')
@@ -57,7 +57,7 @@ describe('every public page is findable (E1)', () => {
     expect(missing).toEqual([]);
   });
 
-  it('the queue names only pages that really are unlinked (so it shrinks as E3 is done)', () => {
+  it('the queue names only pages that really are unlinked (so it shrinks as links are added)', () => {
     const stale = Object.keys(QUEUE).filter((r) => linked(r));
     expect(stale).toEqual([]);
   });

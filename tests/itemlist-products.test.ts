@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildItemListSchema } from '@/lib/schemas';
 
-describe('theme list schema: only priced sets are products (I-N28)', () => {
+describe('theme list schema: only priced sets are products', () => {
   it('a set without a shop price is a Thing, not a Product', () => {
     const s: any = buildItemListSchema('Art', 2, [
       { name: 'Priced', set_number: '31200', image_url: null, bestPrice: { price_inr: 4999, buy_url: 'https://x.example' } },
