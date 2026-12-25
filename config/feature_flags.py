@@ -130,7 +130,7 @@ FEATURE_FLAGS = {
     "p4_groq_fallback_model": "openai/gpt-oss-120b",
 
     # Daily AI caps (owner decision, 24 Oct). On: Gemini, Groq and Cerebras calls are counted per UTC day and refused at the
-    # stop line; warn and stop mails come from the hourly job. Mirrored in src/lib/feature-flags.ts; keep in sync.
+    # stop line; warn and stop mails come from the job that runs every three hours. Mirrored in src/lib/feature-flags.ts; keep in sync.
     "ai_spend_guard_pilot": True,
     # My Collection (Bundle 2). Hearts on set cards and set pages; the My Collection page
     # itself. Both off until the launch. Mirrored in src/lib/feature-flags.ts; keep in sync.
