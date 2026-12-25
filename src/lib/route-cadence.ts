@@ -77,7 +77,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/admin/pending/growth/[[...path]]': DYNAMIC,
   '/admin/pending/newsletter': DYNAMIC,
   '/admin/visitors': DYNAMIC,
-  // Short links (B4): a 302 to the set page, counted per request; never cached.
+  // Short links: a 302, never cached.
   '/v/[n]': DYNAMIC,
   '/q/[n]': DYNAMIC,
   '/api/img': DYNAMIC,

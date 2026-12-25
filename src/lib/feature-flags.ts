@@ -11,6 +11,10 @@
  */
 
 export const FEATURE_FLAGS = {
+  // Short links /v/<n> and /q/<n> (video captions): on, they go to the set page with the UTM tags. Off (an emergency brake only):
+  // both send the visitor to the home page with the same tags and do no lookup. A click writes no row either way. Added 25 Dec 2026.
+  shortLinksEnabled: true,
+
   // Accounts (wishlist, sign-in, legal pages). Off until the accounts launch; the legal pages
   // and footer links stay hidden while this is false. Mirrors config/feature_flags.py
   // ("accounts_enabled"); keep both in sync by hand. Added 17 Oct 2026.

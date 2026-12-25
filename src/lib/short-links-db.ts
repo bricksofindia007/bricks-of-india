@@ -1,5 +1,4 @@
-// Database side of the short links (B4): finds a video's set and adds to the hit counter.
-// The counter goes through the short_link_hit() function (migration 20261129170000), which only the service role can run.
+// Database side of the short links : finds a video's set. Read only: no click writes a row.
 
 import { createServerClient } from './supabase';
 import { SHORT_LINK_KINDS, type ShortLinkKind, type ShortLinkDeps } from './short-links';
@@ -15,13 +14,6 @@ export async function findVideoSet(kind: ShortLinkKind, n: number): Promise<{ se
   return set ?? null;
 }
 
-export async function recordShortLinkHit(code: string, day: string): Promise<void> {
-  const { error } = await createServerClient().rpc('short_link_hit', { p_code: code, p_day: day });
-  if (error) throw new Error(`short_link_hit failed: ${error.message}`);
-}
-
 export const shortLinkDeps: ShortLinkDeps = {
   findSet: findVideoSet,
-  recordHit: recordShortLinkHit,
-  warn: (msg) => console.warn(`[short-link] ${msg}`),
 };
