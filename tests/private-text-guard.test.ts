@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-// @ts-expect-error plain .mjs script
-import { guard } from '../scripts/ci/private-text-guard.mjs';
-// @ts-expect-error plain .mjs script
-import { normalizeText, fingerprintOf, FP_WINDOW } from '../scripts/ci/private-leak-report.mjs';
+const guardMod = await import('../scripts/ci/private-text-guard.mjs');
+const reportMod = await import('../scripts/ci/private-leak-report.mjs');
+const { guard } = guardMod;
+const { normalizeText, fingerprintOf, FP_WINDOW } = reportMod;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const guardScript = path.join(here, '..', 'scripts', 'ci', 'private-text-guard.mjs');
