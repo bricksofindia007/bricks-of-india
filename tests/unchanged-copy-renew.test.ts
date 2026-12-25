@@ -2,13 +2,16 @@
 // needs the change list, and never applies to prices.
 import { describe, it, expect, vi } from 'vitest';
 import { sharedCopyStampedWith, copyKeyFor, COPY_RENEW_AFTER_SECONDS, COPY_FIRST_CAP_SECONDS, type CopyKv, type CopyLoad } from '@/lib/shared-copy';
-import { copyChecksFor, changesFrom, currentFor, changeKey, CHANGE_UNKNOWN_LIFE_CAP_SECONDS, CHANGE_LIST_MAX_SETS, type ChangeList } from '@/lib/change-list';
+import { copyChecksFor, changesFrom, currentFor, changeKey, loadChangeRows, CHANGE_UNKNOWN_LIFE_CAP_SECONDS, CHANGE_LIST_MAX_SETS, type ChangeList } from '@/lib/change-list';
+import { vi as vitest } from 'vitest';
 
 const H = 3600 * 1000;
 const D = 24 * H;
 const LIFE = 7 * 24 * 3600;
 const NOW = Date.parse('2026-12-25T06:00:00Z');
 const NAME = 'set_facts:76337';
+// A change list that says when it was read (order 64 D). Renewals are stamped with that time.
+const LIST: ChangeList = { changes: {}, readAt: NOW };
 
 function fakeKv(opts: { putFails?: boolean } = {}) {
   const store = new Map<string, { body: string; ttl?: number }>();
@@ -35,7 +38,7 @@ describe('renewal at day 4 makes no database call', () => {
     const { kv, store, puts } = fakeKv();
     seed(store, { at: NOW - 4 * D, life: LIFE, value: 'v1', first: NOW - 4 * D });
     const load = loaded();
-    const list: ChangeList = { changes: {} };
+    const list: ChangeList = LIST;
     const r = await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, { ...copyChecksFor(list, changeKey.set('76337')) });
     expect(load).not.toHaveBeenCalled();
     expect(r.value).toBe('v1');
@@ -51,7 +54,7 @@ describe('renewal at day 4 makes no database call', () => {
     const { kv, store, puts } = fakeKv();
     seed(store, { at: NOW - D, life: LIFE, value: 'v1', first: NOW - 9 * D });
     const load = loaded();
-    await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor({ changes: {} }, changeKey.set('76337')));
+    await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor(LIST, changeKey.set('76337')));
     expect(load).not.toHaveBeenCalled();
     expect(puts).toHaveLength(0);
   });
@@ -60,7 +63,7 @@ describe('renewal at day 4 makes no database call', () => {
     const { kv, store } = fakeKv({ putFails: true });
     seed(store, { at: NOW - 5 * D, life: LIFE, value: 'v1', first: NOW - 5 * D });
     const load = loaded();
-    const r = await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor({ changes: {} }, changeKey.set('76337')));
+    const r = await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor(LIST, changeKey.set('76337')));
     expect(r.value).toBe('v1');
     expect(load).not.toHaveBeenCalled();
     expect(JSON.parse(store.get(copyKeyFor(NAME))!.body).at).toBe(NOW - 5 * D);
@@ -98,7 +101,7 @@ describe('the 28-day cap from the first reading', () => {
     const { kv, store } = fakeKv();
     seed(store, { at: NOW - D, life: LIFE, value: 'v1', first: NOW - COPY_FIRST_CAP_SECONDS * 1000 });
     const load = loaded('v2');
-    const r = await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor({ changes: {} }, changeKey.set('76337')));
+    const r = await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor(LIST, changeKey.set('76337')));
     expect(load).toHaveBeenCalledTimes(1);
     expect(r.value).toBe('v2');
   });
@@ -107,7 +110,7 @@ describe('the 28-day cap from the first reading', () => {
     const { kv, store, puts } = fakeKv();
     seed(store, { at: NOW - 5 * D, life: LIFE, value: 'v1', first: NOW - 27 * D });
     const load = loaded('v2');
-    const r = await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor({ changes: {} }, changeKey.set('76337')));
+    const r = await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor(LIST, changeKey.set('76337')));
     expect(load).not.toHaveBeenCalled();
     expect(r.value).toBe('v1');
     expect(puts).toHaveLength(1);
@@ -141,7 +144,7 @@ describe('old copies without a first reading work', () => {
     const { kv, store } = fakeKv();
     seed(store, { at: NOW - 4 * D, life: LIFE, value: 'v1' });
     const load = loaded('v2');
-    const r = await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor({ changes: {} }, changeKey.set('76337')));
+    const r = await sharedCopyStampedWith(kv, NAME, LIFE, load, NOW, copyChecksFor(LIST, changeKey.set('76337')));
     expect(load).not.toHaveBeenCalled();
     expect(r.value).toBe('v1');
     expect(JSON.parse(store.get(copyKeyFor(NAME))!.body).first).toBe(NOW - 4 * D);
@@ -162,5 +165,48 @@ describe('prices keep their clocks', () => {
     expect(COPY_RENEW_AFTER_SECONDS).toBe(4 * 24 * 3600);
     expect(COPY_FIRST_CAP_SECONDS).toBe(28 * 24 * 3600);
     expect(currentFor(null, 'set:1')(0)).toBe(true);
+  });
+});
+
+describe('the renewed copy is stamped with the time the list was read (order 64 D)', () => {
+  it('an edit 30 minutes after the list was read is seen by the next list, though the copy was renewed 10 minutes after the edit', async () => {
+    const T0 = NOW;
+    const list1: ChangeList = { changes: {}, readAt: T0 };
+    const { kv, store } = fakeKv();
+    seed(store, { at: T0 - 4 * D, life: LIFE, value: 'v1', first: T0 - 4 * D });
+    // Renewal at T0 + 40 min: the copy is stamped with the list's read time (T0), not with now.
+    const load = loaded('v2');
+    await sharedCopyStampedWith(kv, NAME, LIFE, load, T0 + 40 * 60 * 1000, copyChecksFor(list1, changeKey.set('76337')));
+    expect(load).not.toHaveBeenCalled();
+    expect(JSON.parse(store.get(copyKeyFor(NAME))!.body).at).toBe(T0);
+    // The edit was made at T0 + 30 min, after the list was read: the next list (read at T0 + 1 h) holds it.
+    const editedAt = T0 + 30 * 60 * 1000;
+    const list2 = changesFrom({ sets: [{ set_number: '76337', updated_at: new Date(editedAt).toISOString() }], reviews: [], setIds: [], news: [], guides: [] }, T0 + H);
+    list2.readAt = T0 + H;
+    const load2 = loaded('v3');
+    const r = await sharedCopyStampedWith(kv, NAME, LIFE, load2, T0 + 2 * H, copyChecksFor(list2, changeKey.set('76337')));
+    expect(load2).toHaveBeenCalledTimes(1);
+    expect(r.value).toBe('v3');
+  });
+
+  it('a list without a read time renews nothing', async () => {
+    const { kv, store, puts } = fakeKv();
+    seed(store, { at: NOW - 4 * D, life: LIFE, value: 'v1', first: NOW - 4 * D });
+    await sharedCopyStampedWith(kv, NAME, LIFE, loaded('v2'), NOW, copyChecksFor({ changes: {} }, changeKey.set('76337')));
+    expect(puts).toHaveLength(0);
+  });
+
+  it('a failed count of the changed sets throws, like the other reads', async () => {
+    vitest.resetModules();
+    vitest.doMock('@/lib/supabase', () => ({
+      createServerClient: () => ({
+        from: () => ({
+          select: () => ({ gte: async () => ({ count: null, error: { message: 'count down' } }) }),
+        }),
+      }),
+    }));
+    const mod = await import('@/lib/change-list');
+    await expect(mod.loadChangeRows(NOW)).rejects.toThrow('count down');
+    vitest.doUnmock('@/lib/supabase');
   });
 });

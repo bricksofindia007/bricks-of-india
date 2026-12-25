@@ -29,7 +29,8 @@ export const changeKey = {
   news: (slug: string) => `news:${slug}`,
 };
 
-export type ChangeList = { changes: Record<string, number> };
+/** The change times, and the time the rows were read from the database (readAt, ms). A list without readAt never renews a copy. */
+export type ChangeList = { changes: Record<string, number>; readAt?: number };
 
 export type ChangeRows = {
   /** The set rows changed in the window: empty when there are too many (then setsAllAt holds the newest change time). */
@@ -81,7 +82,7 @@ export function changesFrom(rows: ChangeRows, now: number): ChangeList {
     mark(changeKey.guide(g.slug), t);
     for (const s of setNumbersLinkedIn(g.content)) mark(changeKey.set(s), t);
   }
-  return { changes };
+  return { changes, readAt: now };
 }
 
 /** Reads the rows the change list needs, every row of each (paged, 1,000 at a time). Throws on a read error (nothing partial). */
@@ -89,7 +90,8 @@ export async function loadChangeRows(now: number): Promise<ChangeRows> {
   const sb = createServerClient();
   const since = new Date(now - CHANGE_WINDOW_MS).toISOString();
   // Ask for the count first (a head request, no rows). Above the limit, read one row (the newest) instead of every changed set.
-  const { count } = await sb.from('sets').select('set_number', { count: 'exact', head: true }).gte('updated_at', since);
+  const { count, error: countError } = await sb.from('sets').select('set_number', { count: 'exact', head: true }).gte('updated_at', since);
+  if (countError) throw new Error(countError.message); // a failed count throws, like the other reads: nothing partial
   let sets: ChangeRows['sets'] = [];
   let setsAllAt: string | null = null;
   if ((count ?? 0) > CHANGE_LIST_MAX_SETS) {
@@ -160,7 +162,10 @@ function changedAt(list: ChangeList, key: string): number {
 export function copyChecksFor(list: ChangeList | null, key: string): CopyOptions {
   if (!list) return { lifeCap: CHANGE_UNKNOWN_LIFE_CAP_SECONDS };
   const changed = changedAt(list, key);
-  return { isCurrent: (readAt) => readAt >= changed, renewable: true };
+  // Renewal is allowed only with a list that says when it was read; an older list (no readAt) keeps the 24-hour cap and no renewal.
+  return list.readAt === undefined
+    ? { isCurrent: (readAt) => readAt >= changed }
+    : { isCurrent: (readAt) => readAt >= changed, renewable: true, renewAt: list.readAt };
 }
 
 /**

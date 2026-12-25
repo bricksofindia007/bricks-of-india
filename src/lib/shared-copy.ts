@@ -40,6 +40,11 @@ export type CopyOptions = {
    * is written back with a new life and no load. Prices never pass this option.
    */
   renewable?: boolean;
+  /**
+   * The time the change list used for the check was READ from the database. A renewed copy is stamped with it, never with now:
+   * an edit made after that read is not in the list yet, so a copy stamped later would hide it until its 28-day cap.
+   */
+  renewAt?: number;
 };
 
 /** A current copy is written back with a new life once its last check is this old (one renewal per 4 days at most). */
@@ -93,10 +98,11 @@ export async function sharedCopyStampedWith<T>(
           now - hit.at >= 0 && now - hit.at < readLife * 1000 && now - first < COPY_FIRST_CAP_SECONDS * 1000 &&
           (!options.isCurrent || options.isCurrent(hit.at))
         ) {
-          if (options.renewable && options.isCurrent && now - hit.at >= COPY_RENEW_AFTER_SECONDS * 1000) {
-            // Written back with the same value and a new life; the check time moves to now, which the change list supports
-            // (the copy is at most COPY_RENEW_AFTER_SECONDS + one life old, inside the list's window). A failed write changes nothing.
-            await renewStored(kv, key, name, hit.value, first, life, now);
+          const stamp = options.renewAt;
+          if (options.renewable && options.isCurrent && stamp !== undefined && stamp > hit.at && now - hit.at >= COPY_RENEW_AFTER_SECONDS * 1000) {
+            // Written back with the same value and a new life, stamped with the time the list was read (see renewAt).
+            // A failed write changes nothing.
+            await renewStored(kv, key, name, hit.value, first, life, stamp);
           }
           return { value: hit.value, at: hit.at };
         }
@@ -120,9 +126,9 @@ export async function sharedCopyStampedWith<T>(
   return { value: loaded.value, at: now };
 }
 
-async function renewStored<T>(kv: CopyKv, key: string, name: string, value: T, first: number, life: number, now: number): Promise<void> {
+async function renewStored<T>(kv: CopyKv, key: string, name: string, value: T, first: number, life: number, stamp: number): Promise<void> {
   try {
-    const body = JSON.stringify({ at: now, life, value, first } satisfies Stored<T>);
+    const body = JSON.stringify({ at: stamp, life, value, first } satisfies Stored<T>);
     await kv.put(key, body, { expirationTtl: Math.max(life + COPY_EXPIRY_MARGIN_SECONDS, KV_MIN_TTL_SECONDS) });
   } catch (e) {
     console.warn(`[copy] ${name}: renewal write failed (${(e as Error).message})`);
