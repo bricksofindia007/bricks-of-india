@@ -167,9 +167,9 @@ describe('the forward, the empty and failed reads, and the page text', () => {
   it('the old calendar page is gone', () => {
     expect(() => read('src/app/calendar/page.tsx')).toThrow();
   });
-  it('the menu has "Upcoming" right after "Sets"', () => {
+  it('the menu has "Upcoming" beside "Themes"', () => {
     const nav = read('src/components/layout/Navbar.tsx');
-    expect(nav).toMatch(/href: '\/sets',\s+label: 'Sets'[^}]*\},\n\s*\{ href: '\/upcoming-sets', label: 'Upcoming' \}/);
+    expect(nav).toMatch(/href: '\/themes', label: 'Themes' \},\n\s*\{ href: '\/upcoming-sets', label: 'Upcoming' \}/);
   });
   it('an empty or failed read: the loader throws inside the shared copy and shows no list', () => {
     expect(loader).toMatch(/if \(error\) throw new Error\(`upcoming: set_launches read failed/);
