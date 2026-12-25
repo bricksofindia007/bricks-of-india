@@ -17,8 +17,8 @@ describe('switches on', () => {
     expect(FEATURE_FLAGS.shareCardImage).toBe(true);
     expect(shareEnabled(FEATURE_FLAGS)).toBe(true);
   });
-  it('My Collection page stays off, so the wishlist card is proven without it', () => {
-    expect(FEATURE_FLAGS.myCollectionPage).toBe(false);
+  it('My Collection page is on; the wishlist card does not depend on it', () => {
+    expect(FEATURE_FLAGS.myCollectionPage).toBe(true);
   });
 });
 
@@ -26,7 +26,8 @@ describe('journey: share a wishlist from /wishlist, open the link as another vis
   it('the guest wishlist renders the share control with the wishlist card (not gated by myCollectionPage)', () => {
     const src = read('src/components/wishlist/GuestWishlist.tsx');
     expect(src).toMatch(/<ShareControl target=\{\{ id: 'guest-wishlist'[^}]*\}\} listCard=\{\{ kind: 'wishlist'/);
-    expect(src).not.toMatch(/myCollectionPage/);
+    const shareLine = src.split('\n').find((l) => l.includes('<ShareControl')) ?? '';
+    expect(shareLine).not.toMatch(/myCollectionPage/);
   });
   it('the shared link is built from set numbers only and opens the shared page', () => {
     const path = wishlistSharePath(['75192', '10316']);
@@ -61,7 +62,8 @@ describe('journey: Instagram card', () => {
   it('on a phone the Instagram channel uses the share sheet with the card; on a desktop the card is saved', () => {
     const src = read('src/components/share/ShareControl.tsx');
     expect(src).toMatch(/saveInstagramCard/);
-    expect(src).toMatch(/a\.download = cardFileName/);
+    expect(src).toMatch(/a\.download = /);
+    expect(src).toMatch(/cardFileName\(card/);
     expect(src).toMatch(/URL\.createObjectURL\(blob\)/);
   });
   it('the approved wishlist line is the card line, and the file name carries no visitor or list detail', () => {

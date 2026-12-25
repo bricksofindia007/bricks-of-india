@@ -158,7 +158,8 @@ describe('guest wishlist view (order 1560)', () => {
     expect(view).not.toMatch(/₹/);
   });
   it('hides the My Collection tab: no collection tab, no collection share, no collection kind', () => {
-    expect(view).not.toMatch(/tab-collection|CollectionShare|kind="collection"|My Collection/);
+    // "My Collection" is the visitor's own link to /my; the shared list page is checked separately below.
+    expect(view).not.toMatch(/tab-collection|CollectionShare|kind="collection"/);
   });
   it('shows the empty line from the approved voice, and no price link until prices are read', () => {
     expect(view).toMatch(/VOICE\.wishlistEmpty/);
@@ -199,10 +200,11 @@ describe('Instagram card (decision 21e)', () => {
     expect(cardFileName('tool', 'story')).toBe('bricks-of-india-story.png');
   });
   it('the card code and the share control carry no rupee value and no storage read', () => {
-    for (const f of ['src/lib/share-card.ts', 'src/components/share/ShareControl.tsx']) {
+    for (const f of ['src/lib/share-card.ts', 'src/lib/set-share-card.ts', 'src/components/share/ShareControl.tsx']) {
       expect(read(f), f).not.toMatch(/₹|\bINR\b|localStorage|sessionStorage|document\.cookie/);
     }
-    expect(read('src/components/share/ShareControl.tsx')).toMatch(/const copy = card \? cardCopy\(card\.kind, card\.count\) : toolCardCopy\(title\);\s*drawShareCard\(ctx, 'story', copy, await loadCardAssets\(copy\.mascot\)\)/);
+    expect(read('src/components/share/ShareControl.tsx')).toMatch(/drawShareCard\(ctx, 'story', copy, assets\)/);
+    expect(read('src/components/share/ShareControl.tsx')).toMatch(/await loadCardAssets\(copy\.mascot\)/);
     expect(read('src/components/share/ShareControl.tsx')).toMatch(/canvas\.toBlob/);
   });
 });

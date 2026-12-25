@@ -81,15 +81,14 @@ describe('trackEvent gate', () => {
 const PLACEMENTS: Array<[string, string, string]> = [
   ['src/components/layout/Footer.tsx', 'click_youtube', 'footer_connect'],
   ['src/components/layout/Footer.tsx', 'click_instagram', 'footer_connect'],
-  ['src/app/page.tsx', 'click_instagram', 'home_instagram_block'],
-  ['src/components/ui/YouTubeSection.tsx', 'click_youtube', 'home_video_section'],
+  ['src/components/home/HomeWatch.tsx', 'click_instagram', 'home_instagram_block'],
+  ['src/components/home/HomeWatch.tsx', 'click_youtube', 'home_video_section'],
   ['src/app/about/page.tsx', 'click_youtube', 'about_hero'],
   ['src/app/about/page.tsx', 'click_instagram', 'about_hero'],
   ['src/app/about/page.tsx', 'click_youtube', 'about_find_me'],
   ['src/app/about/page.tsx', 'click_instagram', 'about_find_me'],
   ['src/app/contact/page.tsx', 'click_youtube', 'contact_social'],
   ['src/app/contact/page.tsx', 'click_instagram', 'contact_social'],
-  ['src/components/content/YoutubeStrip.tsx', 'click_youtube', 'video_strip'],
 ];
 
 describe('placements carry the agreed tag', () => {

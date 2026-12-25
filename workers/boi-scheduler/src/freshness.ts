@@ -38,16 +38,24 @@ export interface FreshnessEnv {
 }
 
 export interface Verdict { file: string; kind: 'stale' | 'no-runs' | 'error'; reason: string }
-export interface FreshnessResult { checked: number; stale: Verdict[]; errors: Verdict[]; ok: boolean }
+// A workflow GitHub reports as switched off (state other than active) is not stale: it is named once, with its state and
+// the date GitHub gives for the last change to it (updated_at).
+export interface Off { file: string; state: string; since: string | null }
+export interface FreshnessResult { checked: number; stale: Verdict[]; errors: Verdict[]; off: Off[]; ok: boolean }
+export type StateRead = { state: string; since: string | null } | { error: string } | undefined;
 
 /**
  * Pure. Decides each file's state from its latest completed run time (ISO) or a read error.
  * @param {Record<string, string|null|{error:string}>} latest  per file: the run's created_at, null when there are no runs, or an error
  */
-export function evaluateFreshness(latest: Record<string, string | null | { error: string }>, nowMs: number, watch = WATCHLIST): { stale: Verdict[]; errors: Verdict[] } {
+export function evaluateFreshness(latest: Record<string, string | null | { error: string }>, nowMs: number, watch = WATCHLIST, states: Record<string, StateRead> = {}): { stale: Verdict[]; errors: Verdict[]; off: Off[] } {
   const stale: Verdict[] = [];
   const errors: Verdict[] = [];
+  const off: Off[] = [];
   for (const [file, [hours, mult]] of Object.entries(watch)) {
+    const st = states[file];
+    // Only an explicit state other than active counts as switched off. A failed or missing read leaves the job checked as before.
+    if (st && 'state' in st && st.state !== 'active') { off.push({ file, state: st.state, since: st.since }); continue; }
     const v = latest[file];
     if (v && typeof v === 'object') { errors.push({ file, kind: 'error', reason: v.error.slice(0, 200) }); continue; }
     if (v === null || v === undefined) { stale.push({ file, kind: 'no-runs', reason: 'no completed runs found at all' }); continue; }
@@ -56,7 +64,13 @@ export function evaluateFreshness(latest: Record<string, string | null | { error
     if (!Number.isFinite(ageH)) { errors.push({ file, kind: 'error', reason: 'run time could not be read' }); continue; }
     if (ageH > limit) stale.push({ file, kind: 'stale', reason: `last run ${ageH.toFixed(1)} h ago, expected within about ${limit} h (${hours} h interval x${mult})` });
   }
-  return { stale, errors };
+  return { stale, errors, off };
+}
+
+/** Pure. One line naming what is switched off and since when (for the weekly report and the alert). Empty when nothing is off. */
+export function switchedOffLine(off: Off[]): string {
+  if (!off.length) return '';
+  return `Switched off, not checked for freshness: ${off.map((o) => `${o.file} (${o.state}${o.since ? ' since ' + o.since.slice(0, 10) : ''})`).join('; ')}.`;
 }
 
 /** Pure. The alert mail body. Names files and reasons only. */
@@ -67,10 +81,21 @@ export function alertBody(result: FreshnessResult, repo: string): { subject: str
     '',
     ...result.stale.map((s) => `- ${s.file}: ${s.reason}`),
     ...(result.errors.length ? ['', `${result.errors.length} workflow(s) could not be checked:`, ...result.errors.map((e) => `- ${e.file}: ${e.reason}`)] : []),
+    ...(result.off?.length ? ['', switchedOffLine(result.off)] : []),
     '',
     `Check: https://github.com/${repo}/actions`,
   ];
   return { subject, text: lines.join('\n') };
+}
+
+/** One read of one workflow's state (active, disabled_manually, and so on) and its last change. Throws on HTTP or network failure. */
+export async function workflowState(file: string, env: FreshnessEnv, fetchImpl: typeof fetch = fetch): Promise<{ state: string | undefined; since: string | null }> {
+  const res = await fetchImpl(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${file}`, {
+    headers: { authorization: `Bearer ${env.GITHUB_READ_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'boi-freshness' },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const j = (await res.json()) as { state?: string; updated_at?: string };
+  return { state: typeof j.state === 'string' ? j.state : undefined, since: j.updated_at ?? null };
 }
 
 /** One read of one workflow's latest completed run. Throws on HTTP or network failure. */
@@ -101,17 +126,20 @@ export async function runFreshnessWatchdog(
 ): Promise<FreshnessResult> {
   if (env.TARGET !== 'staging' && env.TARGET !== 'production') throw new Error('unknown target');
   const latest: Record<string, string | null | { error: string }> = {};
+  const states: Record<string, StateRead> = {};
   if (!env.GITHUB_REPO || !env.GITHUB_READ_TOKEN) {
     for (const f of Object.keys(WATCHLIST)) latest[f] = { error: 'read token or repository not configured' };
   } else {
     for (const f of Object.keys(WATCHLIST)) {
+      try { const w = await workflowState(f, env, fetchImpl); if (w.state !== undefined) states[f] = { state: w.state, since: w.since }; }
+      catch { /* a failed state read: the job is checked as before */ }
       try { latest[f] = await latestRun(f, env, fetchImpl); }
       catch (e) { latest[f] = { error: (e as Error).message }; }
     }
   }
-  const { stale, errors } = evaluateFreshness(latest, nowMs);
-  const result: FreshnessResult = { checked: Object.keys(WATCHLIST).length, stale, errors, ok: errors.length === 0 && stale.length === 0 };
-  await env.BOI_SNAPSHOTS.put(FRESHNESS_KEY, JSON.stringify({ at: new Date(nowMs).toISOString(), target: env.TARGET, checked: result.checked, stale: stale.length, errors: errors.length, ok: result.ok }));
+  const { stale, errors, off } = evaluateFreshness(latest, nowMs, WATCHLIST, states);
+  const result: FreshnessResult = { checked: Object.keys(WATCHLIST).length, stale, errors, off, ok: errors.length === 0 && stale.length === 0 };
+  await env.BOI_SNAPSHOTS.put(FRESHNESS_KEY, JSON.stringify({ at: new Date(nowMs).toISOString(), target: env.TARGET, checked: result.checked, stale: stale.length, errors: errors.length, off: off.map((o) => o.file), ok: result.ok }));
   if ((stale.length || errors.length) && env.ALERTS_ENABLED === 'true' && env.RESEND_API_KEY && env.BRIEF_EMAIL) {
     const { subject, text } = alertBody(result, env.GITHUB_REPO ?? '');
     await sendMail(subject, text);

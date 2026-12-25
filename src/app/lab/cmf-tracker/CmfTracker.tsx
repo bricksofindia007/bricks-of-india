@@ -1,5 +1,7 @@
 'use client';
 
+import { tabLabel } from '@/lib/cmf-labels';
+
 import { useState } from 'react';
 import { visitorPictureSrcs } from '@/lib/visitor-pictures';
 import type { SeriesData } from './page';
@@ -14,13 +16,6 @@ function fmtInr(n: number) {
 }
 
 // "Series 28 Minifigures" → "Series 28"  |  "Collectible Minifigures" → "Collectible"
-function shortLabel(theme: string): string {
-  return theme.replace(' Minifigures', '').replace('Collectible', 'Classic');
-}
-
-function tabLabel(s: SeriesData): string {
-  return `${shortLabel(s.theme)} (${s.year})`;
-}
 
 export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData[]; storeLabels: Record<string, string> }) {
   const [selectedIdx, setSelectedIdx] = useState(0);

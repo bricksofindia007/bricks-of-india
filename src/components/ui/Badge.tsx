@@ -27,6 +27,15 @@ export function Badge({ children, variant = 'primary', className }: BadgeProps) 
   );
 }
 
+// The words are the same as LOWEST_IN_90_DAYS in src/lib/lowest-90.ts (the tag only shows when the flag is on).
+export function LowestIn90Badge() {
+  return (
+    <span className="inline-flex items-center gap-1 px-3 py-1 bg-deal-green text-white text-xs font-bold rounded-full whitespace-nowrap">
+      Lowest in 90 days
+    </span>
+  );
+}
+
 export function BestPriceBadge() {
   return (
     <span className="inline-flex items-center gap-1 px-3 py-1 bg-deal-green text-white text-xs font-bold rounded-full badge-best-price">

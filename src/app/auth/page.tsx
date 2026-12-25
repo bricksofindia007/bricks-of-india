@@ -16,9 +16,9 @@ export const metadata: Metadata = buildMetadata({
 export default function AuthPage() {
   if (!signInOn()) notFound();
   return (
-    <main className="max-w-md mx-auto px-4 py-8">
+    <div className="max-w-md mx-auto px-4 py-8">
       <h1 className="font-heading text-dark text-4xl mb-6">Sign in</h1>
       <SignInForm />
-    </main>
+    </div>
   );
 }
