@@ -59,7 +59,7 @@ describe('the page', () => {
 
 describe('the saved-sets route', () => {
   it('returns retired as true or false when the sets read succeeds, and null when it does not', () => {
-    expect(route()).toContain('retired: retired.get(set) ?? null');
-    expect(route()).toContain("retired.set(r.set_number, r.retired === true)");
+    expect(route()).toContain('retired: f ? f.retired : null');
+    expect(readFileSync(join(root, 'src/lib/collection-facts.ts'), 'utf8')).toContain('retired: r.retired === true');
   });
 });

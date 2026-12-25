@@ -73,8 +73,8 @@ export const LAB_TOOLS: LabTool[] = [
     name: "The Brick Portfolio",
     emoji: "📊",
     tagline: "Track your collection's value. Show your CA. Or don't.",
-    href: null,
-    status: "coming_soon",
+    href: "/my",
+    status: "live",
     share: { mode: "page_link" },
   },
 ];
