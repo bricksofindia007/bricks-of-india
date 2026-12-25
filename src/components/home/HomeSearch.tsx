@@ -29,7 +29,7 @@ export function HomeSearch() {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search by name or set number... go on then."
-        className="grow-[99] shrink basis-[330px] min-w-0 min-h-[52px] bg-transparent text-boi-navy placeholder:text-gray-500 placeholder:text-[clamp(11px,3.4vw,14px)] min-[700px]:max-[1259px]:placeholder:text-[12px] placeholder:tracking-tight font-inter text-base px-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="grow-[99] shrink basis-[330px] min-w-0 min-h-[52px] bg-transparent text-boi-navy placeholder:text-gray-500 placeholder:text-[clamp(11px,3.4vw,14px)] max-[360px]:placeholder:text-[10px] min-[700px]:max-[1259px]:placeholder:text-[12px] placeholder:tracking-tight font-inter text-base px-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       />
       <button
         type="submit"
