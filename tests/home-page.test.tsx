@@ -18,7 +18,7 @@ describe('header', () => {
   beforeAll(async () => { const { Navbar } = await import('@/components/layout/Navbar'); html = renderToStaticMarkup(<Navbar />); });
   it('has every section, the tagline and both channels in the page source, closed lists included', () => {
     const h = hrefs(html);
-    for (const p of ['/', '/deals', '/sets', '/themes', '/upcoming-sets', '/minifig-hq', '/reviews', '/guides', '/news', '/opinion', '/lab', '/about', '/wishlist', '/contact',
+    for (const p of ['/', '/deals', '/sets', '/themes', '/upcoming-sets', '/minifig-hq', '/reviews', '/guides', '/news', '/news?category=Opinion', '/lab', '/about', '/wishlist', '/contact',
       'https://www.youtube.com/@BricksofIndia', 'https://www.instagram.com/bricksofindia/']) expect(h.has(p), p).toBe(true);
     if (FEATURE_FLAGS.brickStories) expect(h.has('/brick-stories')).toBe(true);
     for (const t of LAB_TOOLS) if (t.status === 'live' && t.href) expect(h.has(t.href), t.href).toBe(true);
@@ -45,7 +45,7 @@ describe('footer', () => {
     const { Footer } = await import('@/components/layout/Footer');
     const html = renderToStaticMarkup(<Footer />);
     const h = hrefs(html);
-    for (const p of ['/deals', '/sets', '/themes', '/upcoming-sets', '/compare', '/reviews', '/guides', '/news', '/opinion', '/lab', '/minifig-hq', '/community', '/about', '/contact',
+    for (const p of ['/deals', '/sets', '/themes', '/upcoming-sets', '/compare', '/reviews', '/guides', '/news', '/news?category=Opinion', '/lab', '/minifig-hq', '/community', '/about', '/contact',
       '/corrections', '/review-policy', '/wishlist', '/legal/privacy', '/legal/terms', '/legal/affiliate-disclosure', '/legal/disclaimer']) expect(h.has(p), p).toBe(true);
     for (const l of ['Every Brick Tells a Story', "India's first LEGO® price comparison", 'Where Everything Is Awesome, Except Financial Advice',
       '© 2026 Bricks of India. Built with LEGO® passion in Mumbai.', 'LEGO® is a trademark of the LEGO Group. This site is not affiliated with or endorsed by the LEGO Group.']) expect(text(html)).toContain(l);

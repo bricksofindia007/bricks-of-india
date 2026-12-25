@@ -29,7 +29,7 @@ const READ_LINKS: (NavLink & { sub: string })[] = [
   ...(FEATURE_FLAGS.brickStories ? [{ href: '/brick-stories', label: 'Brick Stories' }] : []).map((l) => ({ ...l, sub: 'Where every brick tells a story.' })),
   { href: '/guides', label: 'Guides', sub: 'Buying guides, how-tos, and LEGO wisdom.' },
   { href: '/news', label: 'News', sub: 'Everything happening in the LEGO world.' },
-  { href: '/opinion', label: 'Opinion', sub: 'No PR fluff. Just straight talk.' },
+  { href: '/news?category=Opinion', label: 'Opinion', sub: 'No PR fluff. Just straight talk.' },
 ];
 
 const LAB_LINKS = LAB_TOOLS.flatMap((t) => (t.status === 'live' && t.href ? [{ href: t.href, label: t.name, emoji: t.emoji }] : []));

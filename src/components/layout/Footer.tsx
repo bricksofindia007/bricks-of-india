@@ -25,7 +25,7 @@ const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
       ...(FEATURE_FLAGS.brickStories ? [{ href: '/brick-stories', label: 'Brick Stories' }] : []),
       { href: '/guides', label: 'Guides' },
       { href: '/news', label: 'News' },
-      { href: '/opinion', label: 'Opinion' },
+      { href: '/news?category=Opinion', label: 'Opinion' },
     ],
   },
   {
