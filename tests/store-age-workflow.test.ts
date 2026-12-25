@@ -45,21 +45,20 @@ describe('store-age-daily workflow: alert and red run', () => {
   });
 });
 
-// C-N7: the 401 came from the public anon key, which the price table refuses by design. The age read goes through the
-// read-only role only (fix merged 9 Nov, PR 934). These pin that, so the anon key cannot come back into the read.
-describe('store-age-daily: the read goes through the read-only role (C-N7)', () => {
+// Pins the connection the age check is given: one secret, and no public key or public address in the check.
+describe('store-age-daily: connection', () => {
   const src = fs.readFileSync('scripts/store-age-check.mjs', 'utf8');
   const code = src.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
 
-  it('the age job gives the check the read-only connection secret', () => {
+  it('the age job passes the connection secret', () => {
     expect(wf.jobs.age.env.CI_READONLY_DB_URL).toBe('${{ secrets.CI_READONLY_DB_URL }}');
   });
 
-  it('the check reads only through CI_READONLY_DB_URL', () => {
+  it('the check takes its connection from that environment name', () => {
     expect(code).toMatch(/process\.env\.CI_READONLY_DB_URL/);
   });
 
-  it('the check never reads through the public anon key or the public URL', () => {
+  it('the check holds no public key or public address', () => {
     expect(code).not.toMatch(/ANON_KEY|NEXT_PUBLIC_SUPABASE|rest\/v1/);
   });
 });
