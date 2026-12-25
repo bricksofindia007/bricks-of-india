@@ -272,7 +272,7 @@ describeText('prompt hardening — Phase 7a comparison discipline', () => {
 
 const INDIA_BLOCK = `<!-- INDIA_PARAGRAPH -->
 At ₹6,499 (estimated), that's four months of Spotify Premium.
-Toycra and MyBrickHouse will stock it 4–6 weeks after global launch.
+Toycra and MyBrickHouse will list it a few weeks after global launch.
 <!-- /INDIA_PARAGRAPH -->`;
 
 describeText('source fidelity — LOW confidence sources', () => {

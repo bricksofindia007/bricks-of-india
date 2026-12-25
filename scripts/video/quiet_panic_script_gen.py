@@ -63,7 +63,7 @@ CEREBRAS_API_KEY = get_secret('CEREBRAS_API_KEY')
 # and exactly what was kept/cut. Added 2026-08-19: the full codex (~9,573
 # est. tokens) was the confirmed dominant driver of Cerebras token cost for
 # this pipeline, most of it article-format mechanics VID-QP's own gates
-# never check (India Paragraph, affiliate codes, article lint gates, etc.).
+# never check (the article-format blocks, the partner-code lines, the article lint gates, etc.).
 
 # Groq-fallback-path-only codex, added 2026-08-22 (qwen rollout). The full
 # condensed codex document above exceeds Groq's free-tier 8,000 TPM cap (confirmed
@@ -353,7 +353,7 @@ REFERENCE_SCRIPTS = [
      'changes all four tyres in under two seconds. You will take twenty '
      'minutes. And call it engineering. Two thousand nine hundred ninety '
      'nine rupees. One Swiggy order. No guilt. Verdict: buy it. The real '
-     'RB20 needs a garage. This needs a shelf... and no self-control.'),
+     'RB20 needs a garage. This needs a shelf... and no willpower.'),
     ('WALL-E and EVE (43279) -- real operator-approved script, '
      'quiet_panic_posts 443b9159',
      'Two robots. One wasteland. Zero people asking if you\'re single. '

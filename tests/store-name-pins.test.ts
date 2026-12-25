@@ -7,6 +7,7 @@ import { setMetaDescription } from '../src/lib/utils';
 import { buildIndiaPriceContext } from '../src/lib/generate-body';
 import { STORE_NAMES } from '../src/lib/price-summary';
 import { PRIVATE_DRAFTING_TEXT } from './drafting-private';
+import { AFFILIATE_NOTE } from '../src/lib/affiliate-disclosure';
 const describeText = PRIVATE_DRAFTING_TEXT ? describe : describe.skip;
 
 // Fake client: the store registry read (enabled ids) and price rows read with .in() on the enabled store ids.
@@ -36,7 +37,7 @@ describeText('draft prompt lines that carry store names (system prompt output)',
     '"In India, the LEGO Eiffel Tower (10307) is available at LEGO.in for ₹65,999. Toycra has it for ₹61,500.',
     'LEGO.in and Toycra are the stores to watch',
     '- Always mention both stores: LEGO.in and Toycra — even if only one has a current price.',
-    '- Always include the Toycra code line exactly: "Code ABHINAV12 takes 12% off full-price sets at Toycra, minimum order ₹500."',
+    `- Always include the Toycra code line exactly: "${AFFILIATE_NOTE}"`,
   ];
   for (const p of pins) {
     it(`contains: ${p.slice(0, 60)}…`, () => {
