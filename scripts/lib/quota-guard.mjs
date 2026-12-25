@@ -42,9 +42,17 @@ export function parseSimulation(raw = process.env.BOI_QUOTA_SIMULATE) {
   return Object.keys(out).length ? out : null;
 }
 
+/** The newest API call count in the snapshots (for the news restart gate), or null. */
+export function latestCalls(snaps) {
+  const rows = (snaps ?? []).map((s) => ({ t: new Date(s.taken_at), calls: Number(s.api_calls) })).filter((s) => Number.isFinite(s.calls) && Number.isFinite(s.t.getTime()));
+  if (!rows.length) return null;
+  rows.sort((a, b) => a.t - b.t);
+  return rows[rows.length - 1].calls;
+}
+
 /** Read usage once. Returns { ok, storageMb, dbMb, egressProjectedGb, simulated, error? }. */
 export async function readUsage(sb, { now = new Date(), simulate = parseSimulation() } = {}) {
-  let live = { storageMb: null, dbMb: null, egressProjectedGb: null };
+  let live = { storageMb: null, dbMb: null, egressProjectedGb: null, apiCallsNow: null };
   let error = null;
   try {
     const [{ data: rep, error: e1 }, { data: snaps, error: e2 }] = await Promise.all([
@@ -58,6 +66,7 @@ export async function readUsage(sb, { now = new Date(), simulate = parseSimulati
       storageMb: Number(rep.storage_mb),
       dbMb: Number(rep.db_size_mb),
       egressProjectedGb: est.ok ? est.projectedEgressGB : null,
+      apiCallsNow: latestCalls(snaps),
     };
   } catch (e) {
     error = e?.message ?? String(e);
