@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { VIDEO_DISPATCH, SCRAPE_STORE_BY_CRON, TIME_INDEX, dispatchWorkflow, resolveCron, planScheduled, GRID_CRON, SCHEDULED_WORKFLOWS } from '../workers/boi-scheduler/src/dispatch';
+import { BOIOPS_JOBS } from '../workers/boi-scheduler/src/boiops';
 
 // Order 0970: the scheduler Worker triggers the two video publish pollers at their slot times, and once more an hour later.
 
@@ -85,7 +86,7 @@ afterEach(() => {
 describe('production crons match the dispatch table (order 0970)', () => {
   it('the production triggers are the two scrape crons, the video dispatch crons, and the one grid cron (order 1060)', () => {
     const crons = [...wrangler.triggers.crons].sort();
-    const expected = [...SCRAPE_CRONS, ...Object.keys(VIDEO_DISPATCH), GRID_CRON].sort();
+    const expected = [...SCRAPE_CRONS, ...Object.keys(VIDEO_DISPATCH), GRID_CRON, ...Object.keys(BOIOPS_JOBS)].sort();
     expect(crons).toEqual(expected);
     expect(crons.filter((c) => c === GRID_CRON)).toHaveLength(1);
   });
@@ -301,7 +302,7 @@ describe('dispatch gate and retry (order 0970)', () => {
 
 describe('cron strings use Cloudflare day syntax (order 0990)', () => {
   const productionCrons: string[] = wrangler.triggers.crons;
-  const videoCrons = productionCrons.filter((c) => !SCRAPE_CRONS.includes(c) && c !== GRID_CRON);
+  const videoCrons = productionCrons.filter((c) => !SCRAPE_CRONS.includes(c) && c !== GRID_CRON && !(c in BOIOPS_JOBS));
 
   it('the validator rejects day 0 and out-of-range or unknown day names, and accepts the day-name form', () => {
     expect(cronProblems('5 14 * * 0,3,5')).toEqual([expect.stringMatching(/day-of-week 0 is not a day/)]);
