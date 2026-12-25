@@ -1,4 +1,4 @@
-// Gives the site Worker its named secrets at deploy (order 56 amendment 6, A2). Run before `wrangler deploy`.
+// Gives the site Worker its named secrets at deploy. Run before `wrangler deploy`.
 //  - Only names are printed. A value is never printed, logged or written anywhere but the secrets file.
 //  - A secret the Worker already has is not touched (no change, no removal). Only missing ones are added, through the
 //    deploy's own --secrets-file, which is additive (wrangler help: omitted secrets are not deleted).
