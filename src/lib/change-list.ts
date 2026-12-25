@@ -17,8 +17,10 @@ export const CHANGE_LIST_SECONDS = 3600;
 /** A copy whose list could not be read counts for at most this long (seconds). */
 export const CHANGE_UNKNOWN_LIFE_CAP_SECONDS = 24 * 3600;
 
-/** Above this many changed sets the list does not name them: one "all sets changed at" time is stored instead (30 Nov had ~23,000). */
+/** Above this many changed sets the list names only the newest CHANGE_LIST_NAMED_SETS of them (30 Nov had ~23,000). */
 export const CHANGE_LIST_MAX_SETS = 3000;
+/** How many of the newest changed sets are named when there are too many. */
+export const CHANGE_LIST_NAMED_SETS = 1000;
 /** The key of the "all sets changed at" time inside a change list. */
 export const ALL_SETS_KEY = '*sets';
 
@@ -33,8 +35,12 @@ export const changeKey = {
 export type ChangeList = { changes: Record<string, number>; readAt?: number };
 
 export type ChangeRows = {
-  /** The set rows changed in the window: empty when there are too many (then setsAllAt holds the newest change time). */
+  /** The set rows changed in the window: the newest CHANGE_LIST_NAMED_SETS when there are too many. */
   sets: { set_number: string; updated_at: string }[];
+  /**
+   * When there are too many: the OLDEST time of the named sets. Every set not named changed at or before this time, so a copy read
+   * after it is still current for them; a set changed later is named.
+   */
   setsAllAt?: string | null;
   reviews: { slug: string; set_id: string | null; updated_at: string; published_at: string | null }[];
   setIds: { id: string; set_number: string }[];
@@ -95,9 +101,13 @@ export async function loadChangeRows(now: number): Promise<ChangeRows> {
   let sets: ChangeRows['sets'] = [];
   let setsAllAt: string | null = null;
   if ((count ?? 0) > CHANGE_LIST_MAX_SETS) {
-    const { data, error } = await sb.from('sets').select('updated_at').gte('updated_at', since).order('updated_at', { ascending: false }).limit(1);
+    // The newest changed sets, named; the oldest of them is the "all sets changed at" time (see setsAllAt).
+    const { data, error } = await sb.from('sets').select('set_number, updated_at').gte('updated_at', since)
+      .order('updated_at', { ascending: false }).limit(CHANGE_LIST_NAMED_SETS);
     if (error) throw new Error(error.message);
-    setsAllAt = (data?.[0] as { updated_at: string } | undefined)?.updated_at ?? null;
+    sets = (data ?? []) as ChangeRows['sets'];
+    const times = sets.map((s) => Date.parse(s.updated_at)).filter((t) => Number.isFinite(t));
+    setsAllAt = times.length ? new Date(Math.min(...times)).toISOString() : null;
   } else {
     sets = await readAllRows<ChangeRows['sets'][number]>((from, to) =>
       sb.from('sets').select('set_number, updated_at').gte('updated_at', since).order('set_number').range(from, to));
