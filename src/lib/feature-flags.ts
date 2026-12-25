@@ -161,6 +161,8 @@ export const FEATURE_FLAGS = {
   // The share card image (wishlist and collection, option A). Off until the owner has seen it on staging. Off = no card.
   // Mirrored in config/feature_flags.py (share_card_image); keep in sync.
   shareCardImage: true,
+  // The set card on the set page, through the share control (replaces the single WhatsApp button there when on). Off until the owner says. Added 25 Dec 2026.
+  setShareCard: false,
   // The Brick-Mas Bash page (/brickmas-bash, lego.in's 23 to 27 Dec sale, real prices only; D-2026-12-20-05). Off = the route
   // is not found and it is left out of the sitemap. Built behind this switch; the owner approved the copy in staging (D-2026-12-20-10).
   brickmasBashPage: true,
