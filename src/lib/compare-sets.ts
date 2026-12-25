@@ -6,11 +6,11 @@
 import { createServerClient } from '@/lib/supabase';
 import { storedCache } from '@/lib/no-storage-render';
 import { ARTICLE_COPY_SECONDS, copyName, sharedCopyStampedWith, type CopyKv, type CopyLoad } from '@/lib/shared-copy';
-import { readAllRows, siteKv } from '@/lib/kv-list-cache';
+import { cachedValueRenewable, readAllRows, siteKv } from '@/lib/kv-list-cache';
 import { NO_STORAGE_BUILD } from '@/lib/price-freshness';
 import { changeKey, copyChecksFor, readChangeList } from '@/lib/change-list';
 
-/** The life of a compare set row: the set facts' life (order 60 B). */
+/** The life of a compare set row: the set facts' life. */
 const SET_ROW_LIFE_SECONDS = 7 * 24 * 3600;
 import { inStockPriceRows } from '@/lib/price-index';
 
@@ -34,12 +34,34 @@ export function compactSearchList(input: SetFields[]): SearchList {
 }
 
 /** Every set's search fields, read a page at a time: one shared copy for 24 hours. (Key v2: the stored shape changed.) */
-export const loadSetSearchList = storedCache(async (): Promise<SearchList> => {
+const loadSetSearchListFull = async (): Promise<SearchList> => {
   const supabase = createServerClient();
   const rows = await readAllRows<SetFields>((from, to) =>
     supabase.from('sets').select('set_number, name, theme, year').order('set_number', { ascending: true }).range(from, to), undefined, 5);
   return compactSearchList(rows);
-}, ['compare_set_list_v2'], { revalidate: ARTICLE_COPY_SECONDS });
+};
+const loadSetSearchListCached = storedCache(loadSetSearchListFull, ['compare_set_list_v2'], { revalidate: ARTICLE_COPY_SECONDS });
+
+/**
+ * The fingerprint of the sets: the row count and the newest change time, read before the full read. Unchanged, the
+ * stored list is renewed instead of read again (a 4-day cap, see cachedValueRenewable). A failed read throws.
+ */
+async function setsFingerprint(): Promise<string> {
+  const supabase = createServerClient();
+  const { count, error } = await supabase.from('sets').select('set_number', { count: 'exact', head: true });
+  if (error) throw new Error(`compare list: sets count failed: ${error.message}`);
+  const { data, error: newestError } = await supabase.from('sets').select('updated_at').order('updated_at', { ascending: false }).limit(1);
+  if (newestError) throw new Error(`compare list: sets newest failed: ${newestError.message}`);
+  return `${count ?? 0}:${(data?.[0] as { updated_at?: string } | undefined)?.updated_at ?? ''}`;
+}
+
+/** Every set's search fields: one shared copy for 24 hours, renewed while the sets are unchanged. */
+export async function loadSetSearchList(): Promise<SearchList> {
+  const kv = await siteKv();
+  if (!kv) return loadSetSearchListCached();
+  return cachedValueRenewable<SearchList>(kv, 'compare_set_list_v2', ARTICLE_COPY_SECONDS * 1000, setsFingerprint,
+    async () => ({ value: await loadSetSearchListFull(), storable: true }));
+}
 
 /** The fields a compare card shows (SetCard). No price here: prices stay in the shared price list with its own clock. */
 export const CARD_FIELDS = 'id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified';
@@ -105,7 +127,7 @@ const setRowFromDb = storedCache(async (setNumber: string): Promise<any | null> 
 
 /**
  * One set row by its number, as the compare cards show it. On the no-storage build it is one copy per set number, with the set
- * facts' life, change list and renewal (order 60 B); a missing set is not stored.
+ * facts' life, change list and renewal; a missing set is not stored.
  */
 export async function loadSetRowByNumber(setNumber: string): Promise<any | null> {
   if (!NO_STORAGE_BUILD) return setRowFromDb(setNumber);
