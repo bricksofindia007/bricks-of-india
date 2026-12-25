@@ -18,7 +18,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 // Browser-side code only: the policy governs what the browser loads, not what the server fetches. The policy file itself is excluded.
-const isBrowserFile = (rel, text) => rel !== 'lib/csp.ts' && (rel.startsWith('components/') || /^\s*['"]use client['"]/.test(text));
+const isBrowserFile = (rel: string, text: string): boolean => rel !== 'lib/csp.ts' && (rel.startsWith('components/') || /^\s*['"]use client['"]/.test(text));
 
 const hostOf = (url: string) => { try { return new URL(url).host; } catch { return null; } };
 
