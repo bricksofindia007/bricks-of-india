@@ -1,22 +1,19 @@
-// Mail day gate (order 51 item 3). Reports wait when the mail service's daily or monthly quota is near; essential
-// mails never come here (alerts, a visitor's message, confirmations and the sign-in link always go, and are not read).
+// Mail day gate. Reports wait when the mail service's usage is at 80 percent or more of a limit. Essential mails never
+// come here: alerts, a visitor's message, confirmations and the sign-in link always go, and are not read.
 //
-// The count lives at the mail service: GET https://api.resend.com/usage gives used and limit for the day and the month.
-// It is read once per run, and only when a report is about to be sent. Every send can also answer
-// x-resend-daily-quota; that header is logged, not used to decide.
+// The count lives at the mail service: GET https://api.resend.com/usage returns emails.daily and emails.monthly, each
+// with used, limit, sent, received and resets_at. A limit of null means that window has no cap and does not count.
+// The usage is read once per run, and only when a report is about to be sent.
 //
 // Answers for one send:
-//   essential                                   -> 'send' (never read, never waits)
-//   usage readable, under 80 percent            -> 'send'
-//   usage readable, 80 percent or more          -> 'wait' (reports wait; 95 percent or more says so in the reason)
-//   usage not readable                          -> 'unknown' (reports wait, one log line; essential mails still go)
-// The percentage is the higher of the day and the month.
+//   essential                                      -> send (never read)
+//   a window with a limit, reading at 80 percent+  -> wait (reports wait; at 95 percent+ the reason says only essential goes)
+//   both windows without a limit (null)            -> send (no cap)
+//   usage not readable (any error, any shape)      -> send, with one line in the run summary
+// The percentage is the higher of the day and the month. Only a real reading at 80 percent or more makes a report wait.
 //
-// Output: a line per wait or unknown, in the run summary when GITHUB_STEP_SUMMARY is set, else on stdout.
-// A send that waits returns null from send(); the caller decides what to write (it must not treat null as an error).
-//
-// Shape of the usage reply: { daily: { used, limit }, monthly: { used, limit } }. This shape is assumed from the
-// order's description and is NOT verified against the live endpoint yet. Any other shape reads as 'unknown'.
+// A waiting or unreadable report writes one line to the run summary (GITHUB_STEP_SUMMARY, or stdout). The brief's run
+// then still ends green; a brief that waited has no brief mail that day, which is how the owner sees it.
 
 import { appendFileSync } from 'node:fs';
 
@@ -25,33 +22,40 @@ export const USAGE_URL = 'https://api.resend.com/usage';
 
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 
-// Parse the usage reply. Returns { ok: true, dayUsed, dayLimit, monthUsed, monthLimit } or { ok: false, error }.
+// One window: { name, used, limit } where limit is null when the window has no cap. Null when the window is not in the reply.
+function windowOf(name, w) {
+  if (!w || typeof w !== 'object') return null;
+  const limit = w.limit === null || w.limit === undefined ? null : num(w.limit);
+  const used = num(w.used);
+  if (limit !== null && (limit <= 0 || used === null)) return { name, unreadable: true };
+  return { name, used, limit };
+}
+
+// Parse the usage reply. Returns { ok: true, windows } or { ok: false, error }.
 export function parseUsage(json) {
-  const d = json?.daily;
-  const m = json?.monthly;
-  const dayUsed = num(d?.used);
-  const dayLimit = num(d?.limit);
-  const monthUsed = num(m?.used);
-  const monthLimit = num(m?.limit);
-  if ([dayUsed, dayLimit, monthUsed, monthLimit].some((x) => x === null) || dayLimit <= 0 || monthLimit <= 0) {
-    return { ok: false, error: 'usage reply has no daily and monthly used and limit' };
-  }
-  return { ok: true, dayUsed, dayLimit, monthUsed, monthLimit };
+  const e = json?.emails;
+  const day = windowOf('day', e?.daily);
+  const month = windowOf('month', e?.monthly);
+  if (!day || !month) return { ok: false, error: 'usage reply has no emails.daily and emails.monthly' };
+  if (day.unreadable || month.unreadable) return { ok: false, error: 'usage reply has a limit with no readable used count' };
+  return { ok: true, windows: [day, month] };
 }
 
 // The answer for one send. Pure: no network, no output.
 export function mailAnswer(usage, { essential = false } = {}) {
-  if (essential) return { answer: 'send', reason: 'essential mail: always sent, not read' };
+  if (essential) return { answer: 'send', unknown: false, reason: 'essential mail: always sent, not read' };
   if (!usage || !usage.ok) {
-    return { answer: 'unknown', reason: `usage not readable (${usage?.error ?? 'no reading'}); report waits; essential mails still go` };
+    return { answer: 'send', unknown: true, reason: `usage not readable (${usage?.error ?? 'no reading'}); the report goes` };
   }
-  const dayPct = (usage.dayUsed / usage.dayLimit) * 100;
-  const monthPct = (usage.monthUsed / usage.monthLimit) * 100;
-  const pct = Math.max(dayPct, monthPct);
-  const shown = `${pct.toFixed(1)} percent (day ${usage.dayUsed}/${usage.dayLimit}, month ${usage.monthUsed}/${usage.monthLimit})`;
-  if (pct >= MAIL_LIMITS.onlyEssentialAtPct) return { answer: 'wait', reason: `at ${shown}: only essential mails go` };
-  if (pct >= MAIL_LIMITS.waitAtPct) return { answer: 'wait', reason: `at ${shown}: reports wait` };
-  return { answer: 'send', reason: `at ${shown}: under ${MAIL_LIMITS.waitAtPct} percent` };
+  const capped = usage.windows.filter((w) => w.limit !== null);
+  if (capped.length === 0) return { answer: 'send', unknown: false, reason: 'no cap on the day or the month' };
+  const pctOf = (w) => (w.used / w.limit) * 100;
+  const pct = Math.max(...capped.map(pctOf));
+  const shown = capped.map((w) => `${w.name} ${w.used}/${w.limit}`).join(', ');
+  const text = `${pct.toFixed(1)} percent (${shown})`;
+  if (pct >= MAIL_LIMITS.onlyEssentialAtPct) return { answer: 'wait', unknown: false, reason: `at ${text}: only essential mails go` };
+  if (pct >= MAIL_LIMITS.waitAtPct) return { answer: 'wait', unknown: false, reason: `at ${text}: reports wait` };
+  return { answer: 'send', unknown: false, reason: `at ${text}: under ${MAIL_LIMITS.waitAtPct} percent` };
 }
 
 // The header each send answers with. Logged only.
@@ -69,7 +73,7 @@ export function createMailGate({ apiKey, fetchFn = fetch, summaryPath = process.
         if (!apiKey) return { ok: false, error: 'no mail API key in this run' };
         try {
           const res = await fetchFn(USAGE_URL, { headers: { Authorization: `Bearer ${apiKey}` } });
-          if (!res.ok) return { ok: false, error: `usage read failed (HTTP ${res.status})` };
+          if (!res.ok) return { ok: false, error: `usage read refused or failed (HTTP ${res.status})` };
           return parseUsage(await res.json());
         } catch (e) {
           return { ok: false, error: `usage read failed (${e?.name ?? 'error'})` };
@@ -88,8 +92,11 @@ export function createMailGate({ apiKey, fetchFn = fetch, summaryPath = process.
     // Returns the result of doSend() when the mail is sent, or null when it waits. Essential mails always call doSend().
     async send({ essential = false, label = 'mail' } = {}, doSend) {
       const usage = essential ? null : await readOnce();
-      const { answer, reason } = mailAnswer(usage, { essential });
-      if (answer === 'send') return doSend();
+      const { answer, unknown, reason } = mailAnswer(usage, { essential });
+      if (answer === 'send') {
+        if (unknown) line(`[mail goes, usage unreadable] ${label}: ${reason}`);
+        return doSend();
+      }
       line(`[mail waits] ${label}: ${reason}`);
       return null;
     },

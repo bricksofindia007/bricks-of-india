@@ -129,9 +129,12 @@ def judge_coherence(full_text: str, post=None, api_key: str | None = None, timeo
         post = requests.post
     # Per-run call and token caps (config/ai-limits.json, perRun 'coherence_judge.py'), counted by the shared guard.
     # A refused call is held (fail closed), the same as any failed judge call.
-    import sys as _sys
-    _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
-    from ai_guard import AiLimitError, guarded_call, run_budget  # noqa: E402
+    try:
+        import sys as _sys
+        _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
+        from ai_guard import AiLimitError, guarded_call, run_budget  # noqa: E402
+    except Exception as e:  # a guard that cannot load holds the post; it never breaks the job
+        return _held(f'AI call guard could not load: {type(e).__name__}')
     def _invoke():
         resp = post(
             GROQ_CHAT_URL,

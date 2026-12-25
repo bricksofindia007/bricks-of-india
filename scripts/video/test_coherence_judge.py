@@ -134,3 +134,21 @@ class JudgeCallCapTests(unittest.TestCase):
         self.assertTrue(r.get('held'))
         self.assertIn('AI call limit', r['detail'])
         self.assertEqual(sent, [])
+
+
+class JudgeGuardLoadTests(unittest.TestCase):
+    def test_guard_that_cannot_load_holds_the_post_and_sends_nothing(self):
+        import sys as _s
+        sent = []
+        saved = _s.modules.get('ai_guard')
+        _s.modules['ai_guard'] = None  # an import of this name now fails
+        try:
+            r = cj.judge_coherence('x', post=_post_returning(_Resp(content='COHERENT'), sent), api_key='k')
+        finally:
+            if saved is None:
+                _s.modules.pop('ai_guard', None)
+            else:
+                _s.modules['ai_guard'] = saved
+        self.assertTrue(r.get('held'))
+        self.assertIn('could not load', r['detail'])
+        self.assertEqual(sent, [])
