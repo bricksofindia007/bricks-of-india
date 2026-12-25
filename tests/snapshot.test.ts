@@ -76,7 +76,7 @@ const FIXTURES = {
 
 describeText('prompt snapshots', () => {
   it('system prompt matches baseline', () => {
-    // The text is private: the baseline is a checksum of the built text (order 39 amendment 2, item 5a).
+    // The text is private: the baseline is a checksum of the built text.
     const sha = createHash('sha256').update(buildSystemPrompt(), 'utf8').digest('hex');
     expect(sha).toBe(read('system.sha256').trim());
   });

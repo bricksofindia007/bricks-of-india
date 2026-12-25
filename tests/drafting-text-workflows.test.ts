@@ -4,12 +4,12 @@ import path from 'node:path';
 
 // Every workflow whose scripts reach src/lib/prompts/drafting-text.ts must fetch the private text at the pin and write it
 // in before the first step that uses it. Without that, the job runs with the committed stub (empty rules).
-// The fetch is pinned to one commit of the private repository and names the drafting text file.
+// The fetch is pinned to one commit and names the drafting text file.
 const FETCH = /private-job\/start\.sh"?\s+--fetch\s+[0-9a-f]{40}\s+prompts\/drafting-text\.ts/;
 const WRITE = 'scripts/build/write-drafting-text.mjs';
 
 const CONSUMERS: Record<string, string> = {
-  // Script that imports the drafting text through draft-prompt.ts (import closure, order 39 item 5 / amendment 26 item 1a).
+  // Script that imports the drafting text through draft-prompt.ts (the import closure of the generation scripts).
   'generate-drafts.yml': 'scripts/generate-approved-drafts.ts',
   // The two website builds.
   'deploy-cloudflare.yml': 'npm run build',

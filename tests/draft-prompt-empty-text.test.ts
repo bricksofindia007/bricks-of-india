@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 // The committed drafting text is a stub (empty values). The prompt builders must stop before any AI service is called.
-// Amendment 26 item 1c (order 39 amendment 1, item 1): tested with the stub, and with filled values through a mock.
+// Tested with the empty stub, and with filled values through a mock.
 
 afterEach(() => {
   vi.doUnmock('../src/lib/prompts/drafting-text');

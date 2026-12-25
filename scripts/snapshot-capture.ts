@@ -55,7 +55,7 @@ const FIXTURES = {
 
 fs.mkdirSync(OUT, { recursive: true });
 
-// The system prompt is stored as a checksum only (order 39 amendment 2, item 5a): the text is private.
+// The system prompt is stored as a checksum only, because the text is private.
 fs.writeFileSync(path.join(OUT, 'system.sha256'), createHash('sha256').update(buildSystemPrompt(), 'utf8').digest('hex') + '\n', 'utf8');
 console.log('[OK] system.sha256');
 
