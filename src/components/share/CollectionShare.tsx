@@ -102,7 +102,7 @@ export function CollectionShare({ kind, count, imageUrls = [] }: { kind: ListKin
   }
 
   return (
-    <div className="mt-6">
+    <div className="mt-6 mb-6">
       <button
         type="button"
         onClick={openBox}
