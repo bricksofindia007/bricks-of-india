@@ -1,4 +1,4 @@
-// Wishlist and My Collection without sign-in (order 38, part C). Source checks; the browser behaviour is proved separately.
+// Wishlist and My Collection without sign-in. Source checks; the browser behaviour is proved separately.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,7 +65,7 @@ describe('C6: the Brick Portfolio tile leads to My Collection and is no longer s
   });
 });
 
-describe('the shared wishlist page keeps no My Collection link (order 38, C3 fix)', () => {
+describe('the shared wishlist page keeps no My Collection link', () => {
   it('a shared list does not offer the visitor their own collection', () => {
     expect(read('src/app/wishlist/[sets]/page.tsx')).not.toMatch(/My Collection/);
   });

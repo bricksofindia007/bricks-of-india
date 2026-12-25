@@ -158,7 +158,7 @@ describe('guest wishlist view (order 1560)', () => {
     expect(view).not.toMatch(/₹/);
   });
   it('hides the My Collection tab: no collection tab, no collection share, no collection kind', () => {
-    // "My Collection" is the visitor's own link to /my (order 38, C); the shared list page is checked separately below.
+    // "My Collection" is the visitor's own link to /my; the shared list page is checked separately below.
     expect(view).not.toMatch(/tab-collection|CollectionShare|kind="collection"/);
   });
   it('shows the empty line from the approved voice, and no price link until prices are read', () => {
