@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-// Item 4a of order 46: a date in the page list is given only when it is true.
+// A date in the page list is given only when it is true.
 const src = readFileSync('src/app/sitemap.ts', 'utf8');
 
-describe('sitemap dates are true (4a)', () => {
+describe('sitemap dates are true', () => {
   it('fixed and theme pages carry no date of today', () => {
     expect(src).not.toMatch(/lastModified: new Date\(\),/);
   });
