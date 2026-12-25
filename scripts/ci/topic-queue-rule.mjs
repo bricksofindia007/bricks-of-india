@@ -21,16 +21,20 @@ export function setNumberFromTitle(title) {
 }
 
 /** Pure. True when a news draft is older than the limit. */
+// The table's columns are draft_format and draft_title; format and title are read too, for rows made by hand.
+export const formatOf = (row) => row.draft_format ?? row.format;
+export const titleOf = (row) => row.draft_title ?? row.title;
+
 export function isStaleNews(row, now) {
-  if (row.format !== 'news' || !row.created_at) return false;
+  if (formatOf(row) !== 'news' || !row.created_at) return false;
   const ageDays = (now.getTime() - new Date(row.created_at).getTime()) / 86_400_000;
   return ageDays > NEWS_MAX_AGE_DAYS;
 }
 
 /** Pure. True when a review draft has no in-stock priced listing for its set number. */
 export function isUnlistedReview(row, listedSetNumbers) {
-  if (row.format !== 'review') return false;
-  const setNumber = setNumberFromTitle(row.title);
+  if (formatOf(row) !== 'review') return false;
+  const setNumber = setNumberFromTitle(titleOf(row));
   if (!setNumber) return false; // no set number in the title: the rule does not apply, leave the row alone
   return !listedSetNumbers.has(setNumber);
 }
@@ -45,11 +49,17 @@ export function planChanges(drafts, listedSetNumbers, now) {
   return changes;
 }
 
-/** Pure. Set numbers that have at least one in-stock priced listing. */
-export function listedSetNumbers(priceRows) {
+/**
+ * Pure. Set numbers that have at least one in-stock priced listing. Prices name their set by id, so the set number is
+ * looked up from numberById (set id -> set number). Without a map, the id is used as given (tests with set numbers).
+ */
+export function listedSetNumbers(priceRows, numberById = null) {
   const set = new Set();
   for (const r of priceRows) {
-    if (r.in_stock === true && Number(r.price_inr) > 0) set.add(String(r.set_id));
+    if (r.in_stock === true && Number(r.price_inr) > 0) {
+      const n = numberById ? numberById.get(String(r.set_id)) : String(r.set_id);
+      if (n) set.add(n);
+    }
   }
   return set;
 }
@@ -81,8 +91,10 @@ async function main() {
   const sb = createClient(url, key);
   const now = new Date();
   const drafts = await readAll(sb, 'pending_drafts', '*', q => q.eq('status', 'draft'));
+  const sets = await readAll(sb, 'sets', 'id, set_number', q => q);
+  const numberById = new Map(sets.map(s => [String(s.id), String(s.set_number)]));
   const prices = await readAll(sb, 'store_prices', 'set_id, in_stock, price_inr', q => q.eq('in_stock', true));
-  const listed = listedSetNumbers(prices);
+  const listed = listedSetNumbers(prices, numberById);
   const changes = planChanges(drafts, listed, now);
 
   console.log(`[topic-queue] drafts ${drafts.length}; to reject ${changes.length} (news ${changes.filter(c => c.reason === REASON_NEWS).length}, unlisted review ${changes.filter(c => c.reason === REASON_UNLISTED).length}); mode ${apply ? 'APPLY' : 'dry run'}`);
