@@ -1,8 +1,10 @@
-// Short links for video captions (release 4, B4). /v/<n> is a VID-P4 story number and /q/<n> a Quiet Panic
-// sequence number. The route looks up the video's set and sends the visitor on (302, never cached), to that set's
-// page with four UTM tags. An unknown number goes to the home page, still tagged. A resolved hit adds 1 to the
-// counter, keyed by code and Indian calendar day; no IP address and no personal data is stored.
+// Short links for video captions. /v/<n> is a video story number and /q/<n> a Quiet Panic
+// sequence number. The route looks up the video's set and sends the visitor on (302, never cached) to that set's page
+// with four UTM tags. Visits are counted by the analytics tool from those tags, so a click makes no database write.
+// If the links are ever switched off (an emergency brake), every visitor goes to the home page, tagged, with no lookup.
+// An unknown number also goes to the home page, still tagged.
 
+import { FEATURE_FLAGS } from './feature-flags';
 import { canonicalSetSlug } from './set-identity';
 
 export const SHORT_LINK_KINDS = {
@@ -32,44 +34,20 @@ export function shortLinkTags(kind: ShortLinkKind, n: number | null): URLSearchP
   return p;
 }
 
-/** The counter code for a resolved link, e.g. "v/88" or "q/12". */
-export function shortLinkCode(kind: ShortLinkKind, n: number): string {
-  return `${kind}/${n}`;
-}
-
-/** The Indian calendar day (YYYY-MM-DD) for the counter. */
-export function istDay(now: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
-
 export type ShortLinkDeps = {
-  /** The set a video's number points to, or null when no video has that number. */
+  /** The set a video's number points to, or null when no video has that number. Read only. */
   findSet: (kind: ShortLinkKind, n: number) => Promise<{ set_number: string; name: string } | null>;
-  /** Adds 1 to the counter. Takes only the code and the day: nothing that identifies a visitor. */
-  recordHit: (code: string, day: string) => Promise<void>;
-  warn?: (msg: string) => void;
 };
 
-export type ShortLinkResult = { location: string; hit: boolean };
-
 /**
- * Where a short link sends the visitor. Pure apart from the two injected lookups.
- * A resolved number redirects to its set page and is counted; anything else goes home, tagged, and is not counted.
+ * Where a short link sends the visitor. Pure apart from the injected read.
+ * Switched off: home, tagged, no read. Switched on: a resolved number goes to its set page; anything else goes home, tagged.
  */
-export async function resolveShortLink(kind: ShortLinkKind, raw: string, deps: ShortLinkDeps, now: Date = new Date()): Promise<ShortLinkResult> {
+export async function resolveShortLink(kind: ShortLinkKind, raw: string, deps: ShortLinkDeps, enabled: boolean = FEATURE_FLAGS.shortLinksEnabled): Promise<{ location: string }> {
   const n = parseShortNumber(raw);
-  if (n === null) return { location: `/?${shortLinkTags(kind, null)}`, hit: false };
+  if (!enabled || n === null) return { location: `/?${shortLinkTags(kind, n)}` };
 
   const set = await deps.findSet(kind, n);
-  if (!set) return { location: `/?${shortLinkTags(kind, n)}`, hit: false };
-
-  let counted = true;
-  try {
-    await deps.recordHit(shortLinkCode(kind, n), istDay(now));
-  } catch (err) {
-    counted = false;
-    deps.warn?.(`short link hit not counted (${shortLinkCode(kind, n)}): ${(err as Error).message}`);
-  }
-  const path = `/sets/${canonicalSetSlug(set.set_number, set.name)}`;
-  return { location: `${path}?${shortLinkTags(kind, n)}`, hit: counted };
+  if (!set) return { location: `/?${shortLinkTags(kind, n)}` };
+  return { location: `/sets/${canonicalSetSlug(set.set_number, set.name)}?${shortLinkTags(kind, n)}` };
 }

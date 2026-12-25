@@ -49,7 +49,6 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/deals': READ_REVALIDATE_SECONDS,
   '/brickmas-bash': PUBLISH_REVALIDATE_SECONDS,
   '/corrections': READ_REVALIDATE_SECONDS,
-  '/lab/deals': READ_REVALIDATE_SECONDS,
   '/lab/cmf-tracker': READ_REVALIDATE_SECONDS,
   '/lab/retiring-soon': READ_REVALIDATE_SECONDS,
   '/lab/which-set': READ_REVALIDATE_SECONDS,
@@ -78,11 +77,13 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/admin/pending/growth/[[...path]]': DYNAMIC,
   '/admin/pending/newsletter': DYNAMIC,
   '/admin/visitors': DYNAMIC,
-  // Short links (B4): a 302 to the set page, counted per request; never cached.
+  '/admin/clear-page': DYNAMIC,
+  // Short links: a 302, never cached.
   '/v/[n]': DYNAMIC,
   '/q/[n]': DYNAMIC,
   '/api/img': DYNAMIC,
   '/api/saved-sets': DYNAMIC,
+  '/api/newsletter/unsubscribe': DYNAMIC,
   '/api/last-seen-prices': DYNAMIC,
   '/my': STATIC,
   '/api/sets/search': DYNAMIC,

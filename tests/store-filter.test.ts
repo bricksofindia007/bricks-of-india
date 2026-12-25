@@ -54,7 +54,7 @@ describe('set_page_data migration', () => {
 const READ_SITES = [
   'src/app/sets/page.tsx',
   'src/app/compare/page.tsx',
-  'src/app/lab/deals/page.tsx',
+  'src/app/deals/page.tsx',
   'src/app/lab/price-drops/page.tsx',
   'src/app/lab/retiring-soon/page.tsx',
   'src/app/lab/cmf-tracker/page.tsx',

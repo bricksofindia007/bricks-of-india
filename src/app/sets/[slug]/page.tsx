@@ -16,7 +16,8 @@ import { formatPrice, whatsappShareUrl, socialCardImage, setMetaDescription } fr
 import { HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { MASCOTS } from '@/lib/brand';
 import { resolveThemeSlug } from '@/lib/themeMapping';
-import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge } from '@/components/ui/Badge';
+import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge, LowestIn90Badge } from '@/components/ui/Badge';
+import { lowestTagsFor, HISTORY_ROW_LIMIT } from '@/lib/lowest-90';
 import { priceLabel, normalise, type SetPriceSummary } from '@/lib/price-summary';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
@@ -38,6 +39,9 @@ import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor
 import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
 import { hasIndianPrice } from '@/lib/indexing-price';
+import { FootRow } from '@/components/layout/FootRow';
+import { ShareControl } from '@/components/share/ShareControl';
+import { SET_PAGE_TARGET, shareEnabled } from '@/lib/share';
 // Durable-cache guard (2026-07-02): a revalidate must always be set, or
 // rendered pages persist across deploys. 14 days = UNPRICED_SET_REVALIDATE_SECONDS
 // (approved 10 Oct 2026; segment config must be a literal). A priced
@@ -70,6 +74,8 @@ interface Props {
 type SetPageData = {
   set: any | null;
   store_prices: any[];
+  // Lowest in 90 days (flag on only): the store ids that carry the tag.
+  lowest90?: string[];
   related: any[];
   related_prices: { set_id: string; price_inr: number; store_id: string; product_url: string | null; in_stock: boolean; scraped_at: string }[];
   coverage: { news: any[]; guides: any[]; reviews: any[] };
@@ -92,14 +98,22 @@ const readPriceSideStored = (setNumber: string) =>
   storedCache(async () => {
     const sb = createServerClient();
     const enabled = await requireEnabledStoreIds();
-    const [sp, sum] = await Promise.all([
+    // Lowest in 90 days: one history read per set on this same six-hour clock, only while the flag is on.
+    const [sp, sum, hist] = await Promise.all([
       sb.from('store_prices').select('*').eq('set_id', setNumber).order('store_id'),
       sb.from('set_price_summary').select('*').eq('set_id', setNumber).maybeSingle(),
+      FEATURE_FLAGS.lowestIn90Days
+        ? sb.from('price_history').select('store_id, price_inr, in_stock, recorded_at').eq('set_id', setNumber)
+            .order('recorded_at', { ascending: false }).limit(HISTORY_ROW_LIMIT)
+        : Promise.resolve({ data: [] as any[], error: null }),
     ]);
     if (sp.error) throw sp.error;
     if (sum.error) throw sum.error;
-    return { store_prices: keepEnabled(sp.data ?? [], enabled), summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null };
-  }, ['set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
+    if (hist.error) throw hist.error;
+    const storePricesKept = keepEnabled(sp.data ?? [], enabled);
+    const lowest90 = FEATURE_FLAGS.lowestIn90Days ? lowestTagsFor(hist.data ?? [], storePricesKept, Date.now(), enabled) : [];
+    return { store_prices: storePricesKept, summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null, lowest90 };
+  }, FEATURE_FLAGS.lowestIn90Days ? ['set_price_side', 'lowest-90', setNumber] : ['set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
 
 // A1: which catalogue set a slug names, when its first "-" segment isn't it (set numbers that
 // contain "-"). One extra read, only on that path; the normal page costs nothing more.
@@ -178,7 +192,7 @@ async function getSetPageDataStored(slug: string): Promise<SetPageData | null> {
   const d: SetPageData = { ...rpc };
   if (d.set && d.store_prices?.length) {
     const p = await readPriceSideStored(setNumber);
-    d.store_prices = p.store_prices; d.summary = p.summary;
+    d.store_prices = p.store_prices; d.summary = p.summary; d.lowest90 = p.lowest90;
   }
   if (d.set) return d;
   return withRebrickable(setNumber, d);
@@ -286,6 +300,7 @@ export default async function SetPage(props: Props) {
   const answerItems = summary?.best_price_inr != null ? await answerFaqsSafe(set, summary, storePrices ?? [], loadAnswerList) : [];
   const label = priceLabel(summary);
   const bestStoreIds = new Set(summary?.best_store_ids ?? []);
+  const lowest90Ids = new Set(pageData.lowest90 ?? []);
   // R5: stores at the lowest price first (alphabetical), then the rest.
   const orderedStores = [...TRACKED_STORES].sort((a, b) =>
     Number(bestStoreIds.has(b.id)) - Number(bestStoreIds.has(a.id)) || a.name.localeCompare(b.name));
@@ -395,7 +410,13 @@ export default async function SetPage(props: Props) {
                   />
                 </div>
               </div>
-              {/* Share */}
+              {/* Share: the set card through the share control (switch on), otherwise the WhatsApp button as before */}
+              {FEATURE_FLAGS.setShareCard && shareEnabled(FEATURE_FLAGS) ? (
+                <ShareControl
+                  target={{ ...SET_PAGE_TARGET, title: set.name, path: `/sets/${canonicalSetSlugFor(set)}` }}
+                  setCard={{ setNumber: set.set_number, name: set.name, imageUrl: set.image_url ?? null }}
+                />
+              ) : (
               <div className="mt-4 flex gap-3">
                 <a
                   href={whatsappShareUrl(waText, shareUrl)}
@@ -409,6 +430,7 @@ export default async function SetPage(props: Props) {
                   Share on WhatsApp
                 </a>
               </div>
+              )}
             </div>
           </div>
 
@@ -484,6 +506,7 @@ export default async function SetPage(props: Props) {
                           <FreshOnly scrapedAt={summary?.best_scraped_at}>
                             {atBest && label?.kind === 'best' && <BestPriceBadge />}
                             {atBest && label?.kind === 'only' && <OnlyAtBadge store={store.name} />}
+                            {lowest90Ids.has(store.id) && <LowestIn90Badge />}
                           </FreshOnly>
                           <span className="font-bold text-dark">{store.name}</span>
                           {!sp.in_stock && (
@@ -698,6 +721,7 @@ export default async function SetPage(props: Props) {
           </div>
         )}
       </div>
+      <FootRow links={[{ href: '/compare', label: 'Compare prices' }]} />
     </div>
   );
 }

@@ -57,7 +57,7 @@ describe('the total counts the list price', () => {
     expect(t.inr).toBe(9999 * 2);
     expect(t.counted).toBe(1);
     expect(t.indian).toBe(1);
-    expect(t.line).toBe('1 sets on your shelf. Worth about ₹19,998. Your wallet has questions.');
+    expect(t.line).toBe('1 set on your shelf. Worth about ₹19,998. Your wallet has questions.');
   });
 
   it('a set with nothing is not counted', () => {
@@ -77,7 +77,7 @@ describe('the page and the route pass the list price through', () => {
 
   it('the route returns list_price_inr for every set that has a LEGO India list price', () => {
     const route = readFileSync(join(root, 'src/app/api/saved-sets/route.ts'), 'utf8');
-    expect(route).toContain('list_price_inr: listPrice.get(set) ?? null');
-    expect(route).toMatch(/if \(r\.lego_mrp_inr != null\) listPrice\.set\(r\.set_number, Number\(r\.lego_mrp_inr\)\);/);
+    expect(route).toContain('list_price_inr: f?.lego_mrp_inr ?? null');
+    expect(readFileSync(join(root, 'src/lib/collection-facts.ts'), 'utf8')).toContain('lego_mrp_inr: r.lego_mrp_inr == null ? null : Number(r.lego_mrp_inr)');
   });
 });

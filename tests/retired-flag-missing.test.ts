@@ -9,6 +9,27 @@ const flags = vi.hoisted(() => ({ myCollectionPage: true, myCollectionHearts: tr
 vi.mock('../src/lib/feature-flags', () => ({ FEATURE_FLAGS: flags }));
 vi.mock('../src/lib/get-secret', () => ({ getSecret: () => 'reader-key' }));
 
+// The route reads catalogue facts, prices and store names through these modules (C1). They read the same fake tables.
+vi.mock('../src/lib/collection-facts', () => ({
+  collectionFacts: async (ids: string[]) => {
+    if ((db as { setsFail?: boolean }).setsFail) throw new Error('down');
+    const rows = ((db as { tables?: Record<string, unknown[]> }).tables?.sets ?? (db as { sets?: unknown[] }).sets ?? []) as any[];
+    const m = new Map<string, unknown>();
+    for (const r of rows) if (ids.includes(r.set_number)) m.set(r.set_number, { set_number: r.set_number, us_price_usd: r.us_price_usd ?? null, lego_mrp_inr: r.lego_mrp_inr ?? null, mrp_verified: r.mrp_verified ?? null, retired: r.retired === true, year: r.year ?? null });
+    return m;
+  },
+}));
+vi.mock('../src/lib/price-summary', () => ({
+  getPriceSummaries: async (_sb: unknown, ids: string[]) => {
+    const rows = ((db as { tables?: Record<string, unknown[]> }).tables?.set_price_summary ?? []) as any[];
+    const m = new Map<string, unknown>();
+    for (const r of rows) if (ids.includes(r.set_id)) m.set(r.set_id, { set_id: r.set_id, anchor_mrp_inr: null, anchor_source: null, best_price_inr: r.best_price_inr ?? null, best_store_ids: r.best_store_ids ?? null, best_scraped_at: r.best_scraped_at ?? new Date().toISOString(), in_stock_store_count: 1, discount_pct: null, deal_tier: null });
+    return m;
+  },
+}));
+vi.mock('../src/lib/stores', () => ({ getStores: async () => [], storeLabels: () => ({}) }));
+vi.mock('../src/lib/price-index', () => ({ readPriceIndex: async () => ({}) }));
+
 // The sets read can be made to fail on its own; the price summary read still works.
 const db = vi.hoisted(() => ({ setsFail: false, sets: [] as unknown[] }));
 vi.mock('@supabase/supabase-js', () => ({

@@ -69,6 +69,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL:  ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RESEND_API_KEY:            ${{ secrets.RESEND_API_KEY }}
+          BOI_OPS_TOKEN:             ${{ secrets.BOI_OPS_TOKEN }}
           BRIEF_EMAIL:               ${{ secrets.BRIEF_EMAIL }}
           GITHUB_TOKEN:              ${{ github.token }}
           BOI_QUOTA_SIMULATE:        ${{ inputs.simulate }}

@@ -18,10 +18,10 @@ describe('release 2: guest hearts switch', () => {
   it('the config mirror for hearts is on, in sync with the app switch', () => {
     expect(flagsPy).toMatch(/"my_collection_hearts": True,/);
   });
-  it('My Collection page and accounts stay off, in both files', () => {
-    expect(flagsTs).toMatch(/^\s*myCollectionPage: false,/m);
+  it('My Collection page is on and accounts stay off, in both files', () => {
+    expect(flagsTs).toMatch(/^\s*myCollectionPage: true,/m);
     expect(flagsTs).toMatch(/^\s*accountsEnabled: false,/m);
-    expect(flagsPy).toMatch(/"my_collection_page": False,/);
+    expect(flagsPy).toMatch(/"my_collection_page": True,/);
     expect(flagsPy).toMatch(/"accounts_enabled": False,/);
   });
 });
