@@ -115,7 +115,7 @@ export default async function BrickStoryPage(props: Props) {
             <h2 id="faq" className="scroll-mt-24 font-heading text-dark text-3xl mb-4">Frequently Asked Questions</h2>
             {story.faq.map((f) => (
               <div key={f.question} className="mb-6">
-                <h3 className="font-bold text-dark text-lg mb-1">{f.question}</h3>
+                <h3 className="font-semibold text-dark text-lg mb-1">{f.question}</h3>
                 <div className={PROSE}>
                   <StoryMarkdown>{f.answer}</StoryMarkdown>
                 </div>

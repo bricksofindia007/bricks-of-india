@@ -174,15 +174,15 @@ export function WhichSet({ stores }: { stores: WhichSetStore[] }) {
 
         {/* Back link + title */}
         <div style={{ marginBottom: 32 }}>
-          <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none' }}>← The Lab</Link>
-          <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: 'clamp(1.8rem, 5vw, 2.4rem)', color: 'var(--boi-text)', margin: '8px 0 4px' }}>Which LEGO Set Are You?</h1>
-          <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.88rem', margin: 0 }}>A short quiz that judges your taste and recommends a set.</p>
+          <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>← The Lab</Link>
+          <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '2.25rem', color: 'var(--boi-text)', margin: '8px 0 4px' }}>Which LEGO Set Are You?</h1>
+          <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', margin: 0 }}>A short quiz that judges your taste and recommends a set.</p>
         </div>
 
         {/* Progress bar */}
         {!isIntro && !isResult && (
           <div style={{ marginBottom: 28 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', color: 'var(--boi-text-secondary)', marginBottom: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', color: 'var(--boi-text-secondary)', marginBottom: 6 }}>
               <span>Question {step} of {total}</span>
               <span>{progress}%</span>
             </div>
@@ -195,12 +195,12 @@ export function WhichSet({ stores }: { stores: WhichSetStore[] }) {
         {/* ── Intro ── */}
         {isIntro && (
           <div style={{ textAlign: 'center', padding: '40px 0' }}>
-            <div style={{ fontSize: '4rem', marginBottom: 16 }}>🎯</div>
+            <div style={{ fontSize: '2.75rem', marginBottom: 16 }}>🎯</div>
             <p style={{ color: 'var(--boi-text-secondary)', fontSize: '1rem', lineHeight: 1.75, maxWidth: 460, margin: '0 auto 32px' }}>
               Five questions. No wrong answers. Mostly. We will tell you exactly which LEGO set matches your personality, budget, and the fact that you have googled &ldquo;LEGO price India&rdquo; more than once this week.
             </p>
             <button onClick={() => setStep(1)}
-              style={{ background: 'var(--boi-saffron)', color: '#fff', border: 'none', borderRadius: 12, padding: '14px 40px', fontFamily: 'var(--font-fredoka)', fontSize: '1.1rem', fontWeight: 700, cursor: 'pointer' }}>
+              style={{ background: 'var(--boi-saffron)', color: '#fff', border: 'none', borderRadius: 12, padding: '14px 40px', fontFamily: 'var(--font-fredoka)', fontSize: '1.125rem', fontWeight: 700, cursor: 'pointer' }}>
               Start the Quiz →
             </button>
           </div>
@@ -211,7 +211,7 @@ export function WhichSet({ stores }: { stores: WhichSetStore[] }) {
           <div>
             <div style={{ marginBottom: 24 }}>
               <h2 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.5rem', color: 'var(--boi-text)', margin: '0 0 6px' }}>{currentQ.q}</h2>
-              <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.86rem', margin: 0, fontStyle: 'italic' }}>{currentQ.sub}</p>
+              <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', margin: 0, fontStyle: 'italic' }}>{currentQ.sub}</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {currentQ.options.map(opt => (
@@ -225,8 +225,8 @@ export function WhichSet({ stores }: { stores: WhichSetStore[] }) {
                     borderRadius: 12, padding: '14px 18px', textAlign: 'left',
                     cursor: 'pointer', transition: 'border-color 0.15s', width: '100%',
                   }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.93rem', color: 'var(--boi-text)' }}>{opt.label}</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--boi-text-secondary)', marginTop: 2 }}>{opt.sub}</div>
+                  <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--boi-text)' }}>{opt.label}</div>
+                  <div style={{ fontSize: '0.875rem', color: 'var(--boi-text-secondary)', marginTop: 2 }}>{opt.sub}</div>
                 </button>
               ))}
             </div>
@@ -237,34 +237,34 @@ export function WhichSet({ stores }: { stores: WhichSetStore[] }) {
         {isResult && result && (
           <div>
             <div style={{ textAlign: 'center', marginBottom: 28 }}>
-              <div style={{ fontSize: '4.5rem', marginBottom: 12 }}>{result.emoji}</div>
+              <div style={{ fontSize: '2.75rem', marginBottom: 12 }}>{result.emoji}</div>
               <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1rem', color: result.accent, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
                 {result.theme}
               </div>
-              <h2 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: 'clamp(1.4rem, 4vw, 1.9rem)', color: 'var(--boi-text)', margin: '0 0 12px', lineHeight: 1.2 }}>
+              <h2 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '2rem', color: 'var(--boi-text)', margin: '0 0 12px', lineHeight: 1.2 }}>
                 {result.tagline}
               </h2>
-              <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.93rem', lineHeight: 1.75, maxWidth: 500, margin: '0 auto' }}>{result.desc}</p>
+              <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', lineHeight: 1.75, maxWidth: 500, margin: '0 auto' }}>{result.desc}</p>
             </div>
 
             {/* Set card */}
             <div style={{ background: '#fff', border: `2px solid ${result.accent}`, borderRadius: 16, padding: '20px 22px', marginBottom: 22 }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--boi-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600, marginBottom: 6 }}>Our pick for you</div>
+              <div style={{ fontSize: '0.875rem', color: 'var(--boi-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600, marginBottom: 6 }}>Our pick for you</div>
               <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.25rem', color: 'var(--boi-text)' }}>{result.set}</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--boi-text-secondary)', marginBottom: 10 }}>Set #{result.setNum}</div>
-              <p style={{ fontSize: '0.86rem', color: 'var(--boi-text-secondary)', fontStyle: 'italic', lineHeight: 1.65, margin: 0 }}>{result.why}</p>
+              <div style={{ fontSize: '0.875rem', color: 'var(--boi-text-secondary)', marginBottom: 10 }}>Set #{result.setNum}</div>
+              <p style={{ fontSize: '0.875rem', color: 'var(--boi-text-secondary)', fontStyle: 'italic', lineHeight: 1.65, margin: 0 }}>{result.why}</p>
             </div>
 
             {/* Store links */}
             <div style={{ marginBottom: 26 }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--boi-text)', marginBottom: 10 }}>Where to buy in India</div>
+              <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--boi-text)', marginBottom: 10 }}>Where to buy in India</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {stores.map(store => (
                   <a key={store.name} href={store.url} target="_blank" rel="noopener noreferrer sponsored"
                     onClick={() => trackEvent('click_store_listing', { page_type: 'which_set', store: store.id, store_name: store.name })}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', border: '1.5px solid #F7A800', borderRadius: 10, textDecoration: 'none', color: 'var(--boi-text)', fontWeight: 600, fontSize: '0.86rem' }}>
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', border: '1.5px solid #F7A800', borderRadius: 10, textDecoration: 'none', color: 'var(--boi-text)', fontWeight: 600, fontSize: '0.875rem' }}>
                     <span>{store.name}</span>
-                    {store.note && <span style={{ fontSize: '0.73rem', color: 'var(--boi-saffron)', fontWeight: 700 }}>{store.note}</span>}
+                    {store.note && <span style={{ fontSize: '0.875rem', color: 'var(--boi-saffron)', fontWeight: 700 }}>{store.note}</span>}
                   </a>
                 ))}
               </div>
@@ -273,12 +273,12 @@ export function WhichSet({ stores }: { stores: WhichSetStore[] }) {
             {/* Retake */}
             <div style={{ textAlign: 'center', marginBottom: 20 }}>
               <button onClick={restart}
-                style={{ background: 'none', border: '2px solid rgba(0,0,0,0.08)', borderRadius: 10, padding: '10px 28px', fontWeight: 600, fontSize: '0.86rem', cursor: 'pointer', color: 'var(--boi-text-secondary)' }}>
+                style={{ background: 'none', border: '2px solid rgba(0,0,0,0.08)', borderRadius: 10, padding: '10px 28px', fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer', color: 'var(--boi-text-secondary)' }}>
                 Retake the Quiz
               </button>
             </div>
 
-            <p style={{ fontSize: '0.63rem', color: '#CBD5E0', textAlign: 'center', lineHeight: 1.55 }}>
+            <p style={{ fontSize: '0.875rem', color: '#CBD5E0', textAlign: 'center', lineHeight: 1.55 }}>
               LEGO® is a trademark of the LEGO Group, which does not sponsor, authorise or endorse this quiz. Set recommendations are editorial opinions. Prices vary by store and date.
             </p>
           </div>

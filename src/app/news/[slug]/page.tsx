@@ -188,7 +188,7 @@ export default async function NewsArticlePage(props: Props) {
 
         {/* FAQ */}
         <div className="mt-10">
-          <h2 className="font-heading text-dark text-3xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
+          <h2 className="font-heading text-dark text-3xl mb-4">Frequently asked questions</h2>
           <div className="space-y-3">
             {(() => { const faqs = [
               { q: 'Where can I buy the latest LEGO sets in India?', a: 'We check prices daily at Toycra and LEGO.in; Amazon India and Flipkart also sell LEGO. ' + AFFILIATE_NOTE },

@@ -130,7 +130,7 @@ export default function ContactPage() {
       <div className="bg-light-grey py-12 px-4 border-b-2 border-dark">
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-dark text-6xl mb-2">GET IN TOUCH</h1>
+            <h1 className="font-heading text-dark text-6xl mb-2">Get in touch</h1>
             <p className="text-gray-500 font-body text-lg">
               We&apos;ll get back to you. Probably. Response time: faster than LEGO India
               restocking popular sets.

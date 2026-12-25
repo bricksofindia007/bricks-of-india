@@ -286,7 +286,7 @@ export default async function SetsPage(props: Props) {
       <div className="bg-dark py-10 px-4">
         <div className="max-w-site mx-auto flex flex-col md:flex-row items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-primary text-5xl md:text-6xl mb-2">ALL LEGO SETS</h1>
+            <h1 className="font-heading text-primary text-5xl md:text-6xl mb-2">All LEGO sets</h1>
             <p className="text-gray-300 font-body">
               {themeFilter ? `${themeFilter} · ` : ''}
               {total.toLocaleString()} sets{instockOnly ? ' in stock' : ''}
@@ -396,7 +396,7 @@ export default async function SetsPage(props: Props) {
         {/* ── Grid ── */}
         {sets.length === 0 ? (
           <div className="text-center py-20">
-            <p className="font-heading text-dark text-3xl mb-2">NO SETS FOUND</p>
+            <p className="font-heading text-dark text-3xl mb-2">No sets found</p>
             <p className="text-gray-400 font-body mb-4">Try loosening your filters.</p>
             <Link
               href="/sets"

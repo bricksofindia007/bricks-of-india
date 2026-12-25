@@ -42,6 +42,21 @@ const config: Config = {
         inter:   ["var(--font-inter)",   "sans-serif"],
         poppins: ["var(--font-poppins)", "sans-serif"],
       },
+      // The one letter-size scale (order 64 C): nine sizes in rem, so the browser's letter size still applies. Names map to the scale:
+      // xs and sm 14, base 16, lg 18, xl 20, 2xl 24, 3xl 28, 4xl 32, 5xl and 6xl 36, 7xl 44 (home heading only).
+      fontSize: {
+        xs:   ["0.875rem", { lineHeight: "1.5" }],
+        sm:   ["0.875rem", { lineHeight: "1.5" }],
+        base: ["1rem",     { lineHeight: "1.5" }],
+        lg:   ["1.125rem", { lineHeight: "1.5" }],
+        xl:   ["1.25rem",  { lineHeight: "1.5" }],
+        "2xl": ["1.5rem",  { lineHeight: "1.2" }],
+        "3xl": ["1.75rem", { lineHeight: "1.2" }],
+        "4xl": ["2rem",    { lineHeight: "1.2" }],
+        "5xl": ["2.25rem", { lineHeight: "1.2" }],
+        "6xl": ["2.25rem", { lineHeight: "1.2" }],
+        "7xl": ["2.75rem", { lineHeight: "1.2" }],
+      },
       screens: {
         xs: "375px",
       },

@@ -119,7 +119,7 @@ export default async function BlogPostPage(props: Props) {
 
         {/* FAQ — always minimum 5 */}
         <div className="mt-10">
-          <h2 className="font-heading text-dark text-3xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
+          <h2 className="font-heading text-dark text-3xl mb-4">Frequently asked questions</h2>
           <div className="space-y-3">
             {(() => { const faqs = [
               { q: 'Where is the cheapest place to buy LEGO in India?', a: `It depends on the set — each set page compares prices at Toycra and LEGO.in (we check prices daily). ${AFFILIATE_NOTE} Amazon India and Flipkart also sell LEGO.` },

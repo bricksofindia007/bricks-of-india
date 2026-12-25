@@ -165,7 +165,7 @@ export default async function SpotlightPage(props: Props) {
           className="mt-10 p-6 rounded-2xl border-2"
           style={{ borderColor: 'var(--boi-yellow)', background: 'rgba(247,168,0,0.07)' }}
         >
-          <h3 className="font-heading text-dark text-2xl mb-2">ARE YOU AN INDIAN LEGO BUILDER?</h3>
+          <h3 className="font-heading text-dark text-2xl mb-2">Are you an Indian LEGO builder?</h3>
           <p className="font-body text-gray-600 mb-4">
             We&apos;re looking for remarkable Indian AFOLs to feature. If you build, collect, or create MOCs and you&apos;re based in India — we want to hear from you. Your wallet&apos;s suffering deserves to be documented.
           </p>

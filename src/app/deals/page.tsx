@@ -101,7 +101,7 @@ export default async function DealsPage() {
       <div className="bg-primary-dark py-12 px-4">
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-white text-6xl mb-2">BEST LEGO DEALS IN INDIA</h1>
+            <h1 className="font-heading text-white text-6xl mb-2">Best LEGO deals in India</h1>
             <p className="text-white/70 font-body text-lg mb-2">
               Every set at least 10% below its MRP right now, at the price the store lists — no coupon applied.
               Your wallet is about to have a very complicated day.
@@ -128,7 +128,7 @@ export default async function DealsPage() {
         <div className="bg-accent rounded-2xl p-6 mb-10 flex flex-col md:flex-row items-center gap-6 border-2 border-amber-600">
           <div className="flex-1">
             <p className="text-dark/70 text-xs font-bold uppercase tracking-widest mb-1">Exclusive Discount Code</p>
-            <h2 className="font-heading text-dark text-3xl mb-2">12% OFF AT TOYCRA</h2>
+            <h2 className="font-heading text-dark text-3xl mb-2">12% off at Toycra</h2>
             <p className="text-dark/80 font-body mb-4">
               Use the code in the Toycra offer above. It takes 12% off full-price sets at Toycra, minimum order ₹500.
             </p>
@@ -159,7 +159,7 @@ export default async function DealsPage() {
               height={150}
               className="mx-auto mb-4 object-contain"
             />
-            <h2 className="font-heading text-dark text-3xl mb-2">NO DEALS RIGHT NOW</h2>
+            <h2 className="font-heading text-dark text-3xl mb-2">No deals right now</h2>
             <p className="text-gray-400 font-body mb-4">
               No set is currently 10% or more below its MRP at a store that has it in stock.
               Check back soon.

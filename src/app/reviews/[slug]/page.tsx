@@ -271,7 +271,7 @@ export default async function ReviewPage(props: Props) {
                   className="object-contain shrink-0"
                 />
                 <div>
-                  <h3 className="font-heading text-dark text-2xl mb-1">BRICKS OF INDIA SAYS:</h3>
+                  <h3 className="font-heading text-dark text-2xl mb-1">Bricks of India says:</h3>
                   <p className="font-bold text-lg text-dark">{shownVerdict}</p>
                   {discountLine && <p className="text-sm text-dark mt-1">{discountLine}</p>}
                   {stars != null && (
@@ -420,7 +420,7 @@ export default async function ReviewPage(props: Props) {
 
         {/* FAQ */}
         <div className="max-w-2xl mt-8">
-          <h2 className="font-heading text-dark text-3xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
+          <h2 className="font-heading text-dark text-3xl mb-4">Frequently asked questions</h2>
           <div className="space-y-3">
             {[
               {

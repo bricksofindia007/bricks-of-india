@@ -151,7 +151,7 @@ export default async function GuideArticlePage(props: Props) {
                   {g.category && (
                     <span className="inline-block text-xs font-bold text-primary mb-2">{g.category}</span>
                   )}
-                  <h3 className="font-bold text-dark text-sm leading-tight line-clamp-2 mb-1">{g.title}</h3>
+                  <h3 className="font-semibold text-dark text-sm leading-tight line-clamp-2 mb-1">{g.title}</h3>
                   <div className="flex items-center gap-2 text-xs text-gray-400">
                     <span>{formatDate(g.published_at)}</span>
                     {g.read_time_minutes && <span>· {g.read_time_minutes} min</span>}

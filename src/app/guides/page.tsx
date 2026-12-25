@@ -150,7 +150,7 @@ export default async function GuidesPage(props: { searchParams: Promise<{ catego
                   </div>
                 )}
                 <div className="p-4">
-                  <h3 className="font-bold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
+                  <h3 className="font-semibold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
                     {guide.title}
                   </h3>
                   {guide.excerpt && (

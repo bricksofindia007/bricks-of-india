@@ -26,8 +26,8 @@ export function Brick({ href, color, title, sub, studs = 4 }: { href: string; co
         className="flex-1 block rounded-lg px-4 pt-4 pb-6 sm:px-5 sm:pt-5 transition-transform motion-safe:group-hover:-translate-y-0.5 group-focus-visible:ring-4 group-focus-visible:ring-boi-sky"
         style={{ background: bg, boxShadow: 'inset 0 -5px 0 rgba(0,0,0,0.16)' }}
       >
-        <strong className="block font-heading text-[21px] sm:text-2xl leading-tight">{title}</strong>
-        <span className="block mt-1.5 font-inter text-[15px] sm:text-base leading-snug">{sub}</span>
+        <strong className="block font-heading text-xl sm:text-2xl leading-tight">{title}</strong>
+        <span className="block mt-1.5 font-inter text-base sm:text-base leading-snug">{sub}</span>
       </span>
     </Link>
   );

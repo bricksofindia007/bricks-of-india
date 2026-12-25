@@ -474,7 +474,7 @@ export default async function SetPage(props: Props) {
             {/* ── PRICE COMPARISON TABLE ────────────────────────────────────── */}
             <div className="border-2 border-dark rounded-2xl overflow-hidden mb-2">
               <div className="bg-dark px-5 py-3 flex items-center justify-between">
-                <h2 className="font-heading text-primary text-xl">COMPARE PRICES IN INDIA</h2>
+                <h2 className="font-heading text-primary text-xl">Compare prices in India</h2>
               </div>
 
               <div className="divide-y divide-border">
@@ -607,7 +607,7 @@ export default async function SetPage(props: Props) {
                 <div className="flex items-start gap-4">
                   <Image src={MASCOTS.red.judging} alt="Verdict" width={80} height={80} className="object-contain shrink-0" />
                   <div>
-                    <h2 className="font-heading text-dark text-2xl mb-1">BRICKS OF INDIA VERDICT</h2>
+                    <h2 className="font-heading text-dark text-2xl mb-1">Bricks of India verdict</h2>
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-primary text-lg">{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span>
                       <span className="text-sm text-gray-400">{`(${review.rating}/5)`}</span>
@@ -634,7 +634,7 @@ export default async function SetPage(props: Props) {
 
             {/* FAQ */}
             <div className="mb-6">
-              <h2 className="font-heading text-dark text-2xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
+              <h2 className="font-heading text-dark text-2xl mb-4">Frequently asked questions</h2>
               <div className="space-y-3">
                 {(() => { const faqs = [
                   ...answerItems,
