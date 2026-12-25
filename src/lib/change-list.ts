@@ -17,6 +17,11 @@ export const CHANGE_LIST_SECONDS = 3600;
 /** A copy whose list could not be read counts for at most this long (seconds). */
 export const CHANGE_UNKNOWN_LIFE_CAP_SECONDS = 24 * 3600;
 
+/** Above this many changed sets the list does not name them: one "all sets changed at" time is stored instead (30 Nov had ~23,000). */
+export const CHANGE_LIST_MAX_SETS = 3000;
+/** The key of the "all sets changed at" time inside a change list. */
+export const ALL_SETS_KEY = '*sets';
+
 export const changeKey = {
   set: (setNumber: string) => `set:${setNumber}`,
   review: (slug: string) => `review:${slug}`,
@@ -27,7 +32,9 @@ export const changeKey = {
 export type ChangeList = { changes: Record<string, number> };
 
 export type ChangeRows = {
+  /** The set rows changed in the window: empty when there are too many (then setsAllAt holds the newest change time). */
   sets: { set_number: string; updated_at: string }[];
+  setsAllAt?: string | null;
   reviews: { slug: string; set_id: string | null; updated_at: string; published_at: string | null }[];
   setIds: { id: string; set_number: string }[];
   news: { slug: string; set_number: string | null; published_at: string | null; content?: string | null }[];
@@ -54,6 +61,7 @@ export function changesFrom(rows: ChangeRows, now: number): ChangeList {
   const ms = (s: string | null | undefined) => (s ? Date.parse(s) : 0);
 
   for (const s of rows.sets) mark(changeKey.set(s.set_number), ms(s.updated_at));
+  if (rows.setsAllAt) mark(ALL_SETS_KEY, ms(rows.setsAllAt));
 
   const numberById = new Map(rows.setIds.map((r) => [r.id, r.set_number]));
   for (const r of rows.reviews) {
@@ -80,8 +88,18 @@ export function changesFrom(rows: ChangeRows, now: number): ChangeList {
 export async function loadChangeRows(now: number): Promise<ChangeRows> {
   const sb = createServerClient();
   const since = new Date(now - CHANGE_WINDOW_MS).toISOString();
-  const sets = await readAllRows<ChangeRows['sets'][number]>((from, to) =>
-    sb.from('sets').select('set_number, updated_at').gte('updated_at', since).order('set_number').range(from, to));
+  // Ask for the count first (a head request, no rows). Above the limit, read one row (the newest) instead of every changed set.
+  const { count } = await sb.from('sets').select('set_number', { count: 'exact', head: true }).gte('updated_at', since);
+  let sets: ChangeRows['sets'] = [];
+  let setsAllAt: string | null = null;
+  if ((count ?? 0) > CHANGE_LIST_MAX_SETS) {
+    const { data, error } = await sb.from('sets').select('updated_at').gte('updated_at', since).order('updated_at', { ascending: false }).limit(1);
+    if (error) throw new Error(error.message);
+    setsAllAt = (data?.[0] as { updated_at: string } | undefined)?.updated_at ?? null;
+  } else {
+    sets = await readAllRows<ChangeRows['sets'][number]>((from, to) =>
+      sb.from('sets').select('set_number, updated_at').gte('updated_at', since).order('set_number').range(from, to));
+  }
   const reviews = await readAllRows<ChangeRows['reviews'][number]>((from, to) =>
     sb.from('reviews').select('slug, set_id, updated_at, published_at').or(`updated_at.gte.${since},published_at.gte.${since}`).order('slug').range(from, to));
   const news = await readAllRows<ChangeRows['news'][number]>((from, to) =>
@@ -95,7 +113,7 @@ export async function loadChangeRows(now: number): Promise<ChangeRows> {
     setIds.push(...await readAllRows<ChangeRows['setIds'][number]>((from, to) =>
       sb.from('sets').select('id, set_number').in('id', chunk).order('id').range(from, to)));
   }
-  return { sets, reviews, setIds, news, guides };
+  return { sets, setsAllAt, reviews, setIds, news, guides };
 }
 
 async function loadChangeList(now: number): Promise<ChangeList> {
@@ -125,8 +143,14 @@ export async function readChangeList(): Promise<ChangeList | null> {
  */
 export function currentFor(list: ChangeList | null, key: string): (readAt: number) => boolean {
   if (!list) return () => true;
-  const changed = list.changes[key] ?? 0;
+  const changed = changedAt(list, key);
   return (readAt) => readAt >= changed;
+}
+
+/** The last change time of an item; a set also counts the "all sets changed at" time. */
+function changedAt(list: ChangeList, key: string): number {
+  const own = list.changes[key] ?? 0;
+  return key.startsWith('set:') ? Math.max(own, list.changes[ALL_SETS_KEY] ?? 0) : own;
 }
 
 /**
@@ -135,8 +159,8 @@ export function currentFor(list: ChangeList | null, key: string): (readAt: numbe
  */
 export function copyChecksFor(list: ChangeList | null, key: string): CopyOptions {
   if (!list) return { lifeCap: CHANGE_UNKNOWN_LIFE_CAP_SECONDS };
-  const changed = list.changes[key] ?? 0;
-  return { isCurrent: (readAt) => readAt >= changed };
+  const changed = changedAt(list, key);
+  return { isCurrent: (readAt) => readAt >= changed, renewable: true };
 }
 
 /**
