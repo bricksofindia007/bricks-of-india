@@ -1,7 +1,12 @@
 // Pinned output for every generated line that carries a store name. The expected text is what those lines produced
 // before they read the shared display-name file. These tests check the output, not the source.
 import { describe, it, expect, vi } from 'vitest';
-vi.mock('../src/lib/prompts/drafting-text', async () => (await import('./drafting-stand-in')).STAND_IN);
+// With the private text in place, the real module is used (the pins are checked against the text the site uses).
+// Without it, the stand-in stands in and the text checks below are skipped.
+vi.mock('../src/lib/prompts/drafting-text', async (importOriginal) => {
+  const priv = (await import('./drafting-private')).PRIVATE_DRAFTING_TEXT;
+  return priv ? await importOriginal() : (await import('./drafting-stand-in')).STAND_IN;
+});
 import { buildSystemPrompt, buildUserPrompt } from '../src/lib/prompts/draft-prompt';
 import { setMetaDescription } from '../src/lib/utils';
 import { buildIndiaPriceContext } from '../src/lib/generate-body';
