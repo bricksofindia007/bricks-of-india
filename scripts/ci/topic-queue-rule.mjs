@@ -14,16 +14,32 @@ export const NEWS_MAX_AGE_DAYS = 14;
 export const REASON_NEWS = 'daily topic-queue rule: news draft older than 14 days';
 export const REASON_UNLISTED = 'daily topic-queue rule: review with no in-stock Indian listing';
 
-/** Pure. The set number written in brackets in a title, e.g. "Star Wars [75192] review" -> "75192". */
+/**
+ * Pure. The set number of a title. A number in brackets wins: "Star Wars [75192] review" -> "75192", "NCC-1701-D (10356)" -> "10356".
+ * Without brackets it counts only when the title holds exactly one run of 4 to 6 digits that is not a price (after a rupee sign,
+ * Rs or INR, or before a percent sign) and not a year (1900 to 2099).
+ */
 export function setNumberFromTitle(title) {
-  const m = String(title ?? '').match(/[\[(](\d{4,6})[\])]/);
-  return m ? m[1] : null;
+  const t = String(title ?? '');
+  const bracketed = t.match(/[\[(](\d{4,6})[\])]/);
+  if (bracketed) return bracketed[1];
+  const found = [];
+  for (const m of t.matchAll(/(?<![\w.])\d{4,6}(?!\w)/g)) {
+    const before = t.slice(Math.max(0, m.index - 4), m.index);
+    const after = t.slice(m.index + m[0].length, m.index + m[0].length + 2);
+    if (/(₹|\$|£|€|Rs\.?\s*|INR\s*)$/i.test(before)) continue; // a price
+    if (after.trimStart().startsWith('%')) continue; // a percentage
+    if (/^(19|20)\d\d$/.test(m[0])) continue; // a year
+    found.push(m[0]);
+  }
+  return found.length === 1 ? found[0] : null;
 }
 
 /** Pure. True when a news draft is older than the limit. */
-// The table's columns are draft_format and draft_title; format and title are read too, for rows made by hand.
+// The table's columns are draft_format, source_title and draft_title; format and title are read too, for rows made by hand.
+// The title is the first one that is not empty: source_title, then draft_title, then title.
 export const formatOf = (row) => row.draft_format ?? row.format;
-export const titleOf = (row) => row.draft_title ?? row.title;
+export const titleOf = (row) => [row.source_title, row.draft_title, row.title].find(x => typeof x === 'string' && x.trim() !== '') ?? '';
 
 export function isStaleNews(row, now) {
   if (formatOf(row) !== 'news' || !row.created_at) return false;
@@ -49,17 +65,11 @@ export function planChanges(drafts, listedSetNumbers, now) {
   return changes;
 }
 
-/**
- * Pure. Set numbers that have at least one in-stock priced listing. Prices name their set by id, so the set number is
- * looked up from numberById (set id -> set number). Without a map, the id is used as given (tests with set numbers).
- */
-export function listedSetNumbers(priceRows, numberById = null) {
+/** Pure. Set numbers that have at least one in-stock priced listing. store_prices.set_id holds the set number itself. */
+export function listedSetNumbers(priceRows) {
   const set = new Set();
   for (const r of priceRows) {
-    if (r.in_stock === true && Number(r.price_inr) > 0) {
-      const n = numberById ? numberById.get(String(r.set_id)) : String(r.set_id);
-      if (n) set.add(n);
-    }
+    if (r.in_stock === true && Number(r.price_inr) > 0) set.add(String(r.set_id));
   }
   return set;
 }
@@ -91,10 +101,8 @@ async function main() {
   const sb = createClient(url, key);
   const now = new Date();
   const drafts = await readAll(sb, 'pending_drafts', '*', q => q.eq('status', 'draft'));
-  const sets = await readAll(sb, 'sets', 'id, set_number', q => q);
-  const numberById = new Map(sets.map(s => [String(s.id), String(s.set_number)]));
   const prices = await readAll(sb, 'store_prices', 'set_id, in_stock, price_inr', q => q.eq('in_stock', true));
-  const listed = listedSetNumbers(prices, numberById);
+  const listed = listedSetNumbers(prices);
   const changes = planChanges(drafts, listed, now);
 
   console.log(`[topic-queue] drafts ${drafts.length}; to reject ${changes.length} (news ${changes.filter(c => c.reason === REASON_NEWS).length}, unlisted review ${changes.filter(c => c.reason === REASON_UNLISTED).length}); mode ${apply ? 'APPLY' : 'dry run'}`);
