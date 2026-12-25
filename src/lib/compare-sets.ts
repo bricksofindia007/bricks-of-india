@@ -12,6 +12,7 @@ import { changeKey, copyChecksFor, readChangeList } from '@/lib/change-list';
 
 /** The life of a compare set row: the set facts' life (order 60 B). */
 const SET_ROW_LIFE_SECONDS = 7 * 24 * 3600;
+import { inStockPriceRows } from '@/lib/price-index';
 
 /** One set in the shared list. `y` is the year (0 when unknown); `t` is an index into `themes`. */
 export type SearchRow = { n: string; nm: string; t: number; y: number };
@@ -36,9 +37,60 @@ export function compactSearchList(input: SetFields[]): SearchList {
 export const loadSetSearchList = storedCache(async (): Promise<SearchList> => {
   const supabase = createServerClient();
   const rows = await readAllRows<SetFields>((from, to) =>
-    supabase.from('sets').select('set_number, name, theme, year').order('set_number', { ascending: true }).range(from, to));
+    supabase.from('sets').select('set_number, name, theme, year').order('set_number', { ascending: true }).range(from, to), undefined, 5);
   return compactSearchList(rows);
 }, ['compare_set_list_v2'], { revalidate: ARTICLE_COPY_SECONDS });
+
+/** The fields a compare card shows (SetCard). No price here: prices stay in the shared price list with its own clock. */
+export const CARD_FIELDS = 'id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified';
+export type CardRow = {
+  id: string; set_number: string; name: string; theme: string; year: number | null; pieces: number | null;
+  image_url: string | null; age_range: string | null; lego_mrp_inr: number | null; mrp_verified: boolean | null;
+};
+
+/** The card rows of the given set numbers, in one query per 1,000 rows (not one query per set). */
+/** Set numbers per request: a long list in one address can be refused by the server, so the numbers go in groups. */
+export const CARD_GROUP_SIZE = 200;
+
+/** Splits the numbers into groups of at most `size`, keeping their order. Nothing is dropped. */
+export function groupsOf<T>(items: T[], size: number = CARD_GROUP_SIZE): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/** Reads every group side by side and joins the results in group order. A failed group fails the whole read. */
+export async function readGroupsSideBySide<T>(groups: T[][], readGroup: (group: T[]) => Promise<CardRow[]>): Promise<CardRow[]> {
+  const parts = await Promise.all(groups.map((g) => readGroup(g)));
+  return parts.flat();
+}
+
+async function readCardRows(numbers: string[]): Promise<CardRow[]> {
+  if (numbers.length === 0) return [];
+  const supabase = createServerClient();
+  return readGroupsSideBySide(groupsOf(numbers), (group) => readAllRows<CardRow>((from, to) =>
+    supabase.from('sets').select(CARD_FIELDS).in('set_number', group).order('set_number', { ascending: true }).range(from, to)));
+}
+
+/** One shared copy (24 hours) of the card rows of every set that has an in-stock shop price: read once, not per set. */
+export const loadPricedCardRows = storedCache(async (): Promise<CardRow[]> => {
+  const numbers = [...new Set((await inStockPriceRows()).map((r) => r.set_id as string))];
+  return readCardRows(numbers);
+}, ['compare_priced_cards_v1'], { revalidate: ARTICLE_COPY_SECONDS });
+
+/** Card rows of the sets without a shop price on a page: one query for the whole page, cached per list of numbers (24 hours). */
+export const loadCardRowsByNumber = storedCache(async (numbers: string[]): Promise<CardRow[]> => readCardRows(numbers),
+  ['compare_cards_by_number_v1'], { revalidate: ARTICLE_COPY_SECONDS });
+
+/** The card rows for these set numbers, in the same order (sets that do not exist are left out). */
+export async function loadCardsFor(numbers: string[]): Promise<CardRow[]> {
+  if (numbers.length === 0) return [];
+  const priced = new Map((await loadPricedCardRows()).map((r) => [r.set_number, r] as const));
+  const missing = numbers.filter((n) => !priced.has(n));
+  const extra = missing.length ? await loadCardRowsByNumber(missing) : [];
+  const all = new Map([...priced, ...extra.map((r) => [r.set_number, r] as const)]);
+  return numbers.map((n) => all.get(n)).filter((x): x is CardRow => x != null);
+}
 
 /** The compare row of one set: a read the database answers (a failed read throws, a missing set is null). */
 async function loadSetRow(setNumber: string): Promise<CopyLoad<any | null>> {
@@ -47,7 +99,7 @@ async function loadSetRow(setNumber: string): Promise<CopyLoad<any | null>> {
   return { value: data ?? null, storable: Boolean(data), life: SET_ROW_LIFE_SECONDS };
 }
 
-/** The same read on builds without storage: no copy store, so it is kept by the 24-hour cache as before. */
+/** The same read on builds without storage: kept by the 24-hour cache as before. */
 const setRowFromDb = storedCache(async (setNumber: string): Promise<any | null> => (await loadSetRow(setNumber)).value,
   ['compare_set_row'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 

@@ -67,7 +67,7 @@ describe('the Instagram channel of the share sheet', () => {
     expect(sheet).toMatch(/card \? cardCopy\(card\.kind, card\.count\) : toolCardCopy\(title\)/);
   });
   it('the Instagram path passes the list card to the saver', () => {
-    expect(sheet).toMatch(/saveInstagramCard\(target\.title, listCard\)/);
+    expect(sheet).toMatch(/saveInstagramCard\(target\.title, listCard, setCard\)/);
   });
   it('the guest wishlist share passes its own count', () => {
     expect(read('src/components/wishlist/GuestWishlist.tsx')).toMatch(/listCard=\{\{ kind: 'wishlist', count: wish\.length \}\}/);

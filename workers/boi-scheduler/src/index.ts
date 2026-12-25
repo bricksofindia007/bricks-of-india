@@ -12,6 +12,7 @@
 //  - The dispatcher is inert unless BOTH the BOI_SCHEDULER_DISPATCH_TOKEN secret exists AND
 //    flag:v1.dispatch_enabled is true (set only after Abhinav confirms the token, P5).
 import { verifyAndParse } from './auth';
+import { BOIOPS_JOBS, startBoiOpsJob } from './boiops';
 import { dispatchWorkflow, planScheduled } from './dispatch';
 import { FRESHNESS_CRON, runFreshnessWatchdog, sendAlertMail, type FreshnessEnv } from './freshness';
 import { KEEPALIVE_CRON, runKeepAlive } from './keepalive';
@@ -23,6 +24,7 @@ export interface Env {
   BOI_SNAPSHOTS: KVNamespace;
   SNAPSHOT_HMAC_KEY?: string;
   BOI_SCHEDULER_DISPATCH_TOKEN?: string;
+  BOI_OPS_DISPATCH_TOKEN?: string;  // starts the three operations jobs (secret); absent = inert
   TARGET: string;            // 'production' | 'staging' (from wrangler vars)
   GITHUB_REPO: string;       // 'bricksofindia007/bricks-of-india'
   GITHUB_READ_TOKEN?: string;  // freshness watchdog: read-only token for workflow runs (secret)
@@ -86,6 +88,10 @@ export default {
     if (plan.store) ctx.waitUntil(dispatch(env, plan.store, slot));
     // Video publish pollers at their slot times, and once more an hour later (order 0970).
     if (plan.video) ctx.waitUntil(dispatchWorkflow(env, plan.video.file, plan.video.inputs, plan.video.name, slot));
+    // Operations jobs (daily close, weekly backup, cost guard): started once per slot; inert without BOI_OPS_DISPATCH_TOKEN.
+    if (BOIOPS_JOBS[ev.cron]) {
+      ctx.waitUntil(startBoiOpsJob(env, ev.cron, slot, fetch, (subject, text) => sendAlertMail(env as unknown as FreshnessEnv, subject, text)).then(() => undefined));
+    }
     // Freshness watchdog (23 Oct 2026): staging first; the Actions copy stays until the Worker run is proven.
     if (ev.cron === FRESHNESS_CRON) {
       const fe = env as unknown as FreshnessEnv;

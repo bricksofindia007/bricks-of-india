@@ -28,7 +28,7 @@ const ctaClassName =
 
 export default function PrecisionPage() {
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12 sm:py-16">
+    <div className="mx-auto max-w-2xl px-6 py-12 sm:py-16">
       <div className="flex items-center gap-4">
         <Image
           src={MASCOTS.both.celebrate}
@@ -38,10 +38,10 @@ export default function PrecisionPage() {
           className="shrink-0 rounded-xl"
           priority
         />
-        <p className="font-serif text-2xl font-extrabold leading-snug text-neutral-900 sm:text-3xl">
+        <h1 className="font-serif text-2xl font-extrabold leading-snug text-neutral-900 sm:text-3xl">
           Thank you — you've officially taken the first step towards severe
           financial irresponsibility.
-        </p>
+        </h1>
       </div>
       <div className="mt-6 flex items-center gap-4">
         <Image
@@ -124,6 +124,6 @@ export default function PrecisionPage() {
         Good luck explaining to your family why you spent ₹30,000 on
         plastic bricks.
       </p>
-    </main>
+    </div>
   );
 }

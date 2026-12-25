@@ -12,9 +12,17 @@ export function isBricksetUrl(src: string | null | undefined): boolean {
   }
 }
 
+/** The fallback picture's old address, still held in stored rows. Read as the current one; no data fix needed. */
+const OLD_HERO_FALLBACK = '/fallback-hero.png';
+
+/** The address to request for a stored one: the old fallback address becomes the current one, others are unchanged. */
+export function currentPictureAddress(src: string): string {
+  return src === OLD_HERO_FALLBACK ? HERO_FALLBACK_PICTURE : src;
+}
+
 /** The addresses a visitor's browser may request: empty and brickset.com addresses are dropped, order kept. */
 export function visitorPictureSrcs(srcs: (string | null | undefined)[]): string[] {
-  return srcs.filter((s): s is string => !!s && !isBricksetUrl(s));
+  return srcs.filter((s): s is string => !!s && !isBricksetUrl(s)).map(currentPictureAddress);
 }
 
 /** The one picture a visitor's browser may request, or null (no picture, or a brickset.com address). */
@@ -24,4 +32,4 @@ export function visitorPicture(src: string | null | undefined): string | null {
 
 /** The news pictures' local fallback, and the guides' and blog posts' local fallback. */
 export const NEWS_FALLBACK_PICTURE = '/lego-news-fallback.png';
-export const HERO_FALLBACK_PICTURE = '/fallback-hero.png';
+export const HERO_FALLBACK_PICTURE = '/no-picture-yet.jpg';

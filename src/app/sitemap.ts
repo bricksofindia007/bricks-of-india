@@ -71,7 +71,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createServerClient({ revalidate: 86400 });
 
   const staticPages = [
-    // Brick-Mas Bash (D-2026-12-20-05): listed only while its switch is on.
+    // Brick-Mas Bash: listed only while its switch is on.
     ...(FEATURE_FLAGS.brickmasBashPage ? [{ url: `${base}/brickmas-bash`, priority: 0.8 }] : []),
     ...(FEATURE_FLAGS.brickStories ? [{ url: `${base}/brick-stories`, priority: 0.8 }] : []),
     // A7 (1 Oct 2026): the homepage exactly as Google inspects it ("https://bricksofindia.com/"),
@@ -105,7 +105,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...THEMES.filter((t) => !themeIsThin(t.slug)).map((t) => ({ url: `${base}/themes/${t.slug}`, priority: 0.7 })),
   ].map((p) => ({
     url: p.url,
-    lastModified: new Date(),
+    // No date: a fixed page or theme page has no true change date here (a date of today would be false every day).
     changeFrequency: 'daily' as const,
     priority: p.priority,
   }));
@@ -155,6 +155,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // News articles
   // Read a page at a time: a request returns at most 1,000 rows (24 Dec 2026).
   const news = await readAllRows<any>((from, to) => supabase.from('news_articles').select('slug, published_at')
+    .eq('not_listed', false)
     .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const newsPages = (news || []).map((n: any) => ({
     url: `${base}/news/${n.slug}`,
@@ -164,11 +165,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Reviews
-  const reviews = await readAllRows<any>((from, to) => supabase.from('reviews').select('slug, published_at')
+  const reviews = await readAllRows<any>((from, to) => supabase.from('reviews').select('slug, published_at, updated_at')
     .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const reviewPages = (reviews || []).map((r: any) => ({
     url: `${base}/reviews/${r.slug}`,
-    lastModified: new Date(r.published_at),
+    // The later of published and corrected: a correction is a change a visitor or Google should see.
+    lastModified: new Date(Math.max(Date.parse(r.published_at), Date.parse(r.updated_at ?? r.published_at))),
     changeFrequency: 'weekly' as const,
     priority: 0.7,
   }));
