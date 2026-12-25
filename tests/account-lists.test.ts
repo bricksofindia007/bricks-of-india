@@ -236,8 +236,8 @@ describe('a failed read falls back honestly', () => {
 describe('the routes stay off while sign-in is off', () => {
   it('GET answers 404 with the flags off (no session is read)', async () => {
     const { NextRequest } = await import('next/server');
-    const { GET } = await import('../src/app/api/account/lists/route');
-    const res = await GET(new NextRequest('https://bricksofindia.com/api/account/lists'));
+    const { GET } = await import('../src/app/account/api/lists/route');
+    const res = await GET(new NextRequest('https://bricksofindia.com/account/api/lists'));
     expect(res.status).toBe(404);
   });
 });

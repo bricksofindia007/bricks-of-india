@@ -44,7 +44,7 @@ export function SignInForm() {
   // and the browser lists are kept as they are.
   async function joinBrowserLists() {
     try {
-      await fetch('/api/account/lists/merge', {
+      await fetch('/account/api/lists/merge', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ wishlist: loadWishlist(), collection: loadCollection() }),

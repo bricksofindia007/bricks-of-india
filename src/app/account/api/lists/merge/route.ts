@@ -1,4 +1,4 @@
-// POST /api/account/lists/merge: the first sign-in join of the browser lists to the account (P3, order 0230).
+// POST /account/api/lists/merge: the first sign-in join of the browser lists to the account (P3, order 0230).
 // Off (404) unless signInOn(). Signed-in only (401 otherwise). Neutral codes only; no visitor text. Per visitor: no-store.
 import { NextResponse, type NextRequest } from 'next/server';
 import { signInOn } from '@/lib/signin-gate';

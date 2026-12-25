@@ -50,7 +50,7 @@ describe('a save is applied to the shared lists at once', () => {
 
 describe('the provider asks once, and only when enabled', () => {
   it('the read goes to the lists route, uncached, with names only when asked', () => {
-    expect(src).toContain("fetch(`/api/account/lists${withNames ? '?names=1' : ''}`, { cache: 'no-store' })");
+    expect(src).toContain("fetch(`/account/api/lists${withNames ? '?names=1' : ''}`, { cache: 'no-store' })");
   });
 
   it('with accounts off the effect makes no request', () => {

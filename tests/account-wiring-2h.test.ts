@@ -8,7 +8,7 @@ import { saveTarget } from '../src/lib/account-client';
 const root = join(__dirname, '..');
 const buttons = readFileSync(join(root, 'src/components/saved/SaveButtons.tsx'), 'utf8');
 const page = readFileSync(join(root, 'src/app/my/MyCollection.tsx'), 'utf8');
-const route = readFileSync(join(root, 'src/app/api/account/lists/route.ts'), 'utf8');
+const route = readFileSync(join(root, 'src/app/account/api/lists/route.ts'), 'utf8');
 const heart = buttons.slice(buttons.indexOf('export function HeartButton'), buttons.indexOf('/**\n * "Add to my collection"'));
 const add = buttons.slice(buttons.indexOf('export function AddToCollectionButton'));
 

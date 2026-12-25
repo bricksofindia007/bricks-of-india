@@ -32,7 +32,7 @@ function mapStatus(http: number): AccountStatus {
 }
 
 export function createAccountClient(fetcher: Fetcher) {
-  const URL_LISTS = '/api/account/lists';
+  const URL_LISTS = '/account/api/lists';
 
   async function send(method: 'POST' | 'DELETE', list: string, set: string, qty?: number): Promise<{ status: AccountStatus }> {
     try {

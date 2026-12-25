@@ -34,7 +34,7 @@ describe('the client asks the server and reports honestly', () => {
     const f = vi.fn(async () => reply(200, { status: 'ok', lists: { wishlist: [], collection: [] } }));
     const c = createAccountClient(f as any);
     expect(await c.state()).toBe('signed-in');
-    expect(f).toHaveBeenCalledWith('/api/account/lists');
+    expect(f).toHaveBeenCalledWith('/account/api/lists');
   });
 
   it('a network failure on the state read is unavailable', async () => {
@@ -47,7 +47,7 @@ describe('the client asks the server and reports honestly', () => {
     const r = await createAccountClient(f as any).add('collection', '90001', 2);
     expect(r.status).toBe('ok');
     const [url, init] = f.mock.calls[0] as any;
-    expect(url).toBe('/api/account/lists');
+    expect(url).toBe('/account/api/lists');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ list: 'collection', set: '90001', qty: 2 });
   });

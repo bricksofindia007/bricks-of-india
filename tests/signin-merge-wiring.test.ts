@@ -13,7 +13,7 @@ describe('sign-in form joins the browser lists', () => {
   });
 
   it('posts the two browser lists to the merge route', () => {
-    expect(src).toContain("'/api/account/lists/merge'");
+    expect(src).toContain("'/account/api/lists/merge'");
     expect(src).toMatch(/wishlist: loadWishlist\(\), collection: loadCollection\(\)/);
   });
 

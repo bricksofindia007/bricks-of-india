@@ -1,4 +1,4 @@
-// /api/account/lists: the signed-in account's saved sets (P2, order 0230). Off (404) unless signInOn(), which needs the
+// /account/api/lists: the signed-in account's saved sets (P2, order 0230). Off (404) unless signInOn(), which needs the
 // accounts and sign-in flags and their secret. Answers carry neutral codes only, never visitor text. Per visitor: no-store.
 import { NextResponse, type NextRequest } from 'next/server';
 import { signInOn } from '@/lib/signin-gate';

@@ -1,4 +1,4 @@
-// POST /api/account/sign-out: ends this browser's account session (P4, order 0230). Off (404) unless signInOn().
+// POST /account/api/sign-out: ends this browser's account session (P4, order 0230). Off (404) unless signInOn().
 // The saved sets and the browser lists are not changed. The cookie is cleared only when the session was revoked.
 // Neutral codes only; no visitor text. Per visitor: no-store.
 import { NextResponse, type NextRequest } from 'next/server';

@@ -116,8 +116,8 @@ describe('a failed revoke does not claim a sign-out', () => {
 describe('the route stays off while sign-in is off', () => {
   it('POST answers 404 with the flags off, and nothing is revoked', async () => {
     const { NextRequest } = await import('next/server');
-    const { POST } = await import('../src/app/api/account/sign-out/route');
-    const res = await POST(new NextRequest('https://bricksofindia.com/api/account/sign-out', { method: 'POST' }));
+    const { POST } = await import('../src/app/account/api/sign-out/route');
+    const res = await POST(new NextRequest('https://bricksofindia.com/account/api/sign-out', { method: 'POST' }));
     expect(res.status).toBe(404);
   });
 });

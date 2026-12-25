@@ -41,7 +41,7 @@ export function AccountSessionProvider({ enabled, withNames = false, children }:
       return;
     }
     let live = true;
-    fetch(`/api/account/lists${withNames ? '?names=1' : ''}`, { cache: 'no-store' })
+    fetch(`/account/api/lists${withNames ? '?names=1' : ''}`, { cache: 'no-store' })
       .then(async (r) => {
         if (!live) return;
         const s = sessionStatusFromHttp(r.status);
