@@ -50,6 +50,10 @@
       "maxCalls": 4,
       "maxInputTokens": 4000
     },
+    "coherence_judge.py": {
+      "maxCalls": 10,
+      "maxInputTokens": 50000
+    },
     "default": {
       "maxCalls": 10,
       "maxInputTokens": 50000

@@ -4,6 +4,7 @@
  * Reads outcomes from env vars set by the workflow step context.
  */
 
+import { createMailGate } from './lib/mail-day.mjs';
 import { Resend } from 'resend';
 
 const key = (process.env.RESEND_API_KEY || '').replace(/^﻿/, '').trim();
@@ -31,12 +32,18 @@ const body = [
 ].join('\n');
 
 const resend = new Resend(key);
-const { error } = await resend.emails.send({
+const mailGate = createMailGate({ apiKey: key });
+const sent = await mailGate.send({ essential: false, label: 'code audit notice' }, () => resend.emails.send({
   from:    'Bricks of India <abhinav@bricksofindia.com>',
   to:      'abhinav@bricksofindia.com',
   subject,
   text:    body,
-});
+}));
+if (sent === null) {
+  console.log('[code-audit-notify] Notice waits: the mail quota is near its limit (see the run summary).');
+  process.exit(0);
+}
+const { error } = sent;
 
 if (error) {
   console.error('[code-audit-notify] Resend error:', error.message);
