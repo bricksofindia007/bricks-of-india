@@ -1,7 +1,6 @@
 // The deploy's named-secret rules: a secret the Worker has is never changed; an empty required name stops the deploy;
 // a missing name with a value is added; RESEND_API_KEY (staging) is needed only when the Worker lacks it.
 import { describe, it, expect } from 'vitest';
-// @ts-expect-error plain .mjs script without types
 import { planSecrets, NAMES, STAGING_EXTRA } from '../scripts/ci/worker-secrets.mjs';
 
 const full = { SIGN_IN_HASH_KEY: 'k1', GOOGLE_CLIENT_ID: 'g1', GOOGLE_CLIENT_SECRET: 's1', TURNSTILE_SECRET_KEY: 't1' };
