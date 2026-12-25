@@ -38,10 +38,10 @@ export default function PrecisionPage() {
           className="shrink-0 rounded-xl"
           priority
         />
-        <p className="font-serif text-2xl font-extrabold leading-snug text-neutral-900 sm:text-3xl">
+        <h1 className="font-serif text-2xl font-extrabold leading-snug text-neutral-900 sm:text-3xl">
           Thank you — you've officially taken the first step towards severe
           financial irresponsibility.
-        </p>
+        </h1>
       </div>
       <div className="mt-6 flex items-center gap-4">
         <Image

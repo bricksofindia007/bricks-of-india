@@ -5,10 +5,10 @@ import { getThemeCardUrl } from '@/lib/themeCard';
 import { JsonLd } from '@/components/JsonLd';
 import { buildItemListSchema } from '@/lib/schemas';
 import type { ThemeView } from '@/lib/theme-page-data';
+import { FootRow } from '@/components/layout/FootRow';
 
 // The theme page as one piece: header, grid and pager, and the list's structured data. Used by every theme route,
 // so the page-one, page-N and sorted addresses render the same markup.
-import { FootRow } from '@/components/layout/FootRow';
 export function ThemePageBody({ view }: { view: ThemeView }) {
   const { theme, sort, total, page, pages, sets } = view;
 

@@ -38,12 +38,12 @@ import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor
 import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
 import { hasIndianPrice } from '@/lib/indexing-price';
+import { FootRow } from '@/components/layout/FootRow';
 // Durable-cache guard (2026-07-02): a revalidate must always be set, or
 // rendered pages persist across deploys. 14 days = UNPRICED_SET_REVALIDATE_SECONDS
 // (approved 10 Oct 2026; segment config must be a literal). A priced
 // page adds a 6 h read (SET_PAGE_REVALIDATE_SECONDS) and Next takes the
 // lowest revalidate in a render, so priced pages still refresh every 6 h.
-import { FootRow } from '@/components/layout/FootRow';
 export const revalidate = 1209600;
 // Reads are cached with unstable_cache (not fetchCache='default-cache', which
 // cached until the next deploy), so each cached value carries the time it was
