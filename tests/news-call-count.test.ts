@@ -14,10 +14,10 @@ describe('readUsage hands on the newest call count', () => {
       { taken_at: '2026-12-25T10:00:00Z', api_calls: 200 },
       { taken_at: '2026-12-24T10:00:00Z', api_calls: 100 },
     ]) as never, { now: new Date('2026-12-25T12:00:00Z'), simulate: null });
-    expect((u as { apiCallsNow?: number }).apiCallsNow).toBe(200);
+    expect((u as unknown as { apiCallsNow: number }).apiCallsNow).toBe(200);
   });
   it('is null when there is no snapshot', async () => {
     const u = await readUsage(client([]) as never, { now: new Date('2026-12-25T12:00:00Z'), simulate: null });
-    expect((u as { apiCallsNow?: number | null }).apiCallsNow).toBeNull();
+    expect((u as unknown as { apiCallsNow: number | null }).apiCallsNow).toBeNull();
   });
 });
