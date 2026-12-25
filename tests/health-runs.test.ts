@@ -10,7 +10,7 @@ const L = lib as unknown as {
   pausedByGuard: (jobs: Job[]) => boolean;
   newsStaleMail: (a: { ageDays: number; paused: boolean | null }) => { subject: string; body: string };
   radarStaleMail: (a: { ageHours: number; paused: boolean | null }) => { subject: string; body: string };
-  guardMailDue: (state: { radarGuardMailAt?: string }, nowMs: number) => boolean;
+  guardMailDue: (state: { radarGuardMailAt?: string; newsGuardMailAt?: string }, nowMs: number, key?: string) => boolean;
   pauseStateOf: (a: { workflow: string; repo: string; token?: string; fetchFn?: unknown; jobsOf?: (id: number) => Promise<Job[]> }) => Promise<boolean | null>;
   readGuardState: (p: string) => Record<string, unknown>;
   writeGuardState: (p: string, s: Record<string, unknown>) => void;
@@ -103,6 +103,8 @@ describe('the guard mail goes at most every 3 days', () => {
   it('is not due at two days and 23 hours', () => expect(L.guardMailDue({ radarGuardMailAt: new Date(NOW - 3 * DAY + 3600 * 1000).toISOString() }, NOW)).toBe(false));
   it('is due at three days', () => expect(L.guardMailDue({ radarGuardMailAt: new Date(NOW - 3 * DAY).toISOString() }, NOW)).toBe(true));
   it('is due when the stored time cannot be read', () => expect(L.guardMailDue({ radarGuardMailAt: 'not a date' }, NOW)).toBe(true));
+  it('the news key is separate: a recent RADAR mail does not hold back the news mail', () => expect(L.guardMailDue({ radarGuardMailAt: new Date(NOW - DAY).toISOString() }, NOW, 'newsGuardMailAt')).toBe(true));
+  it('the news key holds the news mail for three days', () => expect(L.guardMailDue({ newsGuardMailAt: new Date(NOW - DAY).toISOString() }, NOW, 'newsGuardMailAt')).toBe(false));
 });
 
 describe('state file', () => {

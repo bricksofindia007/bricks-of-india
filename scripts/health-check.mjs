@@ -112,7 +112,17 @@ try {
       token: process.env.GITHUB_TOKEN,
     });
     const mail = newsStaleMail({ ageDays, paused, threshold: 7 });
-    await sendAlert(mail.subject, mail.body);
+    // Paused by the cost guard: one mail with that reason, then at most every 3 days (the same rule as RADAR). Not every morning.
+    const now = Date.now();
+    if (paused === true && !guardMailDue(healthState, now, 'newsGuardMailAt')) {
+      console.log('[1] /news late because of the cost guard: mail already sent within 3 days, not sent again');
+    } else {
+      await sendAlert(mail.subject, mail.body);
+      if (paused === true) {
+        healthState.newsGuardMailAt = new Date(now).toISOString();
+        writeGuardState(HEALTH_STATE_FILE, healthState);
+      }
+    }
   }
 } catch (e) {
   console.error('[1] news freshness check failed:', e.message);

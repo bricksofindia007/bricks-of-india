@@ -73,8 +73,8 @@ export function radarStaleMail({ ageHours, paused, threshold = 25 }) {
 const THREE_DAYS_MS = 3 * 24 * 3600 * 1000;
 
 /** While the guard is the reason, the RADAR mail goes at most every 3 days. state: { radarGuardMailAt } (ISO text or absent). */
-export function guardMailDue(state, nowMs) {
-  const at = state && state.radarGuardMailAt ? Date.parse(state.radarGuardMailAt) : NaN;
+export function guardMailDue(state, nowMs, key = 'radarGuardMailAt') {
+  const at = state && state[key] ? Date.parse(state[key]) : NaN;
   if (!Number.isFinite(at)) return true;
   return nowMs - at >= THREE_DAYS_MS;
 }
