@@ -1,3 +1,4 @@
+import { jsonFromSite } from '@/lib/request-guard';
 // /account/api/lists: the signed-in account's saved sets (P2, order 0230). Off (404) unless signInOn(), which needs the
 // accounts and sign-in flags and their secret. Answers carry neutral codes only, never visitor text. Per visitor: no-store.
 import { NextResponse, type NextRequest } from 'next/server';
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   if (!signInOn()) return new NextResponse(null, { status: 404 });
+  if (!jsonFromSite(request)) return new NextResponse(null, { status: 403 });
   const body = (await request.json().catch(() => null)) as { list?: unknown; set?: unknown; qty?: unknown } | null;
   if (!body) return reply({ status: 'invalid' });
   return reply(await run(request, { method: 'POST', list: body.list, set: body.set, qty: body.qty }));

@@ -1,3 +1,4 @@
+import { jsonFromSite } from '@/lib/request-guard';
 // POST /auth/code: asks for a sign-in code. Returns the same reply for every address that passes the format check.
 // Off (404) unless signInOn(). Body: JSON { email, ageConfirmed }. Nothing about the address is logged here.
 import { NextResponse, type NextRequest } from 'next/server';
@@ -11,6 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   if (!signInOn()) return new NextResponse(null, { status: 404 });
+  if (!jsonFromSite(request)) return new NextResponse(null, { status: 403 });
 
   let body: unknown;
   try {

@@ -1,3 +1,4 @@
+import { jsonFromSite } from '@/lib/request-guard';
 // POST /account/delete/request: sends a code to the signed-in account's own address, to confirm deleting the account.
 // Off (404) unless signInOn(). Needs the session cookie; without a live session the answer is 401 and nothing is sent.
 // Reply: the sign-in reply (the same for every case), so the route does not say whether an account exists.
@@ -14,6 +15,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   if (!signInOn()) return new NextResponse(null, { status: 404 });
+  if (!jsonFromSite(request)) return new NextResponse(null, { status: 403 });
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return NextResponse.json({ ok: false, message: MSG_GENERIC }, { status: 401 });
