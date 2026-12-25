@@ -170,8 +170,8 @@ async function main() {
   console.log(DRY_RUN ? '=== DRY RUN ===' : '=== LIVE RUN ===');
   await runRetention();
   await signInCleanup();
-  await purgeLoginAttempts(supabase, { dryRun: DRY_RUN });
   await purgeRejectedDrafts();
+  await purgeLoginAttempts(supabase, { dryRun: DRY_RUN });
   await archiveContentQualityIssues();
 }
 
