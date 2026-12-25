@@ -6,16 +6,18 @@ import path from 'node:path';
 // A route not in that set fails the test unless it is listed below with its reason. The list is what is still to be linked.
 const PRIVATE = ['/admin/pending', '/admin/pending/newsletter', '/admin/visitors']; // staff only, never linked
 const SWITCHED_OFF = ['/account']; // sign-in is off until the owner switches it on
+// Pages a visitor does not need to find from the menu, with the reason (moved here from the queue, 25 Dec 2026).
+const OWN_LIST: Record<string, string> = {
+  '/bot': "the bot's own identity page: reached from the bot, not a place to browse",
+  '/blog': 'a legacy listing with a loading heading: owner decides to retire it or link it',
+  '/ig': 'the destination of the Instagram bio link: not indexed, so no menu link',
+  '/precision': "the clinic's standee landing page: it belongs to the clinic",
+};
+// Still to link (the words exist in the page; the link is not built yet).
 const QUEUE: Record<string, string> = {
-  '/blog': 'to link from the Lab or the stories page',
-  '/bot': 'to link from the Lab list',
-  '/brickmas-bash': 'seasonal page, to link from the home page strip',
-  '/ig': 'to link from the Lab list',
-  '/lab/cmf-tracker': 'to link from the Lab list',
-  '/legal/age-rule': 'to link from the footer legal list',
-  '/legal/data-deletion': 'to link from the footer legal list',
-  '/opinion': 'to link from the stories page',
-  '/precision': 'to link from the Lab list',
+  '/brickmas-bash': 'seasonal page, to link from the home page strip (E3); the sale ends 27 Dec 2026',
+  '/opinion': 'the menu and footer say "Opinion" but link to the news filter; owner chooses which one (E3)',
+  '/lab/cmf-tracker': 'in the Lab list it would be a share target, and the share test says it is not; owner chooses (E3)',
 };
 
 function walk(d: string, out: string[] = []): string[] {
@@ -53,12 +55,22 @@ describe('every public page is findable', () => {
   });
 
   it('every page is linked, or is private, switched off, or in the queue with a reason', () => {
-    const missing = routes.filter((r) => !linked(r) && !PRIVATE.includes(r) && !SWITCHED_OFF.includes(r) && !(r in QUEUE));
+    const missing = routes.filter((r) => !linked(r) && !PRIVATE.includes(r) && !SWITCHED_OFF.includes(r) && !(r in QUEUE) && !(r in OWN_LIST));
     expect(missing).toEqual([]);
   });
 
   it('the queue names only pages that really are unlinked (so it shrinks as links are added)', () => {
     const stale = Object.keys(QUEUE).filter((r) => linked(r));
     expect(stale).toEqual([]);
+  });
+});
+
+describe('one main area per page', () => {
+  it('no page sets its own main: the root layout gives each page its one main', () => {
+    const root = process.cwd();
+    const pages = walk(path.join(root, 'src/app')).filter((f) => path.basename(f) === 'page.tsx');
+    const withMain = pages.filter((f) => /<main\b/.test(fs.readFileSync(f, 'utf8')));
+    expect(withMain.map((f) => path.relative(root, f))).toEqual([]);
+    expect((fs.readFileSync(path.join(root, 'src/app/layout.tsx'), 'utf8').match(/<main\b/g) || []).length).toBe(1);
   });
 });
