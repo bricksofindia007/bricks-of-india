@@ -1,8 +1,8 @@
 // Short links for video captions. /v/<n> is a video story number and /q/<n> a Quiet Panic
-// sequence number. When the links are switched on, the route looks up the video's set and sends the visitor on
-// (302, never cached) to that set's page with four UTM tags. Visits are counted by the analytics tool from those tags,
-// so a click makes no database write. When the links are switched off, the route sends every visitor to the home page,
-// tagged, with no lookup at all. An unknown number also goes to the home page, still tagged.
+// sequence number. The route looks up the video's set and sends the visitor on (302, never cached) to that set's page
+// with four UTM tags. Visits are counted by the analytics tool from those tags, so a click makes no database write.
+// If the links are ever switched off (an emergency brake), every visitor goes to the home page, tagged, with no lookup.
+// An unknown number also goes to the home page, still tagged.
 
 import { FEATURE_FLAGS } from './feature-flags';
 import { canonicalSetSlug } from './set-identity';
