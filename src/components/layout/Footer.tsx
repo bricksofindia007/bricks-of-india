@@ -120,6 +120,7 @@ export function Footer() {
                 { href: '/guides',  label: 'Guides'   },
                 ...(FEATURE_FLAGS.brickStories ? [{ href: '/brick-stories', label: 'Brick Stories' }] : []),
                 { href: '/lab',     label: 'The Lab'  },
+                ...(FEATURE_FLAGS.guestWishlistPage ? [{ href: '/wishlist', label: 'My Wishlist' }] : []),
               ].map(({ href, label }) => (
                 <li key={href}>
                   <Link

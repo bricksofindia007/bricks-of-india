@@ -24,9 +24,10 @@ import { dirname } from 'path';
 import { createClient } from '@supabase/supabase-js';
 import { readUsage, mayUpload, mayWriteNonEssential, mayReadNonEssential } from './lib/quota-guard.mjs';
 import {
-  resolveEgress, takeUnreadableNotice, unreadableNotice, noVideoTodayNotice, isVideoGeneration,
+  resolveEgress, takeUnreadableNotice, unreadableNotice, isVideoGeneration,
 } from './lib/quota-unreadable.mjs';
-import { sendAlert } from './lib/alert.mjs';
+import { stepGuards, trustedReading } from './lib/guard-notices.mjs';
+import { sendAlert, sendAlertChecked } from './lib/alert.mjs';
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const job = arg('--job') ?? 'unknown-job';
@@ -111,27 +112,38 @@ async function main() {
   for (const [n, d] of decisions) console.log(`[quota-gate]   ${n}: ${d.allowed ? 'OK' : 'CLOSED'} (${d.level}) ${d.detail}`);
 
   const blocked = decisions.filter(([, d]) => !d.allowed);
-  saveState(state);
-  if (blocked.length === 0) return output(true);
 
+  // One mail per guard change (scripts/lib/guard-notices.mjs), kept per guard. Only a real reading moves the guards: a
+  // simulated run or an unreadable reading never changes the state and never sends these mails (the unreadable notice has its own).
   const uploadBlocked = blocked.some(([n]) => n === 'upload');
   const cleanup = uploadBlocked ? await dispatchCleanup() : null;
-  const lines = blocked.map(([n, d]) => `- ${n}: ${d.detail}${d.reason === 'usage-unreadable' ? ` (${usage.error})` : ''}`).join('\n');
-
-  if (isVideoGeneration(job)) {
-    // Rule (c): a blocked generation run is never silent. Say there is no video today, and why.
-    const note = noVideoTodayNotice({ job, now, reasonLines: lines.replace(/\n/g, '; ') });
-    await sendAlert(note.subject, note.body + (cleanup ? `\nStorage cleanup: ${cleanup}.` : '')).catch((e) => console.error('[quota-gate] alert send failed:', e?.message ?? e));
-  } else {
-    await sendAlert(
-      `🚨 BOI quota guard paused ${job}${tag}`,
-      `${job} did not run: a Free-plan quota guard is closed (FP6.4).\n${lines}\n` +
-      (cleanup ? `\nStorage upload guard closed: ${cleanup}.\n` : '') +
-      `\nNon-essential jobs pause at these lines; essential paths (scrapers, price writes, page renders, health check, retention and storage cleanup) keep running. The Free-plan grace period is used up, so going over restricts the project immediately.` +
-      (usage.simulated ? '\n\nThis reading is SIMULATED (BOI_QUOTA_SIMULATE) -- a proof run, not a real breach.' : ''),
-    ).catch((e) => console.error('[quota-gate] alert send failed:', e?.message ?? e));
+  state.guards = state.guards ?? {};
+  let pending = {};
+  let mails = {};
+  if (trustedReading(usage, resolved)) {
+    const checked = Object.fromEntries(decisions.map(([n, d]) => [n, {
+      allowed: d.allowed,
+      detail: d.allowed ? undefined : `${d.detail}${d.reason === 'usage-unreadable' ? ` (${usage.error})` : ''}`,
+    }]));
+    ({ pending, mails } = stepGuards(state.guards, { now, job, decisions: checked, video: isVideoGeneration(job) }));
   }
+
+  // A state changes only once its mail has gone out (or Resend has it already, a 409 on the same key). A failed send keeps the
+  // old state, so the next run sends the mail again.
+  for (const [n, next] of Object.entries(pending)) {
+    const mail = mails[n];
+    if (!mail) { state.guards[n] = next; continue; }
+    const cleanupLine = mail.kind === 'closed' && n === 'upload' && cleanup ? `\nStorage upload guard closed: ${cleanup}.` : '';
+    try {
+      const sent = await sendAlertChecked(mail.subject, mail.body + cleanupLine, { idempotencyKey: mail.key });
+      if (sent) state.guards[n] = next;
+    } catch (e) {
+      console.error(`[quota-gate] ${n} guard mail not sent, state kept:`, e?.message ?? e);
+    }
+  }
+  saveState(state);
   if (cleanup) console.log(`[quota-gate] ${cleanup}`);
+  if (blocked.length === 0) return output(true);
   return output(false, blocked.map(([n, d]) => `${n}: ${d.detail}`).join('; '));
 }
 

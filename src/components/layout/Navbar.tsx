@@ -105,7 +105,7 @@ export function Navbar() {
           <Wordmark size="md" />
 
           {/* Centre — horizontal nav (desktop only) */}
-          <nav className="hidden md:flex items-center gap-0 xl:gap-1 flex-1 justify-center">
+          <nav className="hidden lg:flex items-center gap-0 xl:gap-1 flex-1 justify-center">
             {/* Regular links (Sets → News) */}
             {NAV_LINKS.map(({ href, label }) => {
               const active = pathname === href || (href !== '/' && pathname.startsWith(href));
@@ -228,7 +228,7 @@ export function Navbar() {
             {/* Desktop CTA */}
             <Link
               href="/search"
-              className="hidden md:inline-flex whitespace-nowrap items-center gap-1.5 text-white font-bold text-sm px-4 py-2 rounded-xl transition-opacity hover:opacity-90"
+              className="hidden lg:inline-flex whitespace-nowrap items-center gap-1.5 text-white font-bold text-sm px-4 py-2 rounded-xl transition-opacity hover:opacity-90"
               style={{
                 background: 'var(--boi-red)',
                 boxShadow: '0 2px 0 var(--boi-red-dark)',
@@ -243,7 +243,7 @@ export function Navbar() {
             <Link
               href="/search"
               aria-label="Search sets"
-              className="md:hidden p-2 rounded-lg"
+              className="lg:hidden p-2 rounded-lg"
               style={{ color: 'var(--boi-navy)' }}
             >
               <Search className="w-5 h-5" />
@@ -251,7 +251,7 @@ export function Navbar() {
 
             {/* Mobile: hamburger */}
             <button
-              className="md:hidden p-2 rounded-lg"
+              className="lg:hidden p-2 rounded-lg"
               style={{ color: 'var(--boi-navy)' }}
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
@@ -267,7 +267,7 @@ export function Navbar() {
 
       {/* Mobile menu drawer */}
       {mobileOpen && (
-        <div className="md:hidden bg-white border-t border-border shadow-lg">
+        <div className="lg:hidden bg-white border-t border-border shadow-lg">
           <nav className="max-w-site mx-auto px-4 py-4 flex flex-col gap-1">
             {/* Regular links (Sets → News) */}
             {NAV_LINKS.map(({ href, label }) => (

@@ -108,8 +108,13 @@ export type CardCanvas = {
   drawImage(img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void;
 };
 
+/** A set picture that loaded. Whole pictures are drawn contained on white tiles. */
+export type CardImage = CanvasImageSource & { naturalWidth: number; naturalHeight: number };
+
 /** What the browser could load before drawing. Each part is null when it did not load: the card is drawn without it. */
 export type CardAssets = {
+  /** Up to four set pictures that loaded, in the order the list holds them. Empty when none loaded: the card then keeps the mascot. */
+  setImages?: CardImage[];
   /** The Fredoka family name for the canvas font, or null (the card then uses the system sans-serif). */
   family: string | null;
   /** The mascot image, or null (the card is then drawn without a mascot). */
@@ -127,6 +132,35 @@ const SAFFRON = '#FFC72C';
 const INK = '#1a2332';
 const RED = '#E3000B';
 const STRIP_COLOURS = ['#FF9933', '#FFFFFF', '#138808'];
+
+export type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * Pure: where up to four picture tiles go inside an area. Each tile is a square. The layout is the one with the largest
+ * tiles: one row, or a grid with 2 or more columns, whichever fits the area better. Tiles are centred in the area.
+ */
+export function pictureTiles(n: number, area: Box, gap = 24): Box[] {
+  if (n <= 0) return [];
+  const count = Math.min(n, 4);
+  let best: { cols: number; cell: number } | null = null;
+  for (let cols = 1; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols);
+    const cell = Math.min((area.w - gap * (cols - 1)) / cols, (area.h - gap * (rows - 1)) / rows);
+    if (!best || cell > best.cell) best = { cols, cell };
+  }
+  const { cols, cell } = best!;
+  const rows = Math.ceil(count / cols);
+  const gridW = cell * cols + gap * (cols - 1);
+  const gridH = cell * rows + gap * (rows - 1);
+  const x0 = area.x + (area.w - gridW) / 2;
+  const y0 = area.y + (area.h - gridH) / 2;
+  return Array.from({ length: count }, (_, i) => ({
+    x: x0 + (i % cols) * (cell + gap),
+    y: y0 + Math.floor(i / cols) * (cell + gap),
+    w: cell,
+    h: cell,
+  }));
+}
 
 /** Pure: the font string for the canvas. Falls back to the system sans-serif. */
 export function fontString(weight: number, size: number, family: string | null): string {
@@ -166,10 +200,10 @@ export function wrapLines(ctx: Pick<CardCanvas, 'measureText'>, text: string, ma
   return first;
 }
 
-/** Pure: the largest heading size (from 96 down to 64) that wraps a title into two lines or fewer. */
-export function headingSize(ctx: Pick<CardCanvas, 'measureText' | 'font'>, title: string, maxWidth: number, family: string | null): { size: number; lines: string[] } {
+/** Pure: the largest heading size (from the first in `sizes`, down) that wraps a title into two lines or fewer. */
+export function headingSize(ctx: Pick<CardCanvas, 'measureText' | 'font'>, title: string, maxWidth: number, family: string | null, sizes: number[] = [96, 80, 64]): { size: number; lines: string[] } {
   let best: { size: number; lines: string[] } | null = null;
-  for (const size of [96, 80, 64]) {
+  for (const size of sizes) {
     ctx.font = fontString(700, size, family);
     const lines = wrapLines(ctx, title, maxWidth);
     best = { size, lines };
@@ -225,21 +259,27 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
   ctx.fillStyle = SAFFRON;
   ctx.fillText(CARD_WORDMARK, W / 2, 130);
 
-  // Heading, count pill and line, measured first so the panel fits them.
-  const heading = headingSize(ctx, copy.heading, textW, family);
+  // Heading, count pill and line, measured first so the panel fits them. The square card with pictures uses a smaller type
+  // and less space, so the picture tiles get room (the words are the same). Other cards keep their layout.
+  const compact = format === 'square' && (assets.setImages?.length ?? 0) > 0;
+  const vPad = compact ? 40 : PANEL_PAD;
+  const pillGap = compact ? 20 : 28;
+  const pillH = compact ? 68 : 84;
+  const lineGap = compact ? 24 : 36;
+  const bodyFont = compact ? 40 : 52;
+  const lineLineH = compact ? 50 : 64;
+  const heading = headingSize(ctx, copy.heading, textW, family, compact ? [72, 64, 56] : [96, 80, 64]);
   const headingLineH = heading.size * 1.1;
-  ctx.font = fontString(600, 52, family);
+  ctx.font = fontString(600, bodyFont, family);
   const lineLines = wrapLines(ctx, copy.line, textW);
-  const lineLineH = 64;
-  const pillH = 84;
   const pillText = copy.count;
   let pillW = 0;
   if (pillText) {
-    ctx.font = fontString(600, 52, family);
+    ctx.font = fontString(600, bodyFont, family);
     pillW = ctx.measureText(pillText).width + 90;
   }
   const headingH = heading.lines.length * headingLineH;
-  const panelH = PANEL_PAD + headingH + (pillText ? 28 + pillH : 0) + 36 + lineLines.length * lineLineH + PANEL_PAD;
+  const panelH = vPad + headingH + (pillText ? pillGap + pillH : 0) + lineGap + lineLines.length * lineLineH + vPad;
   const panelY = 200;
 
   // White panel.
@@ -247,7 +287,7 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
   roundRectPath(ctx, panelX, panelY, panelW, panelH, PANEL_RADIUS);
   ctx.fill();
 
-  let y = panelY + PANEL_PAD;
+  let y = panelY + vPad;
   ctx.fillStyle = INK;
   ctx.font = fontString(700, heading.size, family);
   for (const l of heading.lines) {
@@ -255,18 +295,18 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
     y += headingLineH;
   }
   if (pillText) {
-    y += 28;
+    y += pillGap;
     ctx.fillStyle = RED;
     roundRectPath(ctx, W / 2 - pillW / 2, y, pillW, pillH, pillH / 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = fontString(600, 52, family);
+    ctx.font = fontString(600, bodyFont, family);
     ctx.fillText(pillText, W / 2, y + pillH / 2);
     y += pillH;
   }
-  y += 36;
+  y += lineGap;
   ctx.fillStyle = INK;
-  ctx.font = fontString(600, 52, family);
+  ctx.font = fontString(600, bodyFont, family);
   for (const l of lineLines) {
     ctx.fillText(l, W / 2, y + lineLineH / 2);
     y += lineLineH;
@@ -277,7 +317,23 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
   const top = panelY + panelH + 40;
   const bottom = footerY - 50;
   const avail = bottom - top;
-  if (assets.mascot && avail >= 120) {
+  const pictures = assets.setImages ?? [];
+  if (pictures.length > 0 && avail >= 120) {
+    const area: Box = { x: panelX, y: top, w: panelW, h: avail };
+    const tiles = pictureTiles(pictures.length, area);
+    const pad = 14;
+    pictures.slice(0, tiles.length).forEach((img, i) => {
+      const t = tiles[i];
+      ctx.fillStyle = '#ffffff';
+      roundRectPath(ctx, t.x, t.y, t.w, t.h, 24);
+      ctx.fill();
+      const iw = img.naturalWidth, ih = img.naturalHeight;
+      if (!(iw > 0 && ih > 0)) return;
+      const k = Math.min((t.w - pad * 2) / iw, (t.h - pad * 2) / ih);
+      const dw = iw * k, dh = ih * k;
+      ctx.drawImage(img, 0, 0, iw, ih, t.x + (t.w - dw) / 2, t.y + (t.h - dh) / 2, dw, dh);
+    });
+  } else if (assets.mascot && avail >= 120) {
     const src = CARD_MASCOT_SOURCE[copy.kind];
     const ratio = src.sw / src.sh;
     // The story card has room for a tall figure; the square card keeps it smaller. Width never exceeds the panel.

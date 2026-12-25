@@ -14,6 +14,7 @@ const MARK = /\.limit\(|\.range\(|\.single\(|\.maybeSingle\(|head:\s*true|count:
 // file|table -> how many unmarked reads it has, why each is bounded, and the table's present row count.
 const EXCEPTIONS: Record<string, { count: number; why: string; rows: number }> = {
   'src/app/deals/page.tsx|sets': { count: 1, why: 'in a loop of 150 set numbers', rows: ROWS.sets },
+  'src/lib/set-answers-copy.ts|sets': { count: 1, why: 'in a loop of 150 set numbers (sets with an in-stock price today only)', rows: ROWS.sets },
   'src/app/lab/budget-calculator/page.tsx|sets': { count: 1, why: 'in a loop of 150 set numbers (sets with an in-stock price only)', rows: ROWS.sets },
   'src/app/lab/cmf-tracker/page.tsx|cmf_figures': { count: 1, why: 'the whole figure list in one read, shared for 24 hours; under 1,000 rows', rows: ROWS.cmf_figures },
   'src/app/minifig-hq/page.tsx|cmf_figures': { count: 1, why: 'the whole figure list in one read; under 1,000 rows', rows: ROWS.cmf_figures },
