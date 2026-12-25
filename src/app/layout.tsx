@@ -78,7 +78,7 @@ export const metadata: Metadata = {
       `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
     images: [
       {
-        url: "/assets/og-image.jpg",
+        url: "/assets/share-default.jpg",
         width: 1200,
         height: 630,
         alt: "Bricks of India — LEGO Price Comparison India",
@@ -89,7 +89,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Bricks of India — LEGO Price Comparison India",
     description: `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
-    images: ["/assets/og-image.jpg"],
+    images: ["/assets/share-default.jpg"],
   },
   robots: {
     index: true,
