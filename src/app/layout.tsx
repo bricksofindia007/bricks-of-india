@@ -24,6 +24,9 @@ const poppins = localFont({
   ],
   variable: "--font-poppins",
   display: "swap",
+  // Poppins is only the fallback in the font stacks (Inter comes first), so no page asks for it early.
+  // Its files load when a character needs them. Inter and Fredoka keep their early request: the first screen uses them.
+  preload: false,
 });
 
 const fredoka = localFont({
