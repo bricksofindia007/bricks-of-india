@@ -56,6 +56,10 @@ const MINIFIG_HQ: ShareTarget = { id: 'minifig-hq', title: 'Minifig HQ', path: '
 const GUEST_WISHLIST: ShareTarget = { id: 'guest-wishlist', title: SHARE_TEXT.guestWishlistHeading, path: '/wishlist', pageType: 'sets_list' };
 
 /** Every shareable page: live Lab tools with a page, and Minifig HQ. Community and coming-soon tools have no tool page here. */
+// The set page's share control (order 55, A6). Its own path is set by the page; this entry only registers the analytics id.
+// ShareMount mounts only under the Lab and Minifig layouts, so this entry is never mounted by path.
+const SET_PAGE: ShareTarget = { id: 'set-page', title: 'LEGO set', path: '/sets', pageType: 'set' };
+
 export const SHARE_TARGETS: ShareTarget[] = [
   ...LAB_TOOLS.filter((t) => t.href !== null && t.id !== 'community').map((t) => ({
     id: t.id,
@@ -65,7 +69,10 @@ export const SHARE_TARGETS: ShareTarget[] = [
   })),
   MINIFIG_HQ,
   GUEST_WISHLIST,
+  SET_PAGE,
 ];
+
+export const SET_PAGE_TARGET: ShareTarget = SET_PAGE;
 
 export const SHARE_TARGET_IDS: readonly string[] = SHARE_TARGETS.map((t) => t.id);
 
