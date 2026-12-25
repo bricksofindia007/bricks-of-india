@@ -125,11 +125,13 @@ export default async function HomePage() {
             </p>
           </div>
           <div className="order-1 min-[700px]:order-2 relative">
-            {/* eslint-disable-next-line @next/next/no-img-element -- four ready sizes, no resizing service */}
+            <picture>
+            <source media="(max-width: 699px)" srcSet="/home/banner-phone.webp" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- ready sizes, no resizing service */}
             <img
               src="/home/banner-1200.webp"
-              srcSet="/home/banner-480.webp 480w, /home/banner-800.webp 800w, /home/banner-1200.webp 1200w, /home/banner-1536.webp 1536w"
-              sizes="(min-width: 1921px) 960px, (min-width: 700px) 50vw, 100vw"
+              srcSet="/home/banner-800.webp 800w, /home/banner-1200.webp 1200w, /home/banner-1536.webp 1536w"
+              sizes="(min-width: 1921px) 960px, 50vw"
               alt="Bricks of India: our two minifigures in a LEGO street with the Gateway of India"
               width={1536}
               height={1024}
@@ -137,6 +139,7 @@ export default async function HomePage() {
               className="block w-full h-auto min-[700px]:h-full min-[700px]:object-cover"
               style={{ objectPosition: '50% 40%' }}
             />
+            </picture>
           </div>
         </div>
         <TricolourStripe height={12} />

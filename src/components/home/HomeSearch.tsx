@@ -23,11 +23,13 @@ export function HomeSearch() {
       <input
         id="home-search"
         name="q"
-        type="search"
+        type="text"
+        enterKeyHint="search"
+        autoComplete="off"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search by name or set number... go on then."
-        className="grow-[99] shrink basis-[318px] min-w-0 min-h-[52px] bg-transparent text-boi-navy placeholder:text-gray-500 placeholder:text-[clamp(12px,3.75vw,14px)] placeholder:tracking-tight font-inter text-base px-3 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="grow-[99] shrink basis-[330px] min-w-0 min-h-[52px] bg-transparent text-boi-navy placeholder:text-gray-500 placeholder:text-[clamp(11px,3.4vw,14px)] min-[700px]:max-[1259px]:placeholder:text-[12px] placeholder:tracking-tight font-inter text-base px-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       />
       <button
         type="submit"

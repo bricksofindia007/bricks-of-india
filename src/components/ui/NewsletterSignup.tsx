@@ -35,7 +35,7 @@ export function NewsletterSignup() {
           <p className="font-inter text-base mt-1.5">Delivered before your wallet finds out. No spam. Unsubscribe anytime.</p>
           <p className="font-inter text-sm mt-1.5">
             By subscribing, you agree to our{' '}
-            <a href="/legal/privacy" className="underline">Privacy Policy</a>.
+            <a href="/legal/privacy" className="underline inline-block py-1">Privacy Policy</a>.
             {' '}We don&apos;t sell data. We barely have time for our own wallets.
           </p>
         </div>
