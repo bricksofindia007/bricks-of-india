@@ -11,6 +11,9 @@
  */
 
 export const FEATURE_FLAGS = {
+  // "Lowest in 90 days" on a shop's price (src/lib/lowest-90.ts). Off: not shown anywhere. Added 25 Dec 2026.
+  lowestIn90Days: false,
+
   // Accounts (wishlist, sign-in, legal pages). Off until the accounts launch; the legal pages
   // and footer links stay hidden while this is false. Mirrors config/feature_flags.py
   // ("accounts_enabled"); keep both in sync by hand. Added 17 Oct 2026.
