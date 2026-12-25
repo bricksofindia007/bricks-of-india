@@ -4,7 +4,7 @@ import path from 'node:path';
 
 // Every public page is reached from the menu, the footer, the home page, the Lab list or the sitemap.
 // A route not in that set fails the test unless it is listed below with its reason. The list is what is still to be linked.
-const PRIVATE = ['/admin/pending', '/admin/pending/newsletter', '/admin/visitors']; // staff only, never linked
+const PRIVATE = ['/admin/pending', '/admin/pending/newsletter', '/admin/visitors', '/admin/clear-page']; // staff only, never linked
 const SWITCHED_OFF = ['/account']; // sign-in is off until the owner switches it on
 const QUEUE: Record<string, string> = {
   '/blog': 'to link from the Lab or the stories page',
