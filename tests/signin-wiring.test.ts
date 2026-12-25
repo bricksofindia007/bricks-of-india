@@ -7,7 +7,7 @@ import { SupabaseSignInStore } from '../src/lib/signin-store';
 import { ResendCodeMailer, SIGN_IN_FROM, SIGN_IN_REPLY_TO, signInMessage } from '../src/lib/signin-mailer';
 import { MailRefused } from '../src/lib/signin-email';
 import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS, newSessionToken, sessionTokenHash } from '../src/lib/account-session';
-import { signInOn } from '../src/lib/signin-gate';
+import { signInOn, signInSwitchesOn } from '../src/lib/signin-gate';
 import { FEATURE_FLAGS } from '../src/lib/feature-flags';
 import { POST as postCode } from '../src/app/auth/code/route';
 import { POST as postVerify } from '../src/app/auth/verify/route';
@@ -172,7 +172,7 @@ describe('the gate and the routes: off by default', () => {
   });
   it('the page calls notFound while the gate is closed', () => {
     const page = read('src/app/auth/page.tsx');
-    expect(page).toMatch(/if \(!signInOn\(\)\) notFound\(\);/);
+    expect(page).toMatch(/if \(!signInSwitchesOn\(\)\) notFound\(\);/);
     expect(page).toMatch(/robots: \{ index: false, follow: false \}/);
   });
   it('the flags are off in both mirrored files', () => {
@@ -293,7 +293,7 @@ describe('account deletion: the routes and page', () => {
   });
   it('the page is closed while sign-in is off, and uses the approved words for its heading and button', () => {
     const page = read('src/app/account/page.tsx');
-    expect(page).toMatch(/if \(!signInOn\(\)\) notFound\(\);/);
+    expect(page).toMatch(/if \(!signInSwitchesOn\(\)\) notFound\(\);/);
     expect(page).toMatch(/My BOI/);
     expect(read('src/app/account/AccountDeleteForm.tsx')).toMatch(/Delete my account/);
   });

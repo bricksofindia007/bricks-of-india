@@ -1,3 +1,4 @@
+import { jsonFromSite } from '@/lib/request-guard';
 // POST /auth/verify: checks the code and starts an account session. Off (404) unless signInOn().
 // Body: JSON { email, code }. On success: creates the account if the address has none (a code was only issued to a
 // new address with the 18+ box ticked), stores a hash of a new session token, and sets it in an httpOnly cookie.
@@ -12,6 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   if (!signInOn()) return new NextResponse(null, { status: 404 });
+  if (!jsonFromSite(request)) return new NextResponse(null, { status: 403 });
 
   let body: unknown;
   try {

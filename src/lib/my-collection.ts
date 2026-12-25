@@ -18,6 +18,10 @@ export const VOICE = {
   heartAdded: 'Saved. Your wallet has been notified.',
   heartRemoved: 'Removed. Your wallet is relieved.',
   ownedAdded: 'Yours now. Own it proudly.',
+  guestWishlistNote: 'Saved on this device. Sign up and your wishlist goes where you go.',
+  guestCollectionNote: 'Own it? Prove it. Sign up and start your shelf.',
+  guestAddNote: 'Your shelf needs an account. Sign up free and start filling it.',
+  heartPrompt: 'Want it? Save it to your wishlist.',
   wishlistEmpty: 'Nothing saved yet. Your wallet admires your patience.',
   collectionEmpty: 'Your shelf is empty. Your wallet is suspiciously calm.',
   // Line 6 (D-2026-10-30-04): shelf full. "Contact us" links to the contact page (see SaveButtons).

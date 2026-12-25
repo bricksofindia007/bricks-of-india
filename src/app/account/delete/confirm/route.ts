@@ -1,3 +1,4 @@
+import { jsonFromSite } from '@/lib/request-guard';
 // POST /account/delete/confirm: checks the emailed code and deletes the signed-in account, with its saved lists and
 // sessions. Sign-in codes for the address are removed too. Off (404) unless signInOn(). Body: JSON { code }.
 // Failure behaviour: a bad or expired code deletes nothing and says so. Any other failure says the generic line and
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   if (!signInOn()) return new NextResponse(null, { status: 404 });
+  if (!jsonFromSite(request)) return new NextResponse(null, { status: 403 });
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return NextResponse.json({ ok: false, message: MSG_GENERIC }, { status: 401 });

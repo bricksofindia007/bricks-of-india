@@ -10,7 +10,7 @@ export const AGE_RULE_COPY = {
 
 export const DELETION_COPY = {
   heading: 'Delete your BOI account',
-  body: 'Changed your mind? No hard feelings, and no guilt trips. We keep it quick. What gets deleted: your account, your Collection, your Wishlist, your price alerts, and your email address from our sign-in records. How: sign in, open My BOI, choose Delete my account, and confirm with the code we email you. Done within 30 days. Can’t sign in? To delete your account or data, use our contact page and choose ‘Privacy request’. Copies held only as safety backups are removed within 13 months. Newsletter only? The unsubscribe link in any email takes you off the list straight away.',
+  body: 'Changed your mind? No hard feelings, and no guilt trips. We keep it quick. What gets deleted: your account, your Collection, your Wishlist, and your email address from our sign-in records. How: sign in, open My BOI, choose Delete my account, and confirm with the code we email you. Done within 30 days. Can’t sign in? To delete your account or data, use our contact page and choose ‘Privacy request’. Copies held only as safety backups are removed within 13 months. Newsletter only? The unsubscribe link in any email takes you off the list straight away.',
 } as const;
 
 /** Pure. The bracketed fields still in a piece of text, in order. */
