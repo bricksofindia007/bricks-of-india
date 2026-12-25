@@ -6,4 +6,5 @@
 -- Rollback: supabase/rollbacks/20261225150000_news_not_listed.rollback.sql
 
 ALTER TABLE public.news_articles ADD COLUMN IF NOT EXISTS not_listed boolean NOT NULL DEFAULT false;
+-- anon-grant-ok: the news pages read with the public key (src/lib/supabase.ts). The flag is read on rows whose address anyone can already open; it is not a secret.
 GRANT SELECT (not_listed) ON TABLE public.news_articles TO anon, authenticated, service_role;
