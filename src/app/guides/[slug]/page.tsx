@@ -21,6 +21,7 @@ import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 // P10 revalidate audit (29 Sep): this route had no revalidate of its own and was either built
 // once per deploy (its data froze between deploys) or refreshed only as a side effect of a shared
 // read. Its cadence is now explicit and checked in CI.
+import { FootRow } from '@/components/layout/FootRow';
 export const revalidate = 86400; // = READ_REVALIDATE_SECONDS (src/lib/route-cadence.ts; segment config must be a literal)
 
 interface Props { params: Promise<{ slug: string }> }
@@ -161,6 +162,7 @@ export default async function GuideArticlePage(props: Props) {
           </div>
         )}
       </div>
+      <FootRow links={[{ href: '/reviews', label: 'Reviews' }, { href: '/news', label: 'News' }]} />
     </div>
   );
 }

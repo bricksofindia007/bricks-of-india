@@ -8,6 +8,7 @@ import type { ThemeView } from '@/lib/theme-page-data';
 
 // The theme page as one piece: header, grid and pager, and the list's structured data. Used by every theme route,
 // so the page-one, page-N and sorted addresses render the same markup.
+import { FootRow } from '@/components/layout/FootRow';
 export function ThemePageBody({ view }: { view: ThemeView }) {
   const { theme, sort, total, page, pages, sets } = view;
 
@@ -83,6 +84,7 @@ export function ThemePageBody({ view }: { view: ThemeView }) {
           <ThemeGrid slug={theme.slug} sets={sets} total={total} page={page} pages={pages} sort={sort} />
         )}
       </div>
+      <FootRow links={[{ href: '/reviews', label: 'Reviews' }, { href: '/guides', label: 'Guides' }, { href: '/compare', label: 'Compare prices' }]} />
     </div>
   );
 }

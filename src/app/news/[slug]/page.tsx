@@ -27,6 +27,7 @@ import { hasTypedStorePrice } from '@/lib/price-as-of';
 // Durable-cache guard (2026-07-02): Netlify's Next runtime persists rendered
 // pages ACROSS deploys when no revalidate is set — d25c73b deployed green but
 // served stale for hours. Hourly ISR caps staleness at 60 min, permanently.
+import { FootRow } from '@/components/layout/FootRow';
 export const revalidate = 86400;
 // Supabase reads here expire hourly via per-read `next.revalidate`
 // (supabaseRead / createServerClient({ revalidate }) -- src/lib/supabase.ts),
@@ -211,6 +212,7 @@ export default async function NewsArticlePage(props: Props) {
           </div>
         )}
       </div>
+      <FootRow links={[{ href: '/reviews', label: 'Reviews' }, { href: '/guides', label: 'Guides' }]} />
     </div>
   );
 }

@@ -43,6 +43,7 @@ import { hasIndianPrice } from '@/lib/indexing-price';
 // (approved 10 Oct 2026; segment config must be a literal). A priced
 // page adds a 6 h read (SET_PAGE_REVALIDATE_SECONDS) and Next takes the
 // lowest revalidate in a render, so priced pages still refresh every 6 h.
+import { FootRow } from '@/components/layout/FootRow';
 export const revalidate = 1209600;
 // Reads are cached with unstable_cache (not fetchCache='default-cache', which
 // cached until the next deploy), so each cached value carries the time it was
@@ -698,6 +699,7 @@ export default async function SetPage(props: Props) {
           </div>
         )}
       </div>
+      <FootRow links={[{ href: '/compare', label: 'Compare prices' }]} />
     </div>
   );
 }
