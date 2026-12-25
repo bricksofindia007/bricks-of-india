@@ -41,7 +41,7 @@ describe('sharing failure rule, line by line', () => {
   });
 
   it('4. picture cannot be made: the Instagram choice shows failureGeneral, and the menu (with copy link) stays open', () => {
-    expect(control).toMatch(/const saved = await saveInstagramCard\(target\.title, listCard\);\s*setNote\(saved \? SHARE_TEXT\.instagramFallback : SHARE_TEXT\.failureGeneral\);/);
+    expect(control).toMatch(/const saved = await saveInstagramCard\(target\.title, listCard, setCard\);\s*setNote\(saved \? SHARE_TEXT\.instagramFallback : SHARE_TEXT\.failureGeneral\);/);
     // The menu is not closed on that path (no setOpen(false) between the note and the return).
     const igBlock = control.slice(control.indexOf("if (channel === 'instagram')"), control.indexOf("const link = channelLink"));
     expect(igBlock).not.toMatch(/setOpen\(false\)/);

@@ -19,7 +19,7 @@ describe('visitorPicture', () => {
     expect(visitorPicture('')).toBeNull();
   });
   it('the list helper keeps order and drops brickset', () => {
-    expect(visitorPictureSrcs(['https://images.brickset.com/a.jpg', '/fallback-hero.png'])).toEqual(['/fallback-hero.png']);
+    expect(visitorPictureSrcs(['https://images.brickset.com/a.jpg', '/fallback-hero.png'])).toEqual(['/no-picture-yet.jpg']);
   });
 });
 
@@ -49,6 +49,6 @@ describe('the figure pictures go through the helper', () => {
     expect(fs.existsSync(new URL('../scripts/sync-cmf-figure-images-brickset.mjs', import.meta.url))).toBe(false);
   });
   it('the deals picture never sends an empty src', () => {
-    expect(read('src/app/lab/deals/page.tsx')).not.toMatch(/\[0\]!/);
+    expect(read('src/app/deals/page.tsx')).not.toMatch(/\[0\]!/);
   });
 });

@@ -38,6 +38,7 @@ const loadAuthor = storedCache(async (slug: string): Promise<AuthorRow | null> =
 const loadAuthorNews = storedCache(async () => {
   const data = must(await supabase.from('news_articles')
     .select('slug, title, published_at')
+    .eq('not_listed', false)
     .not('published_at', 'is', null)
     .order('published_at', { ascending: false })
     .limit(10));
@@ -64,7 +65,7 @@ export default async function AuthorPage(props: Props) {
   const news = await loadAuthorNews();
 
   return (
-    <main className="max-w-site mx-auto px-4 py-10">
+    <div className="max-w-site mx-auto px-4 py-10">
       <h1 className="font-heading text-dark text-4xl mb-2">{author.name}</h1>
       {author.role && <p className="text-gray-600 mb-6">{author.role}, Bricks of India</p>}
       {bio && <p className="text-gray-800 leading-relaxed mb-10 max-w-prose">{bio}</p>}
@@ -78,6 +79,6 @@ export default async function AuthorPage(props: Props) {
           </ul>
         </section>
       )}
-    </main>
+    </div>
   );
 }

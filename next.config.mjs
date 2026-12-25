@@ -19,6 +19,8 @@ const nextConfig = {
     return [
       // The release calendar is now the upcoming sets page. Permanent: 308.
       { source: '/calendar', destination: '/upcoming-sets', permanent: true },
+      // One Deals page (25 Dec 2026): the Lab deals address leads to /deals for good. The query stays.
+      { source: '/lab/deals', destination: '/deals', permanent: true },
       // Old query-string theme addresses (?page=, ?sort=) redirect in src/middleware.ts, which drops the query.
       // #213 (Wave 1 PR-H, 2026-09-26): the heat map is hidden pending a
       // rebuild -- its figures were hardcoded, not live Trends data.
@@ -474,13 +476,6 @@ const nextConfig = {
       // Lab tool pages — 24h fresh, 1d stale
       {
         source: '/lab/:path+',
-        headers: [
-          { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
-        ],
-      },
-      // /lab/deals — 24h ISR — overrides the rule above (last match wins)
-      {
-        source: '/lab/deals',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
         ],

@@ -3,6 +3,7 @@
  * Schedule: 01:30 UTC (07:00 IST) via .github/workflows/brief.yml
  */
 
+import { createMailGate } from './lib/mail-day.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
@@ -361,7 +362,8 @@ let guardState = {};
 try { guardState = JSON.parse(readFileSync(process.env.QUOTA_STATE_FILE || '.quota-state/state.json', 'utf8')); } catch { /* no state: the guard is taken as open */ }
 const html = buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues, reserve, guardLine: guardClosedLine(guardState) });
 
-const res = await fetch('https://api.resend.com/emails', {
+const mailGate = createMailGate({ apiKey: RESEND_API_KEY });
+const res = await mailGate.send({ essential: false, label: 'morning brief' }, () => fetch('https://api.resend.com/emails', {
   method: 'POST',
   headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -370,8 +372,12 @@ const res = await fetch('https://api.resend.com/emails', {
     subject: `BOI Morning Brief — ${today}`,
     html,
   }),
-});
+}));
 
+if (res === null) {
+  console.log('Morning brief waits: the mail quota is near its limit (see the run summary).');
+  process.exit(0);
+}
 if (!res.ok) {
   const text = await res.text();
   console.error(`Resend error (${res.status}): ${text}`);

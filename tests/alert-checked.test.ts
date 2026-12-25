@@ -47,9 +47,12 @@ describe('the callers use the checked sender', () => {
   const hc = fs.readFileSync(new URL('../scripts/health-check.mjs', import.meta.url), 'utf8');
 
   it('every cause email goes through sendAlertChecked', () => {
-    // 4 sites: guides, and the one shared freshness helper (reviews and store prices both use it).
-    expect(hc.match(/onFiring: \(\) => sendAlertChecked\(/g)?.length).toBe(4);
-    expect(hc.match(/onCleared: \(\) => sendAlertChecked\(/g)?.length).toBe(4);
+    // Every onFiring and onCleared in the health check sends through the checked sender (a cause mail, or the cost-guard mail).
+    const firing = [...hc.matchAll(/onFiring: \(\) =>/g)].map((m) => hc.slice(m.index, m.index! + 240));
+    const cleared = [...hc.matchAll(/onCleared: \(\) =>/g)].map((m) => hc.slice(m.index, m.index! + 200));
+    expect(firing.length).toBeGreaterThan(0);
+    expect(firing.every((t) => /sendAlertChecked\(/.test(t))).toBe(true);
+    expect(cleared.every((t) => /sendAlertChecked\(/.test(t))).toBe(true);
     expect(hc).not.toMatch(/onFiring: \(\) => sendAlert\(/);
   });
 

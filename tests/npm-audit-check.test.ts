@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const CHECKER = join(process.cwd(), 'scripts', 'ci', 'npm-audit-check.mjs');
-const ROOT = 'GHSA-vfj7-8cjw-p6xm'; // accepted in .github/npm-audit-accepted.json (build-time, docs/security/npm-audit-exception-2026-10-20.md)
+const ROOT = 'GHSA-wp8c-jm64-5g84'; // accepted in .github/npm-audit-accepted.json (parse5, reach stated there)
 
 const advisory = (id: string, pkg: string, severity: string) => ({
   source: 1, name: pkg, dependency: pkg, title: `${pkg} advisory`, url: `https://github.com/advisories/${id}`,
@@ -25,9 +25,9 @@ function run(vulns: Record<string, unknown>) {
 describe('npm audit check (accepted-list wiring)', () => {
   it('passes when the only high advisory is the accepted build-time one', () => {
     const r = run({
-      braces: { severity: 'high', via: [advisory(ROOT, 'braces', 'high')] },
-      micromatch: { severity: 'high', via: ['braces'] },
-      tailwindcss: { severity: 'high', via: ['micromatch'] },
+      parse5: { severity: 'high', via: [advisory(ROOT, 'parse5', 'high')] },
+      cheerio: { severity: 'high', via: ['parse5'] },
+      'site-tool': { severity: 'high', via: ['cheerio'] },
     });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('all accepted');
@@ -36,7 +36,7 @@ describe('npm audit check (accepted-list wiring)', () => {
   it('FAILS when a NEW high advisory appears alongside the accepted one', () => {
     const FAKE = 'GHSA-test-fake-0000-0001';
     const r = run({
-      braces: { severity: 'high', via: [advisory(ROOT, 'braces', 'high')] },
+      parse5: { severity: 'high', via: [advisory(ROOT, 'parse5', 'high')] },
       'fake-new-dep': { severity: 'high', via: [advisory(FAKE, 'fake-new-dep', 'high')] },
     });
     expect(r.status).toBe(1);

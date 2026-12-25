@@ -12,8 +12,8 @@ export function SaleBanner() {
   if (!sale) return null;
   return (
     <div className="bg-accent text-dark">
-      <div className="max-w-site mx-auto px-4 py-3">
-        <Link href={`/${sale.slug}`} className="font-bold text-sm md:text-base hover:underline">
+      <div className="max-w-site mx-auto px-4 py-0.5">
+        <Link href={`/${sale.slug}`} className="flex items-center min-h-[44px] font-bold text-sm md:text-base hover:underline">
           🧱 {sale.banner}
         </Link>
       </div>

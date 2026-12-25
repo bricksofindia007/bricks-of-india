@@ -1,6 +1,6 @@
 // Locked pricing rules R2-R6 on the page side (PR-B, 2026-09-26). The numbers
 // come from the public.set_price_summary view (migration 20260926020000) so
-// /deals, /, set pages, cards and /lab/deals can never disagree.
+// /deals, /, set pages and cards can never disagree.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { STORE_DISPLAY_NAMES } from './store-display-names';
 import { readPriceIndex } from './price-index';

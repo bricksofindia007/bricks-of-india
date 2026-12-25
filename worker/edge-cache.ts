@@ -176,7 +176,23 @@ export function storeRefusal(pathname: string, status: number, headers: Headers,
 export type EdgeStore = {
   match(key: Request): Promise<Response | undefined>;
   put(key: Request, response: Response): Promise<void>;
+  /** Removes one stored copy. Optional: the Cache API has it; a store without it cannot be cleared by the admin page. */
+  delete?(key: Request): Promise<boolean>;
 };
+
+/** The longest time any stored copy can live at the edge (the sets list keeps a stale window after its TTL). Shown to staff. */
+export const EDGE_LONGEST_SECONDS = Math.max(
+  SET_PAGE_EDGE_TTL_SECONDS,
+  LIST_PAGE_EDGE_TTL_SECONDS,
+  PUBLISH_SENSITIVE_TTL_SECONDS,
+  DEFAULT_EDGE_TTL_SECONDS,
+  SETS_LIST_EDGE_TTL_SECONDS + SETS_LIST_STALE_WINDOW_SECONDS,
+);
+
+/** The key the Worker stores one address under for one deploy version (the same two functions the store uses). */
+export function edgeCopyKey(address: string, version: string | undefined): Request {
+  return new Request(versionedCacheUrl(canonicalCacheUrl(address), version), { method: 'GET' });
+}
 
 export type Origin = (request: Request) => Promise<Response>;
 

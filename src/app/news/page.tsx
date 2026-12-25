@@ -40,6 +40,7 @@ const getAllNewsArticles = storedCache(
         supabase
           .from('news_articles')
           .select(NEWS_CARD_COLS)
+          .eq('not_listed', false)
           .order('published_at', { ascending: false })
           .order('id', { ascending: false })
           .range(from, to);
