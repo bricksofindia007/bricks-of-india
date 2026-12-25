@@ -27,7 +27,7 @@ OK_BODY = {
 
 # Voice-text lengths of the largest measured Quiet Panic runs in the 30 days to 7 Nov 2026 (characters per run).
 # Source: the run logs of the voice segments. The largest is 113; one price line is cut at 50 characters in the
-# log, so the bound used for the budget is 115.
+# log. The budget is twice the longest measured run (230), so one letter more than the longest run is not refused.
 MEASURED_RUN_CHARACTERS = [113, 113, 107, 104, 103, 103, 102, 99, 98, 98]
 
 
@@ -113,7 +113,7 @@ class GroqGuardTests(unittest.TestCase):
 class CharacterBudgetTests(unittest.TestCase):
     def test_configured_limit_covers_the_largest_measured_run(self):
         b = g.char_budget('generate_quiet_panic_video.py')
-        self.assertEqual(b['maxCharacters'], 115)
+        self.assertEqual(b['maxCharacters'], 230)
         self.assertGreaterEqual(b['maxCharacters'], max(MEASURED_RUN_CHARACTERS))
 
     def test_text_within_budget_is_counted(self):
