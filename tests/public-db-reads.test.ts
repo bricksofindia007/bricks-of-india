@@ -24,7 +24,9 @@ const DB_CALL = /(?<![\w.])(?:createServerClient|createPublicClient|supabaseRead
 export const ALLOWED_OUTSIDE: Record<string, { text: string; why: string }[]> = {};
 
 /** Writes stay on the database (A6): a sign-up is a write, not a public read. */
-export const WRITES: string[] = ['src/app/actions/newsletter.ts'];
+// Sign-in account data is per person: it is never kept in a shared copy, so its reads and writes are named here.
+// signin-store: the account, code and session rows (a sign-in or a sign-out is a write). account-lists: one account's own saved sets (reads of its own rows, writes on change).
+export const WRITES: string[] = ['src/app/actions/newsletter.ts', 'src/lib/signin-store.ts', 'src/lib/account-lists.ts'];
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

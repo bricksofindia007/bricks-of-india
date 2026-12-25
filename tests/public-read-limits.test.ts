@@ -23,6 +23,7 @@ const EXCEPTIONS: Record<string, { count: number; why: string; rows: number }> =
   'src/app/sets/page.tsx|sets': { count: 2, why: 'one page of 48 set numbers (ids), and one range of 48 rows', rows: ROWS.sets },
   'src/app/sets/[slug]/page.tsx|sets': { count: 2, why: 'at most 4 candidate numbers from one address', rows: ROWS.sets },
   'src/lib/brickmas-bash.ts|sets': { count: 1, why: 'in a loop of 150 set numbers', rows: ROWS.sets },
+  'src/lib/account-lists.ts|sets': { count: 1, why: 'the names of one account\'s own lists: at most 1,000 set numbers (two lists of 500 each); under the 1,000-row limit', rows: ROWS.sets },
   'src/lib/gate14-facts.ts|sets': { count: 1, why: 'a write (update), not a read', rows: ROWS.sets },
   'src/lib/generate-body.ts|store_prices': { count: 1, why: 'one set\'s offers (one row per store)', rows: ROWS.store_prices },
   'src/lib/link-set-mentions.ts|sets': { count: 2, why: 'the set numbers named in one article', rows: ROWS.sets },

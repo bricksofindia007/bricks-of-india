@@ -9,16 +9,18 @@ const root = join(__dirname, '..');
 const nav = readFileSync(join(root, 'src/components/layout/Navbar.tsx'), 'utf8');
 
 describe('the top-bar link', () => {
-  it('the page flag is off by default', () => {
-    expect(FEATURE_FLAGS.myCollectionPage).toBe(false);
+  // The guest My Collection page is live on main, so its flag is on. The sign-in switches stay off (checked elsewhere).
+  it('the page flag follows main (on since the guest page went live)', () => {
+    expect(FEATURE_FLAGS.myCollectionPage).toBe(true);
   });
 
   it('is labelled exactly My Collection and points at the page', () => {
     expect(nav).toMatch(/href="\/my"[\s\S]*?>\s*My Collection\s*<\/Link>/);
   });
 
-  it('is shown only while the page flag is on, in the desktop bar and the mobile drawer', () => {
-    const gates = nav.match(/\{FEATURE_FLAGS\.myCollectionPage && \(/g) ?? [];
-    expect(gates).toHaveLength(2);
+  // On main the link is in the mobile drawer only. A desktop link is not on main and is not added here: Chat decides.
+  it('is shown only while the page flag is on, in the mobile drawer (as on main)', () => {
+    const gates = nav.match(/\{FEATURE_FLAGS\.myCollectionPage && /g) ?? [];
+    expect(gates).toHaveLength(1);
   });
 });

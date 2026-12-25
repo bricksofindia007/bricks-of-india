@@ -154,8 +154,6 @@ export function Navbar() {
               <Link href="/lab" className="flex items-center rounded-[10px] px-4 min-h-[44px] hover:bg-[#eaf3fa] font-inter font-semibold text-base text-[#005a99]">See all Lab tools →</Link>
             </Drop>
             <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`${ITEM} ${pathname === '/about' ? 'underline' : ''}`}>About</Link>
-            {/* My Collection: shown only while the page is live (decision D-2026-10-30-01). */}
-            {FEATURE_FLAGS.myCollectionPage && <Link href="/my" aria-current={pathname === '/my' ? 'page' : undefined} className={`${ITEM} ${pathname === '/my' ? 'underline' : ''}`}>My Collection</Link>}
           </nav>
 
           <div className={`ml-auto ${home ? 'min-[1170px]:ml-0' : 'min-[1260px]:ml-0'} shrink-0 flex items-center gap-1`}>
