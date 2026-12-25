@@ -17,6 +17,7 @@ import { AnswerBlockView } from '@/components/content/AnswerBlock';
 import { relatedFor, type RelatedCandidate } from '@/lib/related';
 import { buildArticleSchema } from '@/lib/schemas';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
+import { FootRow } from '@/components/layout/FootRow';
 
 // P10 revalidate audit (29 Sep): this route had no revalidate of its own and was either built
 // once per deploy (its data froze between deploys) or refreshed only as a side effect of a shared
@@ -161,6 +162,7 @@ export default async function GuideArticlePage(props: Props) {
           </div>
         )}
       </div>
+      <FootRow links={[{ href: '/reviews', label: 'Reviews' }, { href: '/news', label: 'News' }]} />
     </div>
   );
 }

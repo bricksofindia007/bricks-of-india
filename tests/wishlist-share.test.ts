@@ -200,10 +200,11 @@ describe('Instagram card (decision 21e)', () => {
     expect(cardFileName('tool', 'story')).toBe('bricks-of-india-story.png');
   });
   it('the card code and the share control carry no rupee value and no storage read', () => {
-    for (const f of ['src/lib/share-card.ts', 'src/components/share/ShareControl.tsx']) {
+    for (const f of ['src/lib/share-card.ts', 'src/lib/set-share-card.ts', 'src/components/share/ShareControl.tsx']) {
       expect(read(f), f).not.toMatch(/₹|\bINR\b|localStorage|sessionStorage|document\.cookie/);
     }
-    expect(read('src/components/share/ShareControl.tsx')).toMatch(/const copy = card \? cardCopy\(card\.kind, card\.count\) : toolCardCopy\(title\);\s*drawShareCard\(ctx, 'story', copy, await loadCardAssets\(copy\.mascot\)\)/);
+    expect(read('src/components/share/ShareControl.tsx')).toMatch(/drawShareCard\(ctx, 'story', copy, assets\)/);
+    expect(read('src/components/share/ShareControl.tsx')).toMatch(/await loadCardAssets\(copy\.mascot\)/);
     expect(read('src/components/share/ShareControl.tsx')).toMatch(/canvas\.toBlob/);
   });
 });

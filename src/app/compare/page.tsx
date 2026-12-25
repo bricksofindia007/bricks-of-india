@@ -1,4 +1,4 @@
-import { loadSetRowByNumber, loadSetSearchList, matchSets } from '@/lib/compare-sets';
+import { loadCardsFor, loadSetSearchList, matchSets } from '@/lib/compare-sets';
 import { readPriceIndex, inStockPriceRows } from '@/lib/price-index';
 import { keepEnabled } from '@/lib/store-filter';
 import { cheapestFreshPrices, orderCheapestFirst } from '@/lib/compare-order';
@@ -69,7 +69,7 @@ export default async function ComparePage(props: Props) {
       const rbResult = await searchSets(q, page, PAGE_SIZE);
       if (rbResult.results.length > 0) {
         const setNumbers = rbResult.results.map((s) => stripSuffix(s.set_num));
-        const supabaseSets = (await Promise.all(setNumbers.map((n) => loadSetRowByNumber(n)))).filter((x) => x != null);
+        const supabaseSets = await loadCardsFor(setNumbers);
 
         const supabaseMap = new Map<string, any>(
           supabaseSets.map((x) => [x.set_number, x]),
@@ -137,7 +137,7 @@ export default async function ComparePage(props: Props) {
         // Cheapest first across every match, with the price range's own prices.
         const ordered = orderCheapestFirst(matched, new Map(Object.entries(tempMap).map(([k, v]) => [k, v.price_inr])));
         total = ordered.length;
-        sets = (await Promise.all(ordered.slice(from, to + 1).map((r) => loadSetRowByNumber(r.n)))).filter((x) => x != null);
+        sets = await loadCardsFor(ordered.slice(from, to + 1).map((r) => r.n));
 
         // Seed priceMap with in-range prices; the store prices below may update with cheaper rows
         Object.assign(priceMap, tempMap);
@@ -149,7 +149,7 @@ export default async function ComparePage(props: Props) {
       const cheapest = cheapestFreshPrices(keepEnabled(await inStockPriceRows(), enabled));
       const ordered = orderCheapestFirst(matched, cheapest);
       total = ordered.length;
-      sets = (await Promise.all(ordered.slice(from, to + 1).map((r) => loadSetRowByNumber(r.n)))).filter((x) => x != null);
+      sets = await loadCardsFor(ordered.slice(from, to + 1).map((r) => r.n));
     }
   }
 

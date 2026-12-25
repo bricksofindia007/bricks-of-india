@@ -1,0 +1,9 @@
+{
+  "_note": "Freshness targets and alarm lines (owner, 25 Dec 2026). Internal only; nothing of it is shown on the site. Read by scripts/lib/freshness.mjs and scripts/health-check.mjs.",
+  "prices":   { "maxHours": 30,  "why": "prices daily (the price job runs daily)" },
+  "news":     { "maxDays": 3,    "why": "news daily when there is real news: alarm after 3 days without any" },
+  "reviews":  { "maxDays": 9,    "why": "one review a week: alarm after 9 days" },
+  "guides":   { "maxDays": 9,    "why": "one guide a week: alarm after 9 days" },
+  "newSets":  { "maxDays": 9,    "why": "list prices and new sets weekly: alarm after 9 days" },
+  "pricedShare": { "maxShare": 0.10, "why": "one mail when more than 10 percent of priced rows are older than the price limit" }
+}

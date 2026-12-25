@@ -9,10 +9,14 @@ import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { trackEvent } from '@/lib/analytics';
 import { SHARE_TEXT, VISIBLE_CHANNELS, channelLink, shareEnabled, shouldUseNativeShare, type ShareChannel, type ShareTarget } from '@/lib/share';
 import { CARD_SIZES, cardCopy, cardFileName, drawShareCard, toolCardCopy, type ListKind } from '@/lib/share-card';
-import { loadCardAssets } from '@/lib/share-card-assets';
+import { loadCardAssets, loadSetImages } from '@/lib/share-card-assets';
+import { setCardCopy, setCardFileName } from '@/lib/set-share-card';
 
 /** A list card (wishlist or collection) for the Instagram channel. Used only while the card switch is on. */
 export type ListCard = { kind: ListKind; count: number };
+
+/** A set page's card for the Instagram channel: the set's name and number, and its picture when it loads. Used only while the set-card switch is on. */
+export type SetCard = { setNumber: string; name: string; imageUrl: string | null };
 
 const LABELS: Record<ShareChannel, string> = {
   whatsapp: 'WhatsApp',
@@ -26,7 +30,7 @@ const CHANNELS = VISIBLE_CHANNELS;
 
 // Decision 21e: draws the story-size card in the visitor's own browser and saves the PNG to their device.
 // Nothing is uploaded or posted. Returns false when the browser cannot draw or save, so the page shows the failure line.
-async function saveInstagramCard(title: string, listCard?: ListCard): Promise<boolean> {
+async function saveInstagramCard(title: string, listCard?: ListCard, setCard?: SetCard): Promise<boolean> {
   try {
     const { width, height } = CARD_SIZES.story;
     const canvas = document.createElement('canvas');
@@ -36,14 +40,17 @@ async function saveInstagramCard(title: string, listCard?: ListCard): Promise<bo
     if (!ctx) return false;
     // With the card switch off, the tool card is drawn exactly as before.
     const card = FEATURE_FLAGS.shareCardImage ? listCard : undefined;
-    const copy = card ? cardCopy(card.kind, card.count) : toolCardCopy(title);
-    drawShareCard(ctx, 'story', copy, await loadCardAssets(copy.mascot));
+    const setName = FEATURE_FLAGS.setShareCard && setCard ? setCardCopy(setCard.setNumber, setCard.name) : null;
+    const copy = setName ?? (card ? cardCopy(card.kind, card.count) : toolCardCopy(title));
+    const assets = await loadCardAssets(copy.mascot);
+    if (setName && setCard) assets.setImages = await loadSetImages(setCard.imageUrl ? [setCard.imageUrl] : []);
+    drawShareCard(ctx, 'story', copy, assets);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) return false;
     const href = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = href;
-    a.download = cardFileName(card ? card.kind : 'tool', 'story');
+    a.download = setName && setCard ? (setCardFileName(setCard.setNumber, 'story') ?? 'set-card.png') : cardFileName(card ? card.kind : 'tool', 'story');
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -54,7 +61,7 @@ async function saveInstagramCard(title: string, listCard?: ListCard): Promise<bo
   }
 }
 
-export function ShareControl({ target, listCard }: { target: ShareTarget; listCard?: ListCard }) {
+export function ShareControl({ target, listCard, setCard }: { target: ShareTarget; listCard?: ListCard; setCard?: SetCard }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   // Sharing rule 3 (22 Dec 2026): when copy fails, the link is also shown as text the visitor can select.
@@ -99,7 +106,7 @@ export function ShareControl({ target, listCard }: { target: ShareTarget; listCa
     }
     if (channel === 'instagram') {
       // Instagram takes the card from the visitor's own device, so the card is saved there and the visitor adds it.
-      const saved = await saveInstagramCard(target.title, listCard);
+      const saved = await saveInstagramCard(target.title, listCard, setCard);
       setNote(saved ? SHARE_TEXT.instagramFallback : SHARE_TEXT.failureGeneral);
       return;
     }

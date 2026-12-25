@@ -1,6 +1,7 @@
 // Share card for a collection or a wishlist, and for a tool: the card image and its words. Pure: no browser, no network,
-// no storage. The card shows only the list name, the number of sets and the approved line. It never shows a set name, a
-// rupee value, a price, a store or anything the visitor typed. The image is drawn in the visitor's own browser.
+// no storage. A list or tool card shows only the list name, the number of sets and the approved line. It never shows a set name, a
+// rupee value, a price, a store or anything the visitor typed. The one exception is a set card, which shows the set's name
+// (set-share-card.ts), truncated to two lines. The image is drawn in the visitor's own browser.
 // Layout follows the approved card design (23 Dec 2026). Every line of text wraps inside the card (no line is cut off).
 
 import { SHARE_TEXT } from '@/lib/share';
@@ -47,6 +48,8 @@ export type CardCopy = {
   line: string;      // the approved share line for the card
   footer: string;    // the public site name only
   mascot: string;    // the mascot's file path (CARD_MASCOT)
+  /** Set cards only: a heading that does not fit in two lines is cut to two lines with an ellipsis. List and tool cards: off. */
+  truncateHeading?: boolean;
 };
 
 const HEADINGS: Record<ListKind, string> = {
@@ -201,7 +204,7 @@ export function wrapLines(ctx: Pick<CardCanvas, 'measureText'>, text: string, ma
 }
 
 /** Pure: the largest heading size (from the first in `sizes`, down) that wraps a title into two lines or fewer. */
-export function headingSize(ctx: Pick<CardCanvas, 'measureText' | 'font'>, title: string, maxWidth: number, family: string | null, sizes: number[] = [96, 80, 64]): { size: number; lines: string[] } {
+export function headingSize(ctx: Pick<CardCanvas, 'measureText' | 'font'>, title: string, maxWidth: number, family: string | null, sizes: number[] = [96, 80, 64], truncate = false): { size: number; lines: string[] } {
   let best: { size: number; lines: string[] } | null = null;
   for (const size of sizes) {
     ctx.font = fontString(700, size, family);
@@ -209,7 +212,18 @@ export function headingSize(ctx: Pick<CardCanvas, 'measureText' | 'font'>, title
     best = { size, lines };
     if (lines.length <= 2) break;
   }
-  return best as { size: number; lines: string[] };
+  const out = best as { size: number; lines: string[] };
+  if (!truncate || (out.lines.length <= 2 && out.lines.every((l) => ctx.measureText(l).width <= maxWidth))) return out;
+  // Two lines at most. A line that is too wide is cut back with an ellipsis; when the name runs past the second line, that
+  // line is cut with an ellipsis too (a single long word is cut on its only line).
+  const fitLine = (text: string, more: boolean): string => {
+    if (!more && ctx.measureText(text).width <= maxWidth) return text;
+    let t = text;
+    while (t.length > 1 && ctx.measureText(t.trimEnd() + '…').width > maxWidth) t = t.slice(0, -1);
+    return t.trimEnd() + '…';
+  };
+  const lines = out.lines.slice(0, 2).map((l, i, arr) => fitLine(l, out.lines.length > 2 && i === arr.length - 1));
+  return { size: out.size, lines };
 }
 
 function roundRectPath(ctx: CardCanvas, x: number, y: number, w: number, h: number, r: number): void {
@@ -268,7 +282,7 @@ export function drawShareCard(ctx: CardCanvas, format: CardFormat, copy: CardCop
   const lineGap = compact ? 24 : 36;
   const bodyFont = compact ? 40 : 52;
   const lineLineH = compact ? 50 : 64;
-  const heading = headingSize(ctx, copy.heading, textW, family, compact ? [72, 64, 56] : [96, 80, 64]);
+  const heading = headingSize(ctx, copy.heading, textW, family, compact ? [72, 64, 56] : [96, 80, 64], copy.truncateHeading === true);
   const headingLineH = heading.size * 1.1;
   ctx.font = fontString(600, bodyFont, family);
   const lineLines = wrapLines(ctx, copy.line, textW);
