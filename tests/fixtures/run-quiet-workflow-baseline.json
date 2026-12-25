@@ -20,6 +20,6 @@
   "topic-queue-rule.yml": "b031b13ca38b2e06e9fc94ccab311217232d814a99f87d70a68bd414cc33a615",
   "video-missed-slot-watchdog.yml": "0f82ba7392700517e37a8dbbf2178aabaea5e682293d15fac93fbb907721aab8",
   "video-pending-approval-digest.yml": "102a61805b9c110e59904d354b121b7d3c59910a153eece0ae704cfe7bb73ad2",
-  "video-rejudge-quiet-panic.yml": "39351e8fb9452005998d49c5df02890602f5ef3fdabc2fdb8cf678d387f92f95",
+  "video-rejudge-quiet-panic.yml": "af773a9160b459f0a2d94d8aaef8552faefed356cef11e2d3be084df6fb68ae4",
   "video-script-gen-test-quiet-panic.yml": "74539869483310bbc148dfbe67c3541615e0d2e48764dc896ef6c771ce3c662b"
 }
