@@ -35,7 +35,7 @@ GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
 
 def judge_prompt() -> str:
     """The VID-QP judge instructions: the private copy named by BOI_COHERENCE_JUDGE_PATH. Stops when it is
-    not set, cannot be read or is empty, so no built-in copy is ever used (order 39 amendment 2, step 6)."""
+    not set, cannot be read or is empty, so no built-in copy is ever used."""
     path = (os.environ.get('BOI_COHERENCE_JUDGE_PATH') or '').strip()
     if not path:
         raise SystemExit('BOI_COHERENCE_JUDGE_PATH is not set: the coherence judge text is needed; stopped')

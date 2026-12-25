@@ -32,7 +32,7 @@ from private_values import load_text as _load_text_bp  # noqa: E402
 
 @_lru_cache(maxsize=None)
 def banned_patterns() -> tuple:
-    """The G2 banned patterns: the private copy named by BOI_BANNED_PATTERNS_PATH (order 39 amendment 2, step 6).
+    """The G2 banned patterns: the private copy named by BOI_BANNED_PATTERNS_PATH.
     Stops when it is not set, cannot be read or is empty; no built-in copy is used."""
     return tuple(_json_bp.loads(_load_text_bp("BOI_BANNED_PATTERNS_PATH")))
 
