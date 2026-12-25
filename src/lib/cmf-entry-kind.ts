@@ -1,22 +1,29 @@
-// What a Collectible Minifigures catalogue entry is: a single figure, a pack, or an entry whose name does not match its number.
-// Pure: no network, no database. Rules (25 Dec 2026):
-//  - a number with a suffix of 1 or more is one figure (71054-1 is figure 1 of series 30);
-//  - a number with the suffix 0 is the random box of a series (a pack);
-//  - a number with no suffix is the series entry (a pack). A figure's name on it is a mismatch.
+// What a Collectible Minifigures catalogue entry is: one mystery box, one single figure, or a pack. Pure: no network, no database.
+// The rule (amendment 2 of order 55, 25 Dec 2026):
+//  - no suffix (71051) is ONE mystery box with one figure inside; suffix 0 is the same box;
+//  - suffix 1 to 12 is a single figure (71054-1 is figure 1 of series 30);
+//  - suffix 13 ("complete") and 14 ("sealed box") are packs.
+// A box whose name is not a box name, or a single whose name is a pack name, is flagged. Other suffixes are not in the rule.
 
-export type CmfEntryKind = 'single' | 'pack';
+export type CmfEntryKind = 'box' | 'single' | 'pack' | 'unknown';
 export type CmfEntryCheck = { kind: CmfEntryKind; problem: string | null };
 
-// A figure's name on a series entry: a name that reads like a figure's (a single word or two, no "Series", "Box", "Set", "Complete").
-const PACK_WORDS = /series|box|complete|all sets|pack|set\b/i;
+const BOX_NAME = /series|shrek/i;                 // the official box names carry "Series" or "Shrek"
+const PACK_NAME = /complete|sealed|all sets|pack|random box/i;
 
 export function cmfEntryKind(setNumber: string, name: string): CmfEntryCheck {
   const m = /^(\d{5})(?:-(\d+))?$/.exec(setNumber.trim());
-  if (!m) return { kind: 'pack', problem: 'not a catalogue number' };
-  const suffix = m[2];
-  if (suffix !== undefined && Number(suffix) >= 1) {
-    return { kind: 'single', problem: PACK_WORDS.test(name) ? 'a pack name on a single figure' : null };
+  if (!m) return { kind: 'unknown', problem: 'not a catalogue number' };
+  const suffix = m[2] === undefined ? null : Number(m[2]);
+
+  if (suffix === null || suffix === 0) {
+    return { kind: 'box', problem: BOX_NAME.test(name) ? null : 'a name that is not a box name' };
   }
-  const looksLikePack = PACK_WORDS.test(name);
-  return { kind: 'pack', problem: looksLikePack ? null : 'a figure name on a series entry' };
+  if (suffix >= 1 && suffix <= 12) {
+    return { kind: 'single', problem: PACK_NAME.test(name) ? 'a pack name on a single figure' : null };
+  }
+  if (suffix === 13 || suffix === 14) {
+    return { kind: 'pack', problem: null };
+  }
+  return { kind: 'unknown', problem: `suffix ${suffix} is not in the rule` };
 }
