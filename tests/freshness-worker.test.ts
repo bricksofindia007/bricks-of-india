@@ -132,7 +132,7 @@ describe('runFreshnessWatchdog', () => {
 
 describe('alertBody', () => {
   it('lists stale files and check errors by name and reason', () => {
-    const { subject, text } = alertBody({ checked: 2, stale: [{ file: 'a.yml', kind: 'stale', reason: 'old' }], errors: [{ file: 'b.yml', kind: 'error', reason: 'HTTP 500' }], ok: false }, 'o/r');
+    const { subject, text } = alertBody({ checked: 2, stale: [{ file: 'a.yml', kind: 'stale', reason: 'old' }], errors: [{ file: 'b.yml', kind: 'error', reason: 'HTTP 500' }], off: [], ok: false }, 'o/r');
     expect(subject).toBe('BOI Watchdog: 1 scheduled workflow(s) gone stale');
     expect(text).toContain('- a.yml: old');
     expect(text).toContain('- b.yml: HTTP 500');

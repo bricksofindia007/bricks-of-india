@@ -1688,8 +1688,24 @@ try {
   }
 } catch (e) { alertFail('Performance', `Gemini queue check error: ${e.message.slice(0, 80)}`); }
 
+// Switched off (order 56 amendment 7, A3): a social job GitHub reports as not active is posting on hold on purpose. It is not
+// alarmed on; this report names it once, with its state and the date GitHub gives for the last change.
+async function readWorkflowState(file) {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/${file}`, {
+      headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    });
+    if (!res.ok) return null;
+    const j = await res.json();
+    return typeof j.state === 'string' ? { state: j.state, since: j.updated_at ?? null } : null;
+  } catch { return null; }
+}
+const socialSwitch = GITHUB_TOKEN ? await readWorkflowState('social-automation.yml') : null;
+const socialOff = socialSwitch && socialSwitch.state !== 'active';
+if (socialOff) log('Performance', `Switched off, not checked: social-automation.yml (${socialSwitch.state}${socialSwitch.since ? ' since ' + socialSwitch.since.slice(0, 10) : ''}). Posting is on hold.`);
+
 // 15i: Social automation — posted_sets entry within a week plus a day, the weekly social run (skip gracefully if table missing)
-try {
+if (!socialOff) try {
   const { data, error } = await sb.from('posted_sets').select('id, posted_at').order('posted_at', { ascending: false }).limit(1);
   if (error) {
     log('Performance', `Social automation: posted_sets table unavailable — ${error.message.slice(0, 60)}`);
