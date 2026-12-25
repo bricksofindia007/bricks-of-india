@@ -1,4 +1,4 @@
-// Tests for the US-only write helpers (order 0410 item 4). Run: node --test scripts/lib/mrp-usd.test.cjs
+// Tests for the US-only write helpers. Run: node --test scripts/lib/mrp-usd.test.cjs
 // Stubs only: no database, no network. The rpc stub records every call.
 const test = require('node:test');
 const assert = require('node:assert/strict');
