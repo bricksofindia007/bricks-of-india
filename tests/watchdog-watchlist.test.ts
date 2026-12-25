@@ -47,7 +47,7 @@ describe('paused list is exactly the two workflows that resume after 16 Nov', ()
     for (const n of notes) expect(n).toMatch(/resumes after the 16 Nov 2026 catalogue run/);
   });
   it('the paused check skips the alert and logs it', () => {
-    expect(watchdog).toMatch(/if \(PAUSED\[file\]\) \{\s*console\.log\(`  PAUSED \(not alerted\)/);
+    expect(watchdog).toMatch(/if \(paused\[file\]\) \{\s*log\.push\(`  PAUSED \(not alerted\)/);
   });
 });
 
