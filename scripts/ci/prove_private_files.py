@@ -43,10 +43,14 @@ def main() -> int:
         print('usage: prove_private_files.py <fetched dir>', file=sys.stderr)
         return 2
     base = Path(sys.argv[1])
+    # The judge texts come from their own fetch folder (BOI_PROVE_JUDGE_DIR, set by the fetch action), not the main one.
+    judge_base = Path(os.environ.get('BOI_PROVE_JUDGE_DIR') or base)
+    def where(rel):
+        return judge_base / rel if rel.startswith(('prompts/coherence-judge', 'prompts/banned-patterns', 'prompts/g19-rule')) else base / rel
     failures = 0
     # Set every variable first: the modules read them when imported.
     for rel, env, _, _ in CHECKS:
-        path = base / rel
+        path = where(rel)
         if not path.is_file() or path.stat().st_size == 0:
             print(f'{rel}: missing or empty')
             failures += 1
@@ -64,7 +68,7 @@ def main() -> int:
                 print(f'{mod}: import failed ({type(exc).__name__})')
                 return 1
     for rel, env, mod, attr in CHECKS:
-        expected = norm((base / rel).read_text(encoding='utf-8'))
+        expected = norm(where(rel).read_text(encoding='utf-8'))
         module = modules[mod]
         if attr.endswith('()'):
             loaded = getattr(module, attr[:-2])()
