@@ -411,25 +411,7 @@ const nextConfig = {
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
-          // Enforced (order 54). 'unsafe-inline' stays in script-src only because the GA snippet in src/app/layout.tsx is an
-          // inline script; moving it to a nonce or hash is the next step (GEO-AUDIT-FIX-01). frame-src is the two YouTube
-          // hosts used by the video embeds; everything else is closed.
-          {
-            key: 'Content-Security-Policy',
-            value: [
-              "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://*.googletagmanager.com https://www.google-analytics.com",
-              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-              "font-src 'self' https://fonts.gstatic.com",
-              "img-src 'self' data: https:",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
-              "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
-              "object-src 'none'",
-              "base-uri 'self'",
-              "form-action 'self'",
-              "frame-ancestors 'none'",
-            ].join('; '),
-          },
+          // The content security policy is set per path in src/middleware.ts (src/lib/csp.ts).
         ],
       },
       // Admin — noindex + no-cache (defence in depth: robots.ts is politeness, header is enforcement)

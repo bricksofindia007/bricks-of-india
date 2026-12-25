@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { cspHeaderFor } from '@/lib/csp';
 
 // Issue #114: bricksofindia.com and www served plain http:// directly with no
 // redirect at all (confirmed live via curl, 2026-09-12 audit) -- Cloudflare's
@@ -24,5 +25,8 @@ export function middleware(request: NextRequest) {
     httpsUrl.protocol = 'https:';
     return NextResponse.redirect(httpsUrl, 308);
   }
-  return NextResponse.next();
+  const res = NextResponse.next();
+  const csp = cspHeaderFor(request.nextUrl.pathname);
+  res.headers.set(csp.name, csp.value);
+  return res;
 }
