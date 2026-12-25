@@ -60,3 +60,38 @@ describe('private-text guard', () => {
     expect(status).toBe(1);
   });
 });
+
+// Internal-text patterns. Each planted line is built at run time, so this file's own added lines hold no internal form.
+describe('private-text guard: internal words and forms', () => {
+  const planted: Record<string, string> = {
+    'work-order number': ['ord', 'er 53 is the next piece'].join(''),
+    'tracker row name': ['the row ', 'C-N', '31 is open'].join(''),
+    'decision id': ['decided ', 'D-2026-12-', '15-03 applies'].join(''),
+    'owner word': ['wait for Chat', '’s word first'].join(''),
+    'private repository name': ['the ', 'boi', '-ops', ' repo'].join(''),
+    'private local path': ['work in C:', '\\', 'BOI', '\\', 'x'].join(''),
+  };
+
+  for (const [kind, text] of Object.entries(planted)) {
+    it(`fails on a planted line of the kind: ${kind}`, () => {
+      const r = guard([{ file: 'src/example.ts', line: 3, text }], listFor(PLANTED));
+      expect(r.ok).toBe(false);
+      expect(r.patterns.map((h: { kind: string }) => h.kind)).toContain(kind);
+    });
+  }
+
+  it('fails on a planted branch name, title and body', () => {
+    const clean = added('An ordinary added line.');
+    const branch = ['t1-', 'order', '-', '1984', '-x'].join('');
+    expect(guard(clean, listFor(PLANTED), { branch }).ok).toBe(false);
+    expect(guard(clean, listFor(PLANTED), { title: planted['work-order number'] }).ok).toBe(false);
+    expect(guard(clean, listFor(PLANTED), { body: planted['owner word'] }).ok).toBe(false);
+  });
+
+  it('passes ordinary public text, including UTF-8 and a plain number', () => {
+    const text = 'Stores send UTF-8 text in 2 steps; the order of the list is by price.';
+    const r = guard(added(text), listFor(PLANTED), { branch: 'fix-cache-headers', title: 'Tidy the list', body: 'Plain text.' });
+    expect(r.ok).toBe(true);
+    expect(r.patterns).toEqual([]);
+  });
+});
