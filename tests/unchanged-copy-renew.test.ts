@@ -1,4 +1,4 @@
-// Stored pages renew an unchanged copy without the database (order 60). Renewal keeps the first reading, is capped at 28 days,
+// Stored pages renew an unchanged copy without the database. Renewal keeps the first reading, is capped at 28 days,
 // needs the change list, and never applies to prices.
 import { describe, it, expect, vi } from 'vitest';
 import { sharedCopyStampedWith, copyKeyFor, COPY_RENEW_AFTER_SECONDS, COPY_FIRST_CAP_SECONDS, type CopyKv, type CopyLoad } from '@/lib/shared-copy';
