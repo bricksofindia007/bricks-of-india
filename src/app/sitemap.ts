@@ -105,7 +105,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...THEMES.filter((t) => !themeIsThin(t.slug)).map((t) => ({ url: `${base}/themes/${t.slug}`, priority: 0.7 })),
   ].map((p) => ({
     url: p.url,
-    lastModified: new Date(),
+    // No date: a fixed page or theme page has no true change date here (a date of today would be false every day).
     changeFrequency: 'daily' as const,
     priority: p.priority,
   }));
@@ -164,11 +164,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Reviews
-  const reviews = await readAllRows<any>((from, to) => supabase.from('reviews').select('slug, published_at')
+  const reviews = await readAllRows<any>((from, to) => supabase.from('reviews').select('slug, published_at, updated_at')
     .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const reviewPages = (reviews || []).map((r: any) => ({
     url: `${base}/reviews/${r.slug}`,
-    lastModified: new Date(r.published_at),
+    // The later of published and corrected: a correction is a change a visitor or Google should see.
+    lastModified: new Date(Math.max(Date.parse(r.published_at), Date.parse(r.updated_at ?? r.published_at))),
     changeFrequency: 'weekly' as const,
     priority: 0.7,
   }));
