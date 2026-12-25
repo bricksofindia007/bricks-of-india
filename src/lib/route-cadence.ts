@@ -49,7 +49,6 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/deals': READ_REVALIDATE_SECONDS,
   '/brickmas-bash': PUBLISH_REVALIDATE_SECONDS,
   '/corrections': READ_REVALIDATE_SECONDS,
-  '/lab/deals': READ_REVALIDATE_SECONDS,
   '/lab/cmf-tracker': READ_REVALIDATE_SECONDS,
   '/lab/retiring-soon': READ_REVALIDATE_SECONDS,
   '/lab/which-set': READ_REVALIDATE_SECONDS,

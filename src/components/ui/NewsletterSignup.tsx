@@ -1,12 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
-import { MASCOTS } from '@/lib/brand';
-import { TaglineWink } from '@/components/ui/Taglines';
 import { subscribeNewsletter } from '@/app/actions/newsletter';
 import { trackEvent } from '@/lib/analytics';
 
+/** The home page's sign-up. It sits directly on the footer and shares its colour. */
 export function NewsletterSignup() {
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -30,67 +28,44 @@ export function NewsletterSignup() {
   };
 
   return (
-    <section id="newsletter" className="bg-dark py-16 px-4 scroll-mt-16">
-      <div className="max-w-site mx-auto">
-        <div className="flex flex-col md:flex-row items-center gap-8">
-          {/* Mascot */}
-          <div className="shrink-0">
-            <Image
-              src={MASCOTS.both.celebrate}
-              alt="Bricks of India mascots celebrating deals"
-              width={200}
-              height={200}
-              className="object-contain"
-            />
-          </div>
-
-          {/* Content */}
-          <div className="flex-1 text-center md:text-left">
-            <h2 className="font-heading text-primary text-4xl md:text-5xl mb-3">
-              GET INDIA'S BEST LEGO DEALS
-            </h2>
-            <p className="text-gray-300 text-lg mb-2 font-body">
-              Delivered before your wallet finds out. No spam. Unsubscribe anytime.
-            </p>
-            <p className="mb-6">
-              <TaglineWink />
-            </p>
-
-            {status === 'success' ? (
-              <div className="flex items-center gap-3 bg-deal-green/20 border border-deal-green rounded-xl px-6 py-4">
-                <span className="text-3xl">🎉</span>
-                <p className="text-deal-green font-bold text-lg">{message}</p>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3 max-w-lg">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="your@email.com"
-                  required
-                  className="flex-1 px-4 py-3 rounded-lg border-2 border-gray-600 bg-gray-800 text-white placeholder-gray-400 focus:outline-none focus:border-primary transition-colors"
-                />
-                <button
-                  type="submit"
-                  disabled={status === 'loading'}
-                  className="bg-primary text-white font-bold px-6 py-3 rounded-lg hover:bg-yellow-400 hover:text-dark transition-colors disabled:opacity-50 whitespace-nowrap"
-                >
-                  {status === 'loading' ? 'Signing up...' : 'Get Deals →'}
-                </button>
-              </form>
-            )}
-
-            {status === 'error' && (
-              <p className="text-warning-orange text-sm mt-2">{message}</p>
-            )}
-
-            <p className="text-gray-500 text-xs mt-3">
-              By subscribing, you agree to our{' '}
-              <a href="/legal/privacy" className="underline hover:text-gray-300">Privacy Policy</a>.
-              We don't sell data. We barely have time for our own wallets.
-            </p>
-          </div>
+    <section id="newsletter" className="px-4 pt-10 sm:pt-16 pb-2 scroll-mt-20 text-white" style={{ background: 'var(--boi-footer)' }}>
+      <div className="max-w-site mx-auto min-[1100px]:px-5 flex flex-col min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between gap-6">
+        <div className="min-w-0">
+          <h2 className="font-heading text-boi-yellow text-[28px] sm:text-[31px] leading-tight">Get India&apos;s best LEGO deals</h2>
+          <p className="font-inter text-base mt-1.5">Delivered before your wallet finds out. No spam. Unsubscribe anytime.</p>
+          <p className="font-inter text-sm mt-1.5">
+            By subscribing, you agree to our{' '}
+            <a href="/legal/privacy" className="underline inline-block py-1">Privacy Policy</a>.
+            {' '}We don&apos;t sell data. We barely have time for our own wallets.
+          </p>
+        </div>
+        <div className="w-full min-[900px]:w-[440px] shrink-0">
+          {status === 'success' ? (
+            <p role="status" className="bg-white text-boi-navy font-inter font-semibold rounded-xl px-5 py-4">{message}</p>
+          ) : (
+            <form onSubmit={handleSubmit} className="flex gap-2">
+              <label htmlFor="newsletter-email" className="sr-only">Email</label>
+              <input
+                id="newsletter-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="your@email.com"
+                autoComplete="email"
+                required
+                className="flex-1 min-w-0 min-h-[50px] px-4 rounded-xl bg-white text-boi-navy placeholder-gray-500 font-inter text-base focus:outline-none focus-visible:ring-4 focus-visible:ring-boi-sky"
+              />
+              <button
+                type="submit"
+                disabled={status === 'loading'}
+                className="shrink-0 min-h-[50px] px-5 rounded-xl bg-boi-yellow text-boi-navy font-heading text-[17px] whitespace-nowrap disabled:opacity-60"
+                style={{ boxShadow: '0 3px 0 #b98500' }}
+              >
+                {status === 'loading' ? 'Signing up...' : 'Get deals'}
+              </button>
+            </form>
+          )}
+          {status === 'error' && <p role="alert" className="font-inter text-base font-semibold text-boi-yellow mt-2">{message}</p>}
         </div>
       </div>
     </section>

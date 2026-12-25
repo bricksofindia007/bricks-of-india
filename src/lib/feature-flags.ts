@@ -107,7 +107,7 @@ export const FEATURE_FLAGS = {
   // My Collection (Bundle 2): hearts on set cards and set pages, and the My Collection page.
   // Both off until launch. Mirrored in config/feature_flags.py; keep in sync.
   myCollectionHearts: true,
-  myCollectionPage: false,
+  myCollectionPage: true,
   // "Today in LEGO India" homepage strip (release 6, D-2026-12-18-01). Off: shown only when switched on.
   todayStripHomepage: true,
   // The Minifigures tab on My Collection. Off at launch (owner decision D-2026-10-29-04: sets only). The code is kept.

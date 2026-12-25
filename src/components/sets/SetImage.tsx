@@ -43,13 +43,13 @@ interface SetImageProps {
   };
   className?: string;
   sizes?: string;
-  /** 'card' (default): 250x250 resized image, lazy-loaded. 'hero': 1000x800, loaded eagerly at high priority. */
-  variant?: 'card' | 'hero';
+  /** 'card' (default): 250x250 resized image, lazy-loaded. 'large': 1000x800, lazy-loaded. 'hero': 1000x800, loaded eagerly at high priority. */
+  variant?: 'card' | 'large' | 'hero';
 }
 
 export function SetImage({ set, className, sizes, variant = 'card' }: SetImageProps) {
   const hero = variant === 'hero';
-  const chain = buildSrcChain(set, hero ? '1000x800' : '250x250');
+  const chain = buildSrcChain(set, variant === 'card' ? '250x250' : '1000x800');
   const [idx, setIdx] = useState(0);
 
   const handleError = () => {

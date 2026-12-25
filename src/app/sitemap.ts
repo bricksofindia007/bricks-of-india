@@ -85,7 +85,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/lab`, priority: 0.8 },
     { url: `${base}/lab/biryani-index`, priority: 0.7 },
     { url: `${base}/lab/which-set`, priority: 0.7 },
-    { url: `${base}/lab/deals`, priority: 0.7 },
     { url: `${base}/lab/budget-calculator`, priority: 0.7 },
     { url: `${base}/lab/retiring-soon`, priority: 0.7 },
     { url: `${base}/lab/price-drops`, priority: 0.7 },
