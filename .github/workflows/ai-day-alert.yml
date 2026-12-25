@@ -1,0 +1,33 @@
+name: "AI daily caps - warn and stop mails"
+
+# Reads today's AI call counts once an hour and sends at most one warn mail and one stop mail per provider (and one for the
+# shared rupee line) per UTC day, through the central alert sender. It refuses nothing; the call guard does that.
+# If the counts cannot be read, the run fails and says so; no mail is sent on a guess.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-day-alert
+  cancel-in-progress: false
+
+jobs:
+  ai-day-alert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      BRIEF_EMAIL: ${{ secrets.BRIEF_EMAIL }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+      - name: Read today's counts and send the warn or stop mail, if due
+        run: node scripts/ci/ai-day-alert.mjs
