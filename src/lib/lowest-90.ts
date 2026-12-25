@@ -81,19 +81,44 @@ function mergedCoverageMs(segs: Seg[]): number {
   return segs.reduce((sum, s) => sum + (s.to - s.from), 0);
 }
 
+/** A request returns at most this many history rows. The read asks for the newest first, with this limit. */
+export const HISTORY_ROW_LIMIT = 1000;
+
+/**
+ * Pure. False when the history read came back full and its oldest row is still inside the window: then the rows before
+ * it are missing and the start of the window cannot be known, so no set gets the tag.
+ */
+export function historyIsWhole(rows: { recorded_at: string }[], nowMs: number): boolean {
+  if (rows.length < HISTORY_ROW_LIMIT) return true;
+  const oldest = Math.min(...rows.map((r) => Date.parse(r.recorded_at)));
+  return oldest < nowMs - WINDOW_DAYS * DAY_MS;
+}
+
 /**
  * Pure. Rows as the database holds them (price_history: store_id, price_inr, in_stock, recorded_at; store_prices:
- * store_id, price_inr, in_stock, scraped_at) to the store ids that carry the tag. Shops with no change rows are fine.
+ * store_id, price_inr, in_stock, scraped_at) to the store ids that carry the tag. Only enabled shops count, on both sides.
+ * A change row without a price is dropped, so the old price runs on.
  */
 export function lowestTagsFor(
   historyRows: { store_id: string; price_inr: number | string | null; in_stock: boolean | null; recorded_at: string }[],
   storeRows: { store_id: string; price_inr: number | string | null; in_stock: boolean | null; scraped_at: string }[],
   nowMs: number,
+  enabled?: ReadonlySet<string>,
 ): string[] {
+  if (!historyIsWhole(historyRows, nowMs)) return [];
+  const on = (id: string) => !enabled || enabled.has(id);
   const num = (v: number | string | null) => (v == null ? null : Number(v));
   const shops: Record<string, ShopHistory> = {};
   const slot = (id: string): ShopHistory => (shops[id] ??= { changes: [], current: null });
-  for (const r of historyRows) slot(r.store_id).changes.push({ at: Date.parse(r.recorded_at), price: num(r.price_inr), inStock: r.in_stock });
-  for (const r of storeRows) slot(r.store_id).current = { price: num(r.price_inr), inStock: r.in_stock, scrapedAt: Date.parse(r.scraped_at) };
+  for (const r of historyRows) {
+    if (!on(r.store_id)) continue;
+    const price = num(r.price_inr);
+    if (price == null) continue;
+    slot(r.store_id).changes.push({ at: Date.parse(r.recorded_at), price, inStock: r.in_stock });
+  }
+  for (const r of storeRows) {
+    if (!on(r.store_id)) continue;
+    slot(r.store_id).current = { price: num(r.price_inr), inStock: r.in_stock, scrapedAt: Date.parse(r.scraped_at) };
+  }
   return lowestInNinetyDays(shops, nowMs);
 }

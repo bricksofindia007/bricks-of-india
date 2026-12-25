@@ -17,7 +17,7 @@ import { HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { MASCOTS } from '@/lib/brand';
 import { resolveThemeSlug } from '@/lib/themeMapping';
 import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge, LowestIn90Badge } from '@/components/ui/Badge';
-import { lowestTagsFor } from '@/lib/lowest-90';
+import { lowestTagsFor, HISTORY_ROW_LIMIT } from '@/lib/lowest-90';
 import { priceLabel, normalise, type SetPriceSummary } from '@/lib/price-summary';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
@@ -101,15 +101,16 @@ const readPriceSideStored = (setNumber: string) =>
       sb.from('set_price_summary').select('*').eq('set_id', setNumber).maybeSingle(),
       FEATURE_FLAGS.lowestIn90Days
         ? sb.from('price_history').select('store_id, price_inr, in_stock, recorded_at').eq('set_id', setNumber)
+            .order('recorded_at', { ascending: false }).limit(HISTORY_ROW_LIMIT)
         : Promise.resolve({ data: [] as any[], error: null }),
     ]);
     if (sp.error) throw sp.error;
     if (sum.error) throw sum.error;
     if (hist.error) throw hist.error;
     const storePricesKept = keepEnabled(sp.data ?? [], enabled);
-    const lowest90 = FEATURE_FLAGS.lowestIn90Days ? lowestTagsFor(hist.data ?? [], storePricesKept, Date.now()) : [];
+    const lowest90 = FEATURE_FLAGS.lowestIn90Days ? lowestTagsFor(hist.data ?? [], storePricesKept, Date.now(), enabled) : [];
     return { store_prices: storePricesKept, summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null, lowest90 };
-  }, ['set_price_side', 'set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
+  }, FEATURE_FLAGS.lowestIn90Days ? ['set_price_side', 'lowest-90', setNumber] : ['set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
 
 // A1: which catalogue set a slug names, when its first "-" segment isn't it (set numbers that
 // contain "-"). One extra read, only on that path; the normal page costs nothing more.
@@ -495,8 +496,8 @@ export default async function SetPage(props: Props) {
                           <FreshOnly scrapedAt={summary?.best_scraped_at}>
                             {atBest && label?.kind === 'best' && <BestPriceBadge />}
                             {atBest && label?.kind === 'only' && <OnlyAtBadge store={store.name} />}
+                            {lowest90Ids.has(store.id) && <LowestIn90Badge />}
                           </FreshOnly>
-                          {lowest90Ids.has(store.id) && <LowestIn90Badge />}
                           <span className="font-bold text-dark">{store.name}</span>
                           {!sp.in_stock && (
                             <span className="text-sm text-gray-500 font-bold">Out of stock at {store.name}</span>

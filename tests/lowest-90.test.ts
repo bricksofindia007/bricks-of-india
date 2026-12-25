@@ -83,3 +83,50 @@ describe('the tag from database rows', () => {
     expect(lowestTagsFor(hist, stores, NOW)).toEqual(['toycra']);
   });
 });
+
+import { readFileSync } from 'node:fs';
+import { historyIsWhole, HISTORY_ROW_LIMIT } from '../src/lib/lowest-90';
+describe('the tag: the five faults of the review', () => {
+  const NOW = Date.parse('2026-12-25T06:00:00Z');
+  const D = 86_400_000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const stores = [{ store_id: 'lego', price_inr: 1000, in_stock: true, scraped_at: iso(NOW - 3600_000) }];
+
+  it('a full history read whose oldest row is inside the window gives no tag', () => {
+    const rows = Array.from({ length: HISTORY_ROW_LIMIT }, (_, i) => ({ store_id: 'lego', price_inr: 1000, in_stock: true, recorded_at: iso(NOW - (10 + i) * 3600_000) }));
+    expect(historyIsWhole(rows, NOW)).toBe(false);
+    expect(lowestTagsFor(rows, stores, NOW)).toEqual([]);
+  });
+  it('a full read whose oldest row is older than the window is whole: the tag can show', () => {
+    const rows = [
+      { store_id: 'lego', price_inr: 1000, in_stock: true, recorded_at: iso(NOW - 200 * D) },
+      ...Array.from({ length: HISTORY_ROW_LIMIT - 1 }, (_, i) => ({ store_id: 'lego', price_inr: 1000, in_stock: true, recorded_at: iso(NOW - (10 + i) * 3600_000) })),
+    ];
+    expect(historyIsWhole(rows, NOW)).toBe(true);
+    expect(lowestTagsFor(rows, stores, NOW)).toEqual(['lego']);
+  });
+  it('a switched-off shop does not count in "our lowest"', () => {
+    const hist = [
+      { store_id: 'lego', price_inr: 1000, in_stock: true, recorded_at: iso(NOW - 120 * D) },
+      { store_id: 'off-shop', price_inr: 900, in_stock: true, recorded_at: iso(NOW - 120 * D) },
+    ];
+    const st = [...stores, { store_id: 'off-shop', price_inr: 900, in_stock: true, scraped_at: iso(NOW - 3600_000) }];
+    // with every shop enabled, the 900 shop is our lowest, so the 1000 shop is not tagged
+    expect(lowestTagsFor(hist, st, NOW)).toEqual(['off-shop']);
+    expect(lowestTagsFor(hist, st, NOW, new Set(['lego']))).toEqual(['lego']);
+  });
+  it('a change row without a price is dropped: the old price runs on, and the tag holds', () => {
+    const hist = [
+      { store_id: 'lego', price_inr: 1000, in_stock: true, recorded_at: iso(NOW - 120 * D) },
+      { store_id: 'lego', price_inr: null, in_stock: true, recorded_at: iso(NOW - 10 * D) },
+    ];
+    expect(lowestTagsFor(hist, stores, NOW)).toEqual(['lego']);
+  });
+  it('the badge sits inside the freshness check and the storage key is not doubled', () => {
+    const page = readFileSync('src/app/sets/[slug]/page.tsx', 'utf8');
+    const block = page.slice(page.indexOf('<FreshOnly scrapedAt={summary?.best_scraped_at}>'));
+    expect(block.slice(0, block.indexOf('</FreshOnly>'))).toContain('<LowestIn90Badge />');
+    expect(page).not.toContain("'set_price_side', 'set_price_side'");
+    expect(page).toContain("['set_price_side', 'lowest-90', setNumber] : ['set_price_side', setNumber]");
+  });
+});
