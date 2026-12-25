@@ -51,7 +51,7 @@ export class PublishInsertError extends Error {
 //     publish with no image. The old Gate-4-hard-fail behavior (actions.ts)
 //     and old silent-null behavior (publish-drafts.mjs) are both replaced:
 //     every resolution path ends in applyHeroFallback(), which guarantees a
-//     non-null hero_image (falling back to '/fallback-hero.png', the same
+//     non-null hero_image (falling back to '/no-picture-yet.jpg', the same
 //     asset already used as the universal fallback in ImageWithFallback.tsx
 //     and the news/blog detail pages) before the row is ever inserted.
 //   - Opinion path: '/opinion' (MEDIUM-38 fix), not '/blog' — see resolveTarget.
@@ -74,7 +74,7 @@ export const UA = 'BricksOfIndia-RadarBot/1.0 (+https://bricksofindia.com)';
 
 const YOUTUBE_SRC_RE = /youtube\.com|youtu\.be/i;
 const YOUTUBE_IMG_RE = /ytimg\.com|yt3\.ggpht\.com|youtube\.com\/vi\//i;
-const HERO_FALLBACK   = '/fallback-hero.png';
+const HERO_FALLBACK   = '/no-picture-yet.jpg';
 // §7, Nav & Content Overhaul (2026-08-09) — News articles with no
 // set_number (fan-MOC / community-repost content, ~253 of 286 rows,
 // confirmed live) always end up here: they have no set to resolve a real
@@ -582,7 +582,7 @@ export async function resolveHeroImage(
   // external article to fetch an image from. Confirmed live 2026-08-09:
   // the #fragment is never sent to the server, so this "succeeds" by
   // fetching our own live /guides page and scraping ITS og:image (the
-  // site-wide default, /assets/og-image.jpg) -- a bland but technically-
+  // site-wide default, /assets/share-default.jpg) -- a bland but technically-
   // valid-looking result, not the honest "no image at source" this chain
   // is supposed to detect. Never attempt fetchOgImage() against our own
   // domain; go straight to the Rebrickable/local-catalog chain instead.

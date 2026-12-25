@@ -7,6 +7,7 @@
  * Usage: node --env-file=.env.local scripts/content-quality-report.mjs
  */
 
+import { createMailGate } from './lib/mail-day.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
 import { readFileSync } from 'fs';
@@ -240,12 +241,18 @@ ${sectionHeader('System Stats', undefined, GRAY)}
 
 // ── Send ──────────────────────────────────────────────────────────────────────
 
-const { data: sendData, error: sendErr } = await resend.emails.send({
+const mailGate = createMailGate({ apiKey: RESEND_KEY });
+const sent = await mailGate.send({ essential: false, label: 'content quality report' }, () => resend.emails.send({
   from:    'Bricks of India <abhinav@bricksofindia.com>',
   to:      [TO_EMAIL],
   subject,
   html,
-});
+}));
+if (sent === null) {
+  console.log('Content-quality report waits: the mail quota is near its limit (see the run summary).');
+  process.exit(0);
+}
+const { data: sendData, error: sendErr } = sent;
 
 if (sendErr) {
   console.error('Resend error:', sendErr.message);

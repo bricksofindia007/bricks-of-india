@@ -1,5 +1,6 @@
 'use client';
 
+import { HERO_FALLBACK_PICTURE, currentPictureAddress } from '@/lib/visitor-pictures';
 import { useState } from 'react';
 import Image from 'next/image';
 import { isKnownMissingImage } from '@/lib/missing-images';
@@ -32,9 +33,9 @@ export function ImageWithFallback({
   priority,
   style,
 }: ImageWithFallbackProps) {
-  const validSrcs = srcs.filter((s) => Boolean(s) && !isKnownMissingImage(s)); // outside images known not to exist are skipped (3 Oct 2026)
+  const validSrcs = srcs.filter((s) => Boolean(s) && !isKnownMissingImage(s)).map(currentPictureAddress); // outside images known not to exist are skipped (3 Oct 2026)
   const [idx, setIdx] = useState(0);
-  const src = validSrcs[idx] ?? '/fallback-hero.png';
+  const src = validSrcs[idx] ?? HERO_FALLBACK_PICTURE;
   const isExternal = src.startsWith('http');
 
   return (

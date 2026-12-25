@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { PRICE_STALE_HOURS, SCRAPE_INTERVAL_HOURS } from '../src/lib/price-freshness';
 
 const root = join(__dirname, '..');
-const watchdog = readFileSync(join(root, '.github/workflows/workflow-freshness-watchdog.yml'), 'utf8');
+// The list now lives in the module the watchdog workflow runs (scripts/ci/workflow-freshness.mjs).
+const watchdog = readFileSync(join(root, 'scripts/ci/workflow-freshness.mjs'), 'utf8');
 
 function watchdogScrapeWindow(): number {
   const m = watchdog.match(/"scrape-prices\.yml":\s*\[(\d+),\s*(\d+)\]/);
