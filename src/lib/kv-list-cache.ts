@@ -120,16 +120,31 @@ export async function cachedList<T>(name: string, maxAgeMs: number, load: () => 
 
 /**
  * Reads every row of a query, a page at a time. Throws on any error, so a partial list is never returned.
- * An empty first page returns []. A short page ends the read.
+ * An empty first page returns []. A short page ends the read. `parallel` > 1 reads that many pages at once.
  */
-export async function readAllRows<T>(query: PagedQuery<T>, pageSize: number = LIST_PAGE_SIZE): Promise<T[]> {
+export async function readAllRows<T>(query: PagedQuery<T>, pageSize: number = LIST_PAGE_SIZE, parallel: number = 1): Promise<T[]> {
   const out: T[] = [];
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await query(from, from + pageSize - 1);
-    if (error) throw new Error(error.message);
-    const page = data ?? [];
-    out.push(...page);
-    if (page.length < pageSize) return out;
+  if (parallel <= 1) {
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await query(from, from + pageSize - 1);
+      if (error) throw new Error(error.message);
+      const page = data ?? [];
+      out.push(...page);
+      if (page.length < pageSize) return out;
+    }
+  }
+  // `parallel` pages side by side (the same pages in the same order; a page that fails fails the whole read).
+  // A batch may ask for a few pages past the last one (empty answers, at most parallel - 1 requests).
+  for (let first = 0; ; first += pageSize * parallel) {
+    const batch = await Promise.all(
+      Array.from({ length: parallel }, (_, i) => query(first + i * pageSize, first + (i + 1) * pageSize - 1)),
+    );
+    for (const { error } of batch) if (error) throw new Error(error.message);
+    for (const { data } of batch) {
+      const page = data ?? [];
+      out.push(...page);
+      if (page.length < pageSize) return out;
+    }
   }
 }
 
