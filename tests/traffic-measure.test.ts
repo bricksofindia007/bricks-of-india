@@ -207,7 +207,6 @@ function addresses(data: { sets: any[]; priced: any[] }): Addr[] {
   list.push({ label: 'compare theme', module: 'src/app/compare/page.tsx', search: { theme: THEME_NAMES[0] }, expect: () => Math.min(24, sets.filter((s) => s.theme.toLowerCase().includes(THEME_NAMES[0].toLowerCase())).length) });
   list.push({ label: 'compare price 1000-5000', module: 'src/app/compare/page.tsx', search: { price: '₹1,000–₹5,000' }, expect: () => Math.min(24, enabledBest(1000, 5000)) });
   list.push({ label: 'deals', module: 'src/app/deals/page.tsx', params: {}, expect: () => priced.filter((_, k) => k % 4 === 0).length, kind: 'sets' });
-  list.push({ label: 'lab deals', module: 'src/app/lab/deals/page.tsx', params: {}, expect: () => priced.filter((_, k) => k % 4 === 0).length, kind: 'sets' });
   list.push({ label: 'retiring soon', module: 'src/app/lab/retiring-soon/page.tsx', params: {}, expect: () => retiringIdx.size, kind: 'sets' });
   const seriesCount = () => new Set(G.db.cmf_figures.map((f) => f.series_set_number)).size;
   list.push({ label: 'minifig page', module: 'src/app/minifig-hq/page.tsx', params: {}, kind: 'figures', expect: seriesCount });

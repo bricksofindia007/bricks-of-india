@@ -18,7 +18,6 @@ const EXCEPTIONS: Record<string, { count: number; why: string; rows: number }> =
   'src/app/lab/budget-calculator/page.tsx|sets': { count: 1, why: 'in a loop of 150 set numbers (sets with an in-stock price only)', rows: ROWS.sets },
   'src/app/lab/cmf-tracker/page.tsx|cmf_figures': { count: 1, why: 'the whole figure list in one read, shared for 24 hours; under 1,000 rows', rows: ROWS.cmf_figures },
   'src/app/minifig-hq/page.tsx|cmf_figures': { count: 1, why: 'the whole figure list in one read; under 1,000 rows', rows: ROWS.cmf_figures },
-  'src/app/lab/deals/page.tsx|sets': { count: 1, why: 'in a loop of 150 set numbers', rows: ROWS.sets },
   'src/app/lab/price-drops/page.tsx|sets': { count: 1, why: 'in a loop of 150 set numbers', rows: ROWS.sets },
   'src/app/lab/retiring-soon/page.tsx|sets': { count: 1, why: 'the whole retiring list in one read; under 1,000 rows', rows: 340 },
   'src/app/sets/page.tsx|sets': { count: 2, why: 'one page of 48 set numbers (ids), and one range of 48 rows', rows: ROWS.sets },
