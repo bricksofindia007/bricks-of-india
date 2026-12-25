@@ -1,7 +1,7 @@
 // Starts three private jobs in the operations repository from this Worker's own timer: daily close, the weekly backup
 // and the cost guard. GitHub's own schedules stay in place as the fallback.
 //
-// Gate: inert unless BOI_OPS_DISPATCH_TOKEN and BOIOPS_REPO (the operations repository, owner, name; a secret) both exist AND
+// Gate: inert unless BOI_OPS_DISPATCH_TOKEN (the only secret) and BOIOPS_REPO (a plain setting in wrangler.jsonc) both exist AND
 // this is the production Worker. Without them there is no request, no write and no alert. The token is a separate
 // fine-grained GitHub token limited to that one repository.
 //
@@ -12,10 +12,12 @@
 // Sent text is neutral: no secret, no token, no address, only the job name, the slot and the HTTP status.
 
 /** The three jobs, keyed by the exact cron text in wrangler.jsonc (the Worker matches the event's cron against this). */
-export const BOIOPS_JOBS: Record<string, { name: string; file: string }> = {
+// inputs: the workflow inputs the timer sends besides source and slot. The cost guard gets read_database off, which is what
+// its scheduled start reads (its default), so a timer start and a scheduled start read the same things.
+export const BOIOPS_JOBS: Record<string, { name: string; file: string; inputs?: Record<string, string> }> = {
   '17 13 * * *': { name: 'daily-close', file: 'daily-close.yml' },        // 13:17 UTC = 18:47 IST
   '37 21 * * SAT': { name: 'weekly-backup', file: 'db-backup.yml' },      // Saturday 21:37 UTC
-  '0 5 * * *': { name: 'cost-guard', file: 'cost-guard-daily.yml' },      // 05:00 UTC
+  '0 5 * * *': { name: 'cost-guard', file: 'cost-guard-daily.yml', inputs: { read_database: 'off' } },      // 05:00 UTC
 };
 
 export type BoiOpsOutcome = 'none' | 'skipped' | 'started' | 'failed';
@@ -29,7 +31,7 @@ export interface BoiOpsEnv {
   BOI_SNAPSHOTS: BoiOpsKv;
   BOI_OPS_DISPATCH_TOKEN?: string;
   TARGET: string;
-  BOIOPS_REPO?: string;          // owner/name of the operations repository (secret)
+  BOIOPS_REPO?: string;          // owner/name of the operations repository (plain setting, wrangler.jsonc)
   RESEND_API_KEY?: string;
   BRIEF_EMAIL?: string;
   ALERTS_ENABLED?: string;
@@ -71,7 +73,7 @@ export async function startBoiOpsJob(
           'user-agent': 'boi-scheduler/1',
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ ref: 'main', inputs: {} }),
+        body: JSON.stringify({ ref: 'main', inputs: { source: 'worker', slot: day, ...(job.inputs || {}) } }),
       });
       status = r.status;
       if (r.ok) {

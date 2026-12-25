@@ -10,7 +10,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-01",
   "workers_dev": true,
-  "vars": { "TARGET": "production", "GITHUB_REPO": "bricksofindia007/bricks-of-india" },
+  "vars": { "TARGET": "production", "GITHUB_REPO": "bricksofindia007/bricks-of-india", "BOIOPS_REPO": "bricksofindia007/boi-ops" },
   "kv_namespaces": [{ "binding": "BOI_SNAPSHOTS", "id": "0af7352788ac4ba2a8c0440cfca849b1" }],
   // FP5.9: one dispatch slot per retailer (mybrickhouse :00, toycra :05); also the heartbeat ticks.
   // Video publish pollers at their slot times (dispatch.ts). Day names, because Cloudflare numbers the days 1 = Sunday to
@@ -19,7 +19,7 @@
   // Order 1060: one grid cron for the scheduled workflows (video generation, morning brief, digest, health check, radar,
   // migration parity), at their current GitHub times. The handler matches each event's time to the table in dispatch.ts.
   // Operations jobs: daily close 13:17 UTC, weekly backup Saturday 21:37 UTC, cost guard 05:00 UTC. Each starts once per slot;
-  // the operations repository is a secret (BOIOPS_REPO), not written here. GitHub's own schedules stay as the fallback.
+  // The operations repository is a plain setting (BOIOPS_REPO below); the timer key is the only secret. GitHub's own schedules stay as the fallback.
   "triggers": { "crons": ["0 3 * * *", "5 3 * * *", "5 14 * * SUN,WED,FRI", "5 15 * * SUN,WED,FRI", "25,30,40 0-3,17 * * *", "17 13 * * *", "37 21 * * SAT", "0 5 * * *"] },
   "env": {
     "staging": {

@@ -79,11 +79,19 @@ describe('operations job start', () => {
     expect(out).toBe('started');
     expect(calls.length).toBe(1);
     expect(calls[0].url).toBe(`https://api.github.com/repos/${REPO}/actions/workflows/daily-close.yml/dispatches`);
-    expect(JSON.parse(calls[0].init.body)).toEqual({ ref: 'main', inputs: {} });
+    expect(JSON.parse(calls[0].init.body)).toEqual({ ref: 'main', inputs: { source: 'worker', slot: '2026-12-25' } });
     const rec = JSON.parse(env.BOI_SNAPSHOTS.m.get('meta:boiops:daily-close:2026-12-25') as string);
     expect(rec.state).toBe('started');
     expect(rec.http_status).toBe(204);
   });
+
+  it('the cost guard start sends read_database off, the same as its scheduled start', async () => {
+    const env = envWith();
+    const { f, calls } = counting(204);
+    await startBoiOpsJob(env, '0 5 * * *', '2026-12-25T05:00:00.000Z', f, async () => {}, [0]);
+    expect(JSON.parse(calls[0].init.body).inputs).toEqual({ source: 'worker', slot: '2026-12-25', read_database: 'off' });
+  });
+
 
   it('a failed start: every attempt is made, then exactly one alert; a repeat for the same slot does nothing', async () => {
     const env = envWith();
