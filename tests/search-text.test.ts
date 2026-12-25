@@ -2,18 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { likeContains } from '@/lib/search-text';
 import { readFileSync } from 'node:fs';
 
-describe('search text goes into the filter quoted (item 3, list C #1062)', () => {
+// The exact text sent to the database filter, for each kind of input.
+describe('search text goes into the filter quoted', () => {
   it('a comma stays inside the value', () => {
     expect(likeContains('star wars, x-wing')).toBe('"%star wars, x-wing%"');
   });
   it('a bracket stays inside the value', () => {
     expect(likeContains('ninjago (lloyd')).toBe('"%ninjago (lloyd%"');
   });
-  it('a quote is escaped', () => {
+  it('a quote is escaped for the quoted value', () => {
     expect(likeContains('the "best" set')).toBe('"%the \\"best\\" set%"');
   });
-  it('a percent sign and an underscore match as plain characters', () => {
-    expect(likeContains('50% off_sale')).toBe('"%50\\% off\\_sale%"');
+  it('a percent sign matches as a plain character: 100% becomes "%100\\\\%%"', () => {
+    expect(likeContains('100%')).toBe('"%100\\\\%%"');
+  });
+  it('an underscore matches as a plain character', () => {
+    expect(likeContains('50_off')).toBe('"%50\\\\_off%"');
+  });
+  it('a backslash is escaped twice, once per step', () => {
+    expect(likeContains('a\\b')).toBe('"%a\\\\\\\\b%"');
   });
   it('spaces only means no search', () => {
     expect(likeContains('   ')).toBeNull();
