@@ -133,6 +133,29 @@ describe('route and welcome mail', () => {
     expect(await form.text()).toMatch(/did not work/);
   });
 
+  it('no key on the server: the press fails with 500 and one error line, and nothing is removed', async () => {
+    delete process.env.SIGN_IN_HASH_KEY;
+    const { POST, GET } = await import('@/app/api/newsletter/unsubscribe/route');
+    const t = makeUnsubscribeToken(ID, KEY)!;
+    const res = await POST(new Request(`https://bricksofindia.com/api/newsletter/unsubscribe?t=${t}`, { method: 'POST', body: new URLSearchParams({ t }).toString(), headers: FORM }) as never);
+    expect(res.status).toBe(500);
+    const html = await res.text();
+    expect(html).toContain('Well, that did not work. Your wallet is stuck with us for one more minute. Please press the button again.');
+    expect(html).not.toContain('Done.');
+    expect(state.deleted).toEqual([]);
+    const errors = logs.filter((l) => String(l[0]).includes('SIGN_IN_HASH_KEY is not set'));
+    expect(errors.length).toBe(1);
+    const page = await GET(new Request(`https://bricksofindia.com/api/newsletter/unsubscribe?t=${t}`) as never);
+    expect(await page.text()).toContain('name="viewport" content="width=device-width, initial-scale=1"');
+  });
+
+  it('a wrong token with the key present still gets the friendly answer', async () => {
+    const { POST } = await import('@/app/api/newsletter/unsubscribe/route');
+    const res = await POST(new Request('https://bricksofindia.com/api/newsletter/unsubscribe', { method: 'POST', body: new URLSearchParams({ t: 'nope.nope' }).toString(), headers: FORM }) as never);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('Done.');
+  });
+
   it('a missing key: the mail goes without a link, one error line says why, and no address is logged', async () => {
     delete process.env.SIGN_IN_HASH_KEY;
     const { subscribeNewsletter } = await import('@/app/actions/newsletter');
