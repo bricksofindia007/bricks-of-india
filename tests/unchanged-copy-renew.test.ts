@@ -10,7 +10,7 @@ const D = 24 * H;
 const LIFE = 7 * 24 * 3600;
 const NOW = Date.parse('2026-12-25T06:00:00Z');
 const NAME = 'set_facts:76337';
-// A change list that says when it was read (order 64 D). Renewals are stamped with that time.
+// A change list that says when it was read. Renewals are stamped with that time.
 const LIST: ChangeList = { changes: {}, readAt: NOW };
 
 function fakeKv(opts: { putFails?: boolean } = {}) {
@@ -168,7 +168,7 @@ describe('prices keep their clocks', () => {
   });
 });
 
-describe('the renewed copy is stamped with the time the list was read (order 64 D)', () => {
+describe('the renewed copy is stamped with the time the list was read', () => {
   it('an edit 30 minutes after the list was read is seen by the next list, though the copy was renewed 10 minutes after the edit', async () => {
     const T0 = NOW;
     const list1: ChangeList = { changes: {}, readAt: T0 };
