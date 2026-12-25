@@ -4,6 +4,8 @@
 // (2) a term from the G19_TERMS secret; (3) a personal email address. Generic words are reported too.
 // The public log names the number of findings and the file names only. A term or an address is never printed.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // Closed places: a new file here is reported.
@@ -69,6 +71,28 @@ export function scan({ addedFiles, added }, terms) {
   return findings;
 }
 
+// Text check (report only). FINGERPRINTS_PATH names a list of hashes of 60-character windows of the private texts
+// (kept in the private repository; the list holds no text). Each window of the added text is hashed the same way.
+export const FP_WINDOW = 60;
+export function normalizeText(t) { return t.replace(/\r/g, '').replace(/\s+/g, ' '); }
+export function fingerprintOf(window) { return createHash('sha256').update(window).digest('hex').slice(0, 16); }
+export function loadFingerprints(text) {
+  return new Set(text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')));
+}
+/** added: [{file, text}] from the diff. Returns [{file, windows}] for files with at least one matching window. */
+export function fingerprintHits(added, set) {
+  const byFile = new Map();
+  for (const a of added) byFile.set(a.file, (byFile.get(a.file) ?? '') + '\n' + a.text);
+  const hits = [];
+  for (const [file, text] of byFile) {
+    const s = normalizeText(text);
+    let n = 0;
+    for (let i = 0; i + FP_WINDOW <= s.length; i++) if (set.has(fingerprintOf(s.slice(i, i + FP_WINDOW)))) n++;
+    if (n) hits.push({ file, windows: n });
+  }
+  return hits;
+}
+
 function git(args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
@@ -85,10 +109,24 @@ async function main() {
     try { terms = JSON.parse(raw).terms ?? {}; } catch { console.log('Private-content report: term list unreadable; term check not run.'); }
   }
   const diff = git(['diff', '--unified=0', '--no-color', `${base}...${head}`]);
-  const findings = scan(parseDiff(diff), terms);
+  const parsed = parseDiff(diff);
+  const findings = scan(parsed, terms);
   const files = [...new Set(findings.map((f) => f.file))].sort();
   console.log(`Private-content report: ${findings.length} finding(s).`);
   for (const f of files) console.log(`  ${f}`);
+  const fpPath = (process.env.FINGERPRINTS_PATH ?? '').trim();
+  if (!fpPath) {
+    console.log('Private-content report: the fingerprint list is not available for this run; text check not run.');
+  } else {
+    try {
+      const set = loadFingerprints(readFileSync(fpPath, 'utf8'));
+      const hits = fingerprintHits(parsed.added, set);
+      console.log(`Private-content report: text check: ${hits.length} file(s) hold windows of the private text.`);
+      for (const h of hits) console.log(`  ${h.file} (${h.windows} window(s))`);
+    } catch {
+      console.log('Private-content report: the fingerprint list could not be read; text check not run.');
+    }
+  }
   // Report only: this script always exits 0.
 }
 

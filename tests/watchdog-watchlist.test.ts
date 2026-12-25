@@ -6,7 +6,8 @@ import { join } from 'node:path';
 
 const root = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
-const watchdog = read('.github/workflows/workflow-freshness-watchdog.yml');
+// The lists now live in the module the watchdog workflow runs (scripts/ci/workflow-freshness.mjs).
+const watchdog = read('scripts/ci/workflow-freshness.mjs');
 const social = read('.github/workflows/social-automation.yml');
 
 // The block between "const WATCHLIST = {" and its closing "};".
@@ -46,7 +47,7 @@ describe('paused list is exactly the two workflows that resume after 16 Nov', ()
     for (const n of notes) expect(n).toMatch(/resumes after the 16 Nov 2026 catalogue run/);
   });
   it('the paused check skips the alert and logs it', () => {
-    expect(watchdog).toMatch(/if \(PAUSED\[file\]\) \{\s*console\.log\(`  PAUSED \(not alerted\)/);
+    expect(watchdog).toMatch(/if \(paused\[file\]\) \{\s*log\.push\(`  PAUSED \(not alerted\)/);
   });
 });
 

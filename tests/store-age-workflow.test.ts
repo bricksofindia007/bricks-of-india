@@ -44,3 +44,21 @@ describe('store-age-daily workflow: alert and red run', () => {
     expect(wf.on.schedule[0].cron).toBe('40 3 * * *');
   });
 });
+
+// Pins the connection the age check is given: one secret, and no public key or public address in the check.
+describe('store-age-daily: connection', () => {
+  const src = fs.readFileSync('scripts/store-age-check.mjs', 'utf8');
+  const code = src.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+
+  it('the age job passes the connection secret', () => {
+    expect(wf.jobs.age.env.CI_READONLY_DB_URL).toBe('${{ secrets.CI_READONLY_DB_URL }}');
+  });
+
+  it('the check takes its connection from that environment name', () => {
+    expect(code).toMatch(/process\.env\.CI_READONLY_DB_URL/);
+  });
+
+  it('the check holds no public key or public address', () => {
+    expect(code).not.toMatch(/ANON_KEY|NEXT_PUBLIC_SUPABASE|rest\/v1/);
+  });
+});

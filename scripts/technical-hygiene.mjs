@@ -47,6 +47,7 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+import { createMailGate } from './lib/mail-day.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
@@ -1688,8 +1689,24 @@ try {
   }
 } catch (e) { alertFail('Performance', `Gemini queue check error: ${e.message.slice(0, 80)}`); }
 
+// Switched off: a social job GitHub reports as not active is posting on hold on purpose. It is not
+// alarmed on; this report names it once, with its state and the date GitHub gives for the last change.
+async function readWorkflowState(file) {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/${file}`, {
+      headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    });
+    if (!res.ok) return null;
+    const j = await res.json();
+    return typeof j.state === 'string' ? { state: j.state, since: j.updated_at ?? null } : null;
+  } catch { return null; }
+}
+const socialSwitch = GITHUB_TOKEN ? await readWorkflowState('social-automation.yml') : null;
+const socialOff = socialSwitch && socialSwitch.state !== 'active';
+if (socialOff) log('Performance', `Switched off, not checked: social-automation.yml (${socialSwitch.state}${socialSwitch.since ? ' since ' + socialSwitch.since.slice(0, 10) : ''}). Posting is on hold.`);
+
 // 15i: Social automation — posted_sets entry within a week plus a day, the weekly social run (skip gracefully if table missing)
-try {
+if (!socialOff) try {
   const { data, error } = await sb.from('posted_sets').select('id, posted_at').order('posted_at', { ascending: false }).limit(1);
   if (error) {
     log('Performance', `Social automation: posted_sets table unavailable — ${error.message.slice(0, 60)}`);
@@ -2005,7 +2022,8 @@ const emailBody = [
 
 let reportSent = false;
 if (RESEND_API_KEY && BRIEF_EMAIL) {
-  const res = await fetch('https://api.resend.com/emails', {
+  const mailGate = createMailGate({ apiKey: RESEND_API_KEY });
+  const res = await mailGate.send({ essential: false, label: 'weekly tech hygiene report' }, () => fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -2014,8 +2032,10 @@ if (RESEND_API_KEY && BRIEF_EMAIL) {
       subject: `${status} — BOI Weekly Tech Hygiene ${now}`,
       html: `<pre style="font-family:monospace;font-size:13px;line-height:1.6;">${emailBody.replace(/</g, '&lt;')}</pre>`,
     }),
-  });
-  if (res.ok) {
+  }));
+  if (res === null) {
+    console.warn('Weekly report waits: the mail quota is near its limit (see the run summary).');
+  } else if (res.ok) {
     reportSent = true;
     console.log('Weekly report emailed successfully');
   } else {
