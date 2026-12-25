@@ -39,6 +39,7 @@ import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor
 import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
 import { hasIndianPrice } from '@/lib/indexing-price';
+import { FootRow } from '@/components/layout/FootRow';
 import { ShareControl } from '@/components/share/ShareControl';
 import { SET_PAGE_TARGET, shareEnabled } from '@/lib/share';
 // Durable-cache guard (2026-07-02): a revalidate must always be set, or
@@ -720,6 +721,7 @@ export default async function SetPage(props: Props) {
           </div>
         )}
       </div>
+      <FootRow links={[{ href: '/compare', label: 'Compare prices' }]} />
     </div>
   );
 }
