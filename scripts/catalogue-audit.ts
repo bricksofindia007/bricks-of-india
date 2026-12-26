@@ -148,7 +148,7 @@ async function audit() {
   if (imgPct < 80) failures.push({ key: 'image_coverage', message: 'only ' + imgPct + '% of sets have image_url (threshold: 80%)' });
 
   // 4. Scraper staleness: each shop that is switched on (stores table) is asked for its one newest row.
-  // Order 90 E1: reading all prices newest first (1,000 of 2,016 rows) let a shop that had stopped drop out of the check.
+  // Reading all prices newest first (1,000 of 2,016 rows) let a shop that had stopped drop out of the check.
   const { data: enabledShops, error: shopsError } = await sb.from('stores').select('id').eq('display_enabled', true);
   if (shopsError) throw shopsError;
   const enabledIds = (enabledShops ?? []).map((s) => s.id as string);

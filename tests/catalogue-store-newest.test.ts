@@ -1,4 +1,4 @@
-// Catalogue audit part 4 (order 90 E1): every shop that is switched on is checked on its own newest row.
+// Catalogue audit part 4: every shop that is switched on is checked on its own newest row.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

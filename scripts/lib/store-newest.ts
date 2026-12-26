@@ -1,4 +1,4 @@
-// Per-shop freshness for the catalogue audit (order 90 E1). The audit asks each shop that is switched on for its one
+// Per-shop freshness for the catalogue audit. The audit asks each shop that is switched on for its one
 // newest price row, so a shop that has stopped cannot drop out of the check behind newer rows of other shops.
 // A shop with no row at all is a failure; so is a shop whose newest row is older than the limit.
 

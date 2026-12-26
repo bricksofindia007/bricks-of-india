@@ -1,4 +1,4 @@
-// An empty store registry answer is a failed read inside the stored copy (order 90 E2): nothing is stored for 24 hours,
+// An empty store registry answer is a failed read inside the stored copy: nothing is stored for 24 hours,
 // and getStores still gives [] to the page.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
