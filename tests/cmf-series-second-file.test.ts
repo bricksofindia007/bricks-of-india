@@ -18,6 +18,10 @@ describe('second figure data file', () => {
   it('does not touch the row 4614581-1', () => {
     expect(statements(fs.readFileSync(`supabase/data-fixes/${file}`, 'utf8'))).not.toContain('4614581');
   });
+  it('the sync drops set rows such as All Sets, and keeps figures with pack or box inside a word', () => {
+    expect(sync).toContain('all sets');
+    expect(sync).toContain('\\b(sealed|box|pack|complete|random|all sets)\\b');
+  });
   it('the sync list carries the corrected years for the six series', () => {
     expect(sync).toContain("base: '8684',  name: 'Series 2 Minifigures',  year: 2010");
     expect(sync).toContain("base: '8805',  name: 'Series 5 Minifigures',  year: 2011");

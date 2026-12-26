@@ -89,7 +89,7 @@ async function fetchFigures(series) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   return (data.results ?? [])
-    .filter(s => new RegExp(`^${series.base}-\\d+$`).test(s.set_num) && !/sealed|box|pack|complete|random/i.test(s.name))
+    .filter(s => new RegExp(`^${series.base}-\\d+$`).test(s.set_num) && !/\b(sealed|box|pack|complete|random|all sets)\b/i.test(s.name))
     .map(s => ({
       figure_number:     s.set_num,
       series_set_number: series.base,
