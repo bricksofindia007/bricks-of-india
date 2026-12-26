@@ -9,7 +9,7 @@ const H = 3600 * 1000;
 const D = 24 * H;
 const LIFE = 7 * 24 * 3600;
 const NOW = Date.parse('2026-12-25T06:00:00Z');
-const NAME = 'set_facts:76337';
+const NAME = 'set_facts_v2:76337';
 // A change list that says when it was read. Renewals are stamped with that time.
 const LIST: ChangeList = { changes: {}, readAt: NOW };
 
