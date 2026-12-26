@@ -7,7 +7,7 @@
  *   - robots.txt / agents.md fetched directly don't match the approved sha256
  *     (or answer anything but HTTP 200 without a redirect). Not overridable:
  *     a new fingerprint needs a reviewed baseline change.
- *   - parsed products < 90% of the approved baseline. Not overridable.
+ *   - parsed products < 90% of the reference count (the last written run, or the approved baseline). Not overridable.
  *   - available products < half of the approved available count (the fixed
  *     floor). Not overridable, and an approval does not lift it: small steps
  *     cannot add up to a drop nobody sees.
@@ -125,7 +125,7 @@ export function planStoreWrite({ baseline, stats, rows, storedRows, policy, appr
   };
 
   if (!policy?.ok) reasons.push(`policy: robots/agents hash or status differs from the approved fingerprint (${(policy?.results ?? []).filter((r) => !r.match).map((r) => `${r.url} status=${r.status} sha256=${r.sha256 ?? r.error ?? ''}`).join('; ')})`);
-  if (stats.products < RULES.minParsedRatio * baseline.approved_products) reasons.push(`parsed ${stats.products} < 90% of approved ${baseline.approved_products}`);
+  if (stats.products < RULES.minParsedRatio * ref.products) reasons.push(`parsed ${stats.products} < 90% of ${ref.source} ${ref.products}`);
   if (stats.available_products < floor) reasons.push(`available ${stats.available_products} is under half of the approved ${baseline.approved_available} (floor ${floor}): stops always, an approval does not lift it`);
 
   const approved = approval && approval.store === baseline.approve_key && Number.isFinite(approval.available) && approval.available > 0;
@@ -180,7 +180,10 @@ export function explainHold(storeName, reasons, approveKey = 'the store') {
   } else if (/could not read stored rows/.test(text)) {
     cause = 'The stored prices could not be read, so nothing could be compared. Nothing was written.';
     action = 'Check the database connection and the scrape log, then re-run the scrape for this store.';
-  } else if (/< 90% of approved/.test(text)) {
+  } else if (/under half of the approved/.test(text)) {
+    cause = "The store's available count fell under half of the approved count. Nothing was written. This is a hard floor: an approval cannot release it.";
+    action = "Check the store's site and feed. If the store has really lost that many listings, the approved baseline must change in a reviewed code change; the approval input is not enough.";
+  } else if (/< 90% of (approved|last written)/.test(text)) {
     cause = "The store's catalogue returned far fewer products than usual. Nothing was written.";
     action = `Check the store's site. If the drop is real, ${approve}`;
   } else if (/approval:/.test(text)) {

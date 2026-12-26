@@ -5,7 +5,7 @@
  *  - the sale shop's counts of 23-26 Dec (714, 704, 691 available of 985), which the old rule held.
  */
 import { describe, it, expect } from 'vitest';
-import { planStoreWrite, shareReference, loadBaselines } from '../scripts/lib/pre-write-stop.mjs';
+import { planStoreWrite, shareReference, loadBaselines, explainHold } from '../scripts/lib/pre-write-stop.mjs';
 
 const baseline = loadBaselines().mybrickhouse;
 const POLICY_OK = { ok: true, results: [] };
@@ -70,6 +70,31 @@ describe('a slow slide', () => {
     // 842 -> 422 in steps of 10: every step is under 25 points from the one before.
     expect(run(873, 832, { products: 873, available_products: 842 }).write).toBe(true);
     expect(run(873, 422, { products: 873, available_products: 432 }).write).toBe(true);
+  });
+});
+
+describe('the parsed-count limit compares with the last written run too', () => {
+  it('a feed of 850 products is held when the last written run had 985 (90% of 985 is 886), though it passes the approved 873', () => {
+    const plan = run(850, 830, { products: 985, available_products: 830 });
+    expect(plan.write).toBe(false);
+    expect(plan.reasons.join()).toMatch(/parsed 850 < 90% of last written run 985/);
+  });
+  it('with no record, the same 850 passes the approved baseline', () => {
+    expect(run(850, 830, null).reasons.join()).not.toMatch(/parsed/);
+  });
+});
+
+describe('the floor has its own alert text, with no approve step', () => {
+  it('explainHold names the floor and says an approval cannot release it', () => {
+    const plan = run(873, 300, { products: 873, available_products: 842 }, { store: 'lego.in', available: 300 });
+    const held = explainHold('LEGO.in', plan.reasons, 'lego.in');
+    expect(held.cause).toMatch(/hard floor/);
+    expect(held.action).toMatch(/approval input is not enough/);
+    expect(held.action).not.toMatch(/dispatch scrape-prices\.yml/);
+  });
+  it('an ordinary share hold still gets the approve step', () => {
+    const plan = run(985, 691, null);
+    expect(explainHold('LEGO.in', plan.reasons, 'lego.in').action).toMatch(/approve_store=lego\.in/);
   });
 });
 

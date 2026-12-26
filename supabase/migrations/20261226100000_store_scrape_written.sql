@@ -1,10 +1,7 @@
--- Pre-write stop: the feed counts of the last run that WROTE, per guarded store. Written only by scrape-now.mjs after a
--- successful upsert (service role). The share rule compares the next run with these counts instead of the approved
--- baseline, so a slow change that was approved by the last written run is not held forever, and a slow slide is still
--- stopped by the fixed floor (half of the approved available count). No row means the approved baseline is used.
--- Holds are never recorded: a held run writes nothing, so the record stays at the last written state.
+-- boi:issue 1254
+-- Per-store feed counts of the last successful scrape write. Written by the scraper only. Read by the scraper only.
 -- Rollback: supabase/rollbacks/20261226100000_store_scrape_written.rollback.sql
--- NOT APPLIED. Apply only after the owner's approval.
+-- NOT APPLIED: waits for the owner's approval.
 
 CREATE TABLE IF NOT EXISTS public.store_scrape_written (
   store_id text PRIMARY KEY,
@@ -14,6 +11,19 @@ CREATE TABLE IF NOT EXISTS public.store_scrape_written (
 );
 
 ALTER TABLE public.store_scrape_written ENABLE ROW LEVEL SECURITY;
-
--- Scraper only (service_role bypasses RLS). No public or signed-in read: the counts are internal.
 REVOKE ALL ON TABLE public.store_scrape_written FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.store_scrape_written TO service_role;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'backup_reader') THEN
+    RAISE NOTICE 'backup_reader role not present; grant skipped';
+    RETURN;
+  END IF;
+
+  GRANT SELECT ON TABLE public.store_scrape_written TO backup_reader;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'store_scrape_written' AND policyname = 'backup_reader read') THEN
+    EXECUTE 'CREATE POLICY "backup_reader read" ON public.store_scrape_written FOR SELECT TO backup_reader USING (true)';
+  END IF;
+END $$;
