@@ -168,8 +168,8 @@ DURATION_TOLERANCE = 0.10  # +-10% per the VID-QP-02 brief (private repository) 
 # car_build_texture bed (see mix_bed_into_segment) fills any extra time.
 READING_SPEED_CPS = 15.0
 
-# Quiet Panic's own private copy (24 patterns), not the general list in
-# scripts/video/gates.py (23), not imported, per this build's isolation precedent.
+# Quiet Panic's own private copy, not the general list in
+# scripts/video/gates.py, not imported, per this build's isolation precedent.
 # Quiet Panic is a spoken-script format like VID-P4, so the same spoken-word bans apply.
 from qp_banned_patterns import banned_patterns  # noqa: E402  (the private 24-pattern list)
 
