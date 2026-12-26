@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { checkNumbers } from '../scripts/ci/issue-numbers.mjs';
 
 const repo = 'bricksofindia007/bricks-of-india';
-const fake = (statuses: Record<number, number | Error>) => async (url: string) => {
-  const n = Number(url.split('/').pop());
+const fake = (statuses: Record<number, number | Error>) => async (url: RequestInfo | URL) => {
+  const n = Number(String(url).split('/').pop());
   const v = statuses[n] ?? 200;
   if (v instanceof Error) throw v;
   return { status: v } as Response;
@@ -29,7 +29,7 @@ describe('checkNumbers', () => {
   });
   it('reads each number once', async () => {
     let calls = 0;
-    await checkNumbers([1, 1, 2], { repo, token: 't', fetchFn: async () => { calls++; return { status: 200 } as Response; } });
+    await checkNumbers([1, 1, 2], { repo, token: 't', fetchFn: async (_url: RequestInfo | URL) => { calls++; return new Response(null, { status: 200 }); } });
     expect(calls).toBe(2);
   });
 });
