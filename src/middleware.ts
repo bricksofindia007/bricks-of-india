@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { cspHeaderFor } from '@/lib/csp';
 import { isThemeSort, themeHref } from '@/lib/theme-paging';
 
 // Issue #114: bricksofindia.com and www served plain http:// directly with no
@@ -38,5 +39,8 @@ export function middleware(request: NextRequest) {
     httpsUrl.protocol = 'https:';
     return NextResponse.redirect(httpsUrl, 308);
   }
-  return NextResponse.next();
+  const res = NextResponse.next();
+  const csp = cspHeaderFor(request.nextUrl.pathname);
+  res.headers.set(csp.name, csp.value);
+  return res;
 }
