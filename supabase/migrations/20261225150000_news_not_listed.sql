@@ -1,3 +1,4 @@
+-- boi:issue 1228
 -- Old news can be kept at its address but not listed: a visitor can open it; it is not in the news list, the home page, the
 -- author page, the related items or the sitemap, and it carries noindex. No row is changed by this migration (the default is false).
 -- The pages read this table with the public key (src/lib/supabase.ts), so anon and authenticated need the column; the server

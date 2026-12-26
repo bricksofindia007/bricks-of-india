@@ -14,23 +14,43 @@ export const NEWS_MAX_AGE_DAYS = 14;
 export const REASON_NEWS = 'daily topic-queue rule: news draft older than 14 days';
 export const REASON_UNLISTED = 'daily topic-queue rule: review with no in-stock Indian listing';
 
-/** Pure. The set number written in brackets in a title, e.g. "Star Wars [75192] review" -> "75192". */
+/**
+ * Pure. The set number of a title. A number in brackets wins: "Star Wars [75192] review" -> "75192", "NCC-1701-D (10356)" -> "10356".
+ * Without brackets it counts only when the title holds exactly one run of 4 to 6 digits that is not a price (after a rupee sign,
+ * Rs or INR, or before a percent sign) and not a year (1900 to 2099).
+ */
 export function setNumberFromTitle(title) {
-  const m = String(title ?? '').match(/[\[(](\d{4,6})[\])]/);
-  return m ? m[1] : null;
+  const t = String(title ?? '');
+  const bracketed = t.match(/[\[(](\d{4,6})[\])]/);
+  if (bracketed) return bracketed[1];
+  const found = [];
+  for (const m of t.matchAll(/(?<![\w.])\d{4,6}(?!\w)/g)) {
+    const before = t.slice(Math.max(0, m.index - 4), m.index);
+    const after = t.slice(m.index + m[0].length, m.index + m[0].length + 2);
+    if (/(₹|\$|£|€|Rs\.?\s*|INR\s*)$/i.test(before)) continue; // a price
+    if (after.trimStart().startsWith('%')) continue; // a percentage
+    if (/^(19|20)\d\d$/.test(m[0])) continue; // a year
+    found.push(m[0]);
+  }
+  return found.length === 1 ? found[0] : null;
 }
 
 /** Pure. True when a news draft is older than the limit. */
+// The table's columns are draft_format, source_title and draft_title; format and title are read too, for rows made by hand.
+// The title is the first one that is not empty: source_title, then draft_title, then title.
+export const formatOf = (row) => row.draft_format ?? row.format;
+export const titleOf = (row) => [row.source_title, row.draft_title, row.title].find(x => typeof x === 'string' && x.trim() !== '') ?? '';
+
 export function isStaleNews(row, now) {
-  if (row.format !== 'news' || !row.created_at) return false;
+  if (formatOf(row) !== 'news' || !row.created_at) return false;
   const ageDays = (now.getTime() - new Date(row.created_at).getTime()) / 86_400_000;
   return ageDays > NEWS_MAX_AGE_DAYS;
 }
 
 /** Pure. True when a review draft has no in-stock priced listing for its set number. */
 export function isUnlistedReview(row, listedSetNumbers) {
-  if (row.format !== 'review') return false;
-  const setNumber = setNumberFromTitle(row.title);
+  if (formatOf(row) !== 'review') return false;
+  const setNumber = setNumberFromTitle(titleOf(row));
   if (!setNumber) return false; // no set number in the title: the rule does not apply, leave the row alone
   return !listedSetNumbers.has(setNumber);
 }
@@ -45,7 +65,7 @@ export function planChanges(drafts, listedSetNumbers, now) {
   return changes;
 }
 
-/** Pure. Set numbers that have at least one in-stock priced listing. */
+/** Pure. Set numbers that have at least one in-stock priced listing. store_prices.set_id holds the set number itself. */
 export function listedSetNumbers(priceRows) {
   const set = new Set();
   for (const r of priceRows) {

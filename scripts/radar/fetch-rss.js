@@ -2,7 +2,7 @@
 /**
  * RADAR-01 fetcher — multi-tier RSS/API/scrape/reddit/youtube ingestion.
  *
- * Reads config/sources.json, fetches each source, normalises items, writes
+ * Reads the private source list (BOI_SOURCES_PATH), fetches each source, normalises items, writes
  * to raw_signals with dedup_status='pending'. Dedup is RADAR-02's job.
  *
  * Usage:
@@ -23,7 +23,6 @@ const { createClient } = require('@supabase/supabase-js');
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const UA           = 'BricksOfIndia-RadarBot/1.0 (+https://bricksofindia.com)';
-const SOURCES_PATH = path.join(__dirname, '../../config/sources.json');
 const { loadSources, privateMode } = require('./private-values.js');
 const { readPageText, readPageJson } = require('../lib/page-read.cjs');
 const PRIVATE = privateMode();
@@ -513,7 +512,7 @@ async function processSource(source, tier) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 async function main() {
   const t0          = Date.now();
-  const { data: sourcesData } = loadSources(SOURCES_PATH);
+  const { data: sourcesData } = loadSources();
 
   const allSources = [
     ...sourcesData.tier_1_editorial.map(s  => ({ ...s, tier: 1 })),

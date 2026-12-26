@@ -7,6 +7,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { protectCorrected } from './lib/cmf-corrected.mjs';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -90,7 +91,7 @@ async function main() {
   for (const series of CMF_SERIES) {
     try {
       const figures = await fetchFigures(series);
-      const { error } = await sb.from('cmf_figures').upsert(figures, { onConflict: 'figure_number' });
+      const { error } = await sb.from('cmf_figures').upsert(protectCorrected(figures), { onConflict: 'figure_number' });
       if (error) throw error;
       console.log(`✓ ${series.name}: ${figures.length} figures`);
       total += figures.length;
