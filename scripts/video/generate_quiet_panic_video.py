@@ -168,19 +168,10 @@ DURATION_TOLERANCE = 0.10  # +-10% per the VID-QP-02 brief (private repository) 
 # car_build_texture bed (see mix_bed_into_segment) fills any extra time.
 READING_SPEED_CPS = 15.0
 
-# The same private copy as scripts/video/gates.py (banned_patterns) --
-# not imported, per this build's isolation precedent. Quiet Panic is a
-# spoken-script format like VID-P4, so the same spoken-word bans apply.
-import json as _json_bp  # noqa: E402
-from functools import lru_cache as _lru_cache  # noqa: E402
-from private_values import load_text as _load_text_bp  # noqa: E402
-
-
-@_lru_cache(maxsize=None)
-def banned_patterns() -> tuple:
-    """The G2 banned patterns: the private copy named by BOI_BANNED_PATTERNS_PATH.
-    Stops when it is not set, cannot be read or is empty; no built-in copy is used."""
-    return tuple(_json_bp.loads(_load_text_bp("BOI_BANNED_PATTERNS_PATH")))
+# Quiet Panic's own private copy (24 patterns), not the general list in
+# scripts/video/gates.py (23), not imported, per this build's isolation precedent.
+# Quiet Panic is a spoken-script format like VID-P4, so the same spoken-word bans apply.
+from qp_banned_patterns import banned_patterns  # noqa: E402  (the private 24-pattern list)
 
 # New for Quiet Panic -- small manually curated list per the VID-QP-01 brief (private repository)
 # section 2's rule ("no words like 'hubris' that need a dictionary") and

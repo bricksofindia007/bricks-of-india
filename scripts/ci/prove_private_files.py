@@ -30,6 +30,7 @@ CHECKS = [
     ('codex/BOI_Codex_v2_qp_trimmed.md', 'BOI_CODEX_QP_TRIMMED_PATH', 'quiet_panic_script_gen', '_load_trimmed_codex()'),
     ('prompts/coherence-judge.txt', 'BOI_COHERENCE_JUDGE_PATH', 'coherence_judge', 'judge_prompt()'),
     ('prompts/banned-patterns.json', 'BOI_BANNED_PATTERNS_PATH', 'gates', 'banned_patterns()'),
+    ('prompts/quiet-panic-banned-patterns.json', 'BOI_QP_BANNED_PATTERNS_PATH', 'qp_banned_patterns', 'banned_patterns()'),
     ('prompts/g19-rule.txt', 'BOI_G19_RULE_PATH', 'config.g19', 'g19_rule()'),
 ]
 
@@ -46,7 +47,7 @@ def main() -> int:
     # The judge texts come from their own fetch folder (BOI_PROVE_JUDGE_DIR, set by the fetch action), not the main one.
     judge_base = Path(os.environ.get('BOI_PROVE_JUDGE_DIR') or base)
     def where(rel):
-        return judge_base / rel if rel.startswith(('prompts/coherence-judge', 'prompts/banned-patterns', 'prompts/g19-rule')) else base / rel
+        return judge_base / rel if rel.startswith(('prompts/coherence-judge', 'prompts/banned-patterns', 'prompts/quiet-panic-banned-patterns', 'prompts/g19-rule')) else base / rel
     failures = 0
     # Set every variable first: the modules read them when imported.
     for rel, env, _, _ in CHECKS:
