@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  setNumberFromTitle, isStaleNews, isUnlistedReview, planChanges, listedSetNumbers,
+  setNumberFromTitle, titleOf, isStaleNews, isUnlistedReview, planChanges, listedSetNumbers,
   REASON_NEWS, REASON_UNLISTED,
 } from '../scripts/ci/topic-queue-rule.mjs';
 
@@ -70,5 +70,36 @@ describe('plan and reasons', () => {
   });
   it('a row that matches neither rule is not planned', () => {
     expect(planChanges([{ id: 'k', format: 'news', created_at: daysAgo(2), title: 'x' }], new Set(), NOW)).toEqual([]);
+  });
+});
+
+// Rows in the shape the database gives: store_prices.set_id is the set number; titles come from source_title first.
+describe('the rule on database-shaped rows', () => {
+  it('a set number without brackets counts only when it is the one number in the title', () => {
+    expect(setNumberFromTitle('NCC-1701-D (10356)')).toBe('10356');
+    expect(setNumberFromTitle('Millennium Falcon 75192 review')).toBe('75192');
+    expect(setNumberFromTitle('Save Rs 2999 on the set')).toBe(null);
+    expect(setNumberFromTitle('Save 1500 rupees, set 76476 and set 10356')).toBe(null);
+    expect(setNumberFromTitle('Best sets of 2026 for kids')).toBe(null);
+    expect(setNumberFromTitle('Off 25% on 76476')).toBe('76476');
+    expect(setNumberFromTitle('Quick take')).toBe(null);
+  });
+  it('the title is source_title first, then draft_title, then title', () => {
+    expect(titleOf({ source_title: 'Src [10327]', draft_title: 'Draft [1]', title: 'T [2]' })).toBe('Src [10327]');
+    expect(titleOf({ source_title: '  ', draft_title: 'Draft [1]' })).toBe('Draft [1]');
+    expect(titleOf({ title: 'T [2]' })).toBe('T [2]');
+  });
+  it('the real case: price set_id "76476" and title "(76476)" is kept while the set is listed', () => {
+    const listed = listedSetNumbers([{ set_id: '76476', in_stock: true, price_inr: 5000 }]);
+    expect(isUnlistedReview({ draft_format: 'review', draft_title: '(76476)' }, listed)).toBe(false);
+  });
+  it('a review whose set has no in-stock priced listing is unlisted', () => {
+    const listed = listedSetNumbers([{ set_id: '76476', in_stock: false, price_inr: 5000 }, { set_id: '10327', in_stock: true, price_inr: 0 }]);
+    expect(isUnlistedReview({ draft_format: 'review', source_title: 'Thing (10327)' }, listed)).toBe(true);
+    expect(isUnlistedReview({ draft_format: 'review', source_title: 'Thing (76476)' }, listed)).toBe(true);
+  });
+  it('a news row with the table column names is stale after 14 days', () => {
+    expect(isStaleNews({ draft_format: 'news', created_at: daysAgo(15) }, NOW)).toBe(true);
+    expect(isStaleNews({ draft_format: 'news', created_at: daysAgo(13) }, NOW)).toBe(false);
   });
 });
