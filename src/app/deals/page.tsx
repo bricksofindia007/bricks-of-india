@@ -17,7 +17,7 @@ import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { MASCOTS } from '@/lib/brand';
 import { TaglineWink } from '@/components/ui/Taglines';
 import { SaleBanner } from '@/components/sales/SaleBanner';
-import { DealsList, type DealGroup, type DealRow } from '@/components/deals/DealsList';
+import { DealsList, type DealRow } from '@/components/deals/DealsList';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Best LEGO Deals in India Right Now',
@@ -98,10 +98,8 @@ export default async function DealsPage() {
   };
   const hotRows = withSet.filter((d) => d.deal_tier === 'hot').map(row);
   const plainRows = withSet.filter((d) => d.deal_tier === 'deal').map(row);
-  const groups: DealGroup[] = [
-    { title: 'HOT DEALS', sub: 'Hot deal: 20% or more below MRP', rows: hotRows },
-    { title: 'DEALS', sub: 'Deal: 10–20% below MRP', rows: plainRows },
-  ].filter((g) => g.rows.length > 0);
+  // One flat list: the client groups it (Biggest discount keeps the hot and plain groups; other sorts are one list).
+  const rows = [...hotRows, ...plainRows];
 
   return (
     <div className="bg-white min-h-screen">
@@ -133,7 +131,7 @@ export default async function DealsPage() {
       <ToycraDiscountBanner variant="full" shopLink />
 
       <div className="max-w-site mx-auto px-4 py-10">
-        {groups.length === 0 ? (
+        {rows.length === 0 ? (
           <div className="text-center py-16">
             <Image
               src={MASCOTS.blue.phone}
@@ -155,7 +153,7 @@ export default async function DealsPage() {
             </Link>
           </div>
         ) : (
-          <DealsList groups={groups} />
+          <DealsList rows={rows} />
         )}
 
         <p className="text-xs text-gray-400 text-center mt-8 border-t border-border pt-4">

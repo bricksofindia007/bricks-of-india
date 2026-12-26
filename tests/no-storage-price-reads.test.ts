@@ -67,7 +67,8 @@ describe('the price reads use it', () => {
     const list = read('src/app/sets/page.tsx');
     expect(list).toMatch(/const getAllSetsStorePrices = async/);
     expect(list).toContain('await readStorePriceRows()');
-    expect(list).toMatch(/const getSetsDefaultOrder = storedCache\(/);
+    expect(list).toContain("from '@/lib/sets-skeleton'");
+    expect(read('src/lib/sets-skeleton.ts')).toMatch(/export const getSetsSkeleton = storedCache\(/);
   });
   it('the price drops current prices come from the shared price list; the computed drops are a 4 h shared copy', () => {
     const s = read('src/app/lab/price-drops/page.tsx');

@@ -180,7 +180,7 @@ describe('the static table covers the pages that hold cached reads', () => {
     const walk = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(n)) files.push(p); } };
     walk(join(ROOT, 'src/app')); walk(join(ROOT, 'src/lib'));
     const withCache = files.filter((f) => /storedCache\(|changeCheckedCache\(/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(ROOT.length + 1).replace(/\\/g, '/'));
-    const table = new Set(['src/lib/collection-facts.ts', 'src/app/news/page.tsx', 'src/lib/theme-index.ts', 'src/lib/compare-sets.ts', 'src/lib/review-prices.ts', 'src/lib/set-answers-copy.ts', 'src/lib/no-storage-render.ts', 'src/lib/change-list.ts', 'src/app/api/cmf-figures/route.ts']);
+    const table = new Set(['src/lib/collection-facts.ts', 'src/app/news/page.tsx', 'src/lib/theme-index.ts', 'src/lib/compare-sets.ts', 'src/lib/review-prices.ts', 'src/lib/set-answers-copy.ts', 'src/lib/no-storage-render.ts', 'src/lib/sets-skeleton.ts', 'src/lib/change-list.ts', 'src/app/api/cmf-figures/route.ts']);
     for (const f of withCache) if (!table.has(f) && !(LOADER_FILES.includes(f))) expect.fail(`not in the table: ${f}`);
   });
 });

@@ -14,6 +14,10 @@ import { MASCOTS, THEMES, PRICE_RANGES } from '@/lib/brand';
 import { getPriceSummaries } from '@/lib/price-summary';
 import { getStores, storeLabels } from '@/lib/stores';
 import { mergeRebrickableHits, mergedTotal, stripVariantSuffix } from '@/lib/search-merge';
+import { orderSets, parseSetSort, SET_SORT_LABELS, SET_SORT_VALUES, type SetSort } from '@/lib/set-sort';
+import { getSetsSkeleton } from '@/lib/sets-skeleton';
+import { AutoSubmitForm } from '@/components/sets/AutoSubmitForm';
+import type { SearchRow } from '@/lib/compare-sets';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Compare LEGO Prices in India',
@@ -23,7 +27,7 @@ export const metadata: Metadata = buildMetadata({
 
 const PAGE_SIZE = 24;
 
-type SearchParams = { q?: string; theme?: string; price?: string; page?: string; noPrice?: string };
+type SearchParams = { q?: string; theme?: string; price?: string; page?: string; noPrice?: string; sort?: string; instock?: string };
 
 interface Props {
   searchParams: Promise<SearchParams>;
@@ -36,11 +40,38 @@ function buildUrl(current: SearchParams, overrides: Partial<SearchParams>): stri
   if (merged.theme)                       params.set('theme',   merged.theme);
   if (merged.price)                       params.set('price',   merged.price);
   if (merged.noPrice === '1')             params.set('noPrice', '1');
+  if (merged.sort && merged.sort !== 'best') params.set('sort', merged.sort);
+  if (merged.instock === '1')             params.set('instock', '1');
   if (merged.page && merged.page !== '1') params.set('page',    merged.page);
   const qs = params.toString();
   return qs ? `/compare?${qs}` : '/compare';
 }
 
+
+// Cheapest first (the compare page's order as it has always been) unless a sort is chosen. The shared sort rule (set-sort.ts)
+// takes the cheapest fresh price, the summary discount and the skeleton's pieces: nothing here reads the database.
+async function orderForCompare(
+  matched: SearchRow[],
+  cheapest: ReadonlyMap<string, number>,
+  sort: SetSort | 'best',
+  instockOnly: boolean,
+): Promise<SearchRow[]> {
+  const kept = instockOnly ? matched.filter((r) => cheapest.has(r.n)) : matched;
+  if (sort === 'best') return orderCheapestFirst(kept, cheapest);
+  const pieces = new Map((await getSetsSkeleton()).map((s) => [s.set_number, s.pieces]));
+  const summaries = await getPriceSummaries(null, kept.map((r) => r.n));
+  return orderSets(
+    kept.map((r) => ({
+      set_number: r.n,
+      year: r.y || null,
+      pieces: pieces.get(r.n) ?? null,
+      price: cheapest.get(r.n) ?? null,
+      discount: summaries.get(r.n)?.discount_pct ?? null,
+      row: r,
+    })),
+    sort,
+  ).map((x) => x.row);
+}
 
 export default async function ComparePage(props: Props) {
   const searchParams = await props.searchParams;
@@ -48,6 +79,9 @@ export default async function ComparePage(props: Props) {
   const themeFilter    = searchParams.theme ?? '';
   const priceFilter    = searchParams.price ?? '';
   const includeNoPrice = searchParams.noPrice === '1';
+  const sortRaw        = searchParams.sort ?? '';
+  const sortKey: SetSort | 'best' = sortRaw && sortRaw !== 'best' ? (parseSetSort(sortRaw) === 'oldest' ? 'newest' : parseSetSort(sortRaw)) : 'best';
+  const instockOnly    = searchParams.instock === '1';
   const page           = Math.max(1, parseInt(searchParams.page ?? '1'));
   const from           = (page - 1) * PAGE_SIZE;
   const to             = from + PAGE_SIZE - 1;
@@ -59,7 +93,8 @@ export default async function ComparePage(props: Props) {
   const enabled = await enabledStoreIds();
 
   // ── Rebrickable-first for plain-text search (no theme/price filter) ──────────
-  const useRebrickable = !!q && !themeFilter && !priceFilter;
+  // A chosen sort or the stock box works from the shared lists, so the search keeps to them (Rebrickable only for the default).
+  const useRebrickable = !!q && !themeFilter && !priceFilter && sortKey === 'best' && !instockOnly;
 
   if (useRebrickable) {
     try {
@@ -134,7 +169,7 @@ export default async function ComparePage(props: Props) {
 
         const matched = matchSets(list, { q, theme: themeFilter, numbers: new Set(Object.keys(tempMap)) });
         // Cheapest first across every match, with the price range's own prices.
-        const ordered = orderCheapestFirst(matched, new Map(Object.entries(tempMap).map(([k, v]) => [k, v.price_inr])));
+        const ordered = await orderForCompare(matched, new Map(Object.entries(tempMap).map(([k, v]) => [k, v.price_inr])), sortKey, instockOnly);
         total = ordered.length;
         sets = await loadCardsFor(ordered.slice(from, to + 1).map((r) => r.n));
 
@@ -146,7 +181,7 @@ export default async function ComparePage(props: Props) {
       // Cheapest first across every match: one shared price list, fresh in-stock rows only.
       const matched = matchSets(list, { q, theme: themeFilter });
       const cheapest = cheapestFreshPrices(keepEnabled(await inStockPriceRows(), enabled));
-      const ordered = orderCheapestFirst(matched, cheapest);
+      const ordered = await orderForCompare(matched, cheapest, sortKey, instockOnly);
       total = ordered.length;
       sets = await loadCardsFor(ordered.slice(from, to + 1).map((r) => r.n));
     }
@@ -190,7 +225,7 @@ export default async function ComparePage(props: Props) {
               </h1>
               <p className="text-gray-300 font-body">
                 {total > 0
-                  ? (usedRebrickable ? `${total.toLocaleString()} sets.` : `${total.toLocaleString()} sets. Cheapest first.`)
+                  ? (usedRebrickable ? `${total.toLocaleString()} sets.` : `${total.toLocaleString()} sets${sortKey === 'best' ? '. Cheapest first.' : '.'}`)
                   : 'Search LEGO sets across multiple websites.'}
               </p>
             </div>
@@ -282,6 +317,30 @@ export default async function ComparePage(props: Props) {
             </Link>
           )}
         </div>
+
+        {/* ── Sort and stock: the shared bar's words. Cheapest first is the default; Best match once a search is made. ── */}
+        <AutoSubmitForm key={buildUrl(searchParams, {})} action="/compare" className="flex flex-wrap gap-3 items-end mb-8">
+          {q && <input type="hidden" name="q" value={q} />}
+          {themeFilter && <input type="hidden" name="theme" value={themeFilter} />}
+          {priceFilter && <input type="hidden" name="price" value={priceFilter} />}
+          {includeNoPrice && <input type="hidden" name="noPrice" value="1" />}
+          <div className="flex flex-col gap-1">
+            <label htmlFor="compare-sort" className="text-xs font-bold text-gray-500 tracking-wide">Sort by</label>
+            <select id="compare-sort" name="sort" defaultValue={sortRaw || 'best'} className="border border-border rounded-lg px-3 py-2 text-sm bg-white font-body min-w-[170px]">
+              <option value="best">{q ? 'Best match' : SET_SORT_LABELS.price_asc}</option>
+              {SET_SORT_VALUES.filter((v) => q || v !== 'price_asc').map((v) => (
+                <option key={v} value={v}>{SET_SORT_LABELS[v]}</option>
+              ))}
+            </select>
+          </div>
+          <label className="flex items-center gap-2 border border-border rounded-lg px-3 bg-white cursor-pointer text-sm font-body h-[38px]">
+            <input type="checkbox" name="instock" value="1" defaultChecked={instockOnly} className="accent-[#F7A800] w-4 h-4" />
+            In stock only
+          </label>
+          <noscript>
+            <button type="submit" className="px-5 py-2 bg-[#F7A800] text-[#0F2D6B] font-bold rounded-lg text-sm">Apply</button>
+          </noscript>
+        </AutoSubmitForm>
 
         {/* ── Results ───────────────────────────────────────────────────── */}
         {sets.length === 0 ? (

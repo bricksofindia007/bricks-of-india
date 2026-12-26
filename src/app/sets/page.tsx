@@ -8,8 +8,7 @@ import { AutoSubmitForm } from '@/components/sets/AutoSubmitForm';
 import Image from 'next/image';
 import { storedCache } from '@/lib/no-storage-render';
 import { createServerClient } from '@/lib/supabase';
-import { loadAllSetsOrder } from '@/lib/sets-order';
-import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { getSetsSkeleton } from '@/lib/sets-skeleton';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { SetCard } from '@/components/sets/SetCard';
@@ -37,16 +36,6 @@ const PAGE_SIZE = 48;
 // The sort words are the shared ones (set-sort.ts). /sets has no "Oldest first" (that one is a theme page sort).
 const SETS_SORT_OPTIONS: { value: SetSort; label: string }[] = SET_SORT_VALUES.map((v) => ({ value: v, label: SET_SORT_LABELS[v] }));
 
-// The skeleton of every set: number, year, theme and pieces, newest first. Read in pages of 1,000 and cached hourly
-// (the same clock as the price read), so a page view does not scan the table. The copy's name changed when pieces joined
-// it: the old copy has no pieces, so it is not read.
-// CF-28: the skeleton is also one shared KV copy, refreshed every 6 h (kv-list-cache.ts). The in-memory copy above it
-// stays as the second layer.
-const getSetsDefaultOrder = storedCache(
-  async () => cachedList('sets-order-pieces', LIST_CLOCKS.setsOrder, () => loadAllSetsOrder(createServerClient())),
-  ['sets-default-order-pieces'],
-  { revalidate: READ_REVALIDATE_SECONDS },
-);
 
 const PRICE_BANDS = SETS_PRICE_BANDS; // #381: defined in src/lib/price-bands.ts (label/bound test)
 
@@ -181,7 +170,7 @@ export default async function SetsPage(props: Props) {
   // ── 2. Resolve the page of sets ───────────────────────────────────────────
   // One order for every sort (set-sort.ts): priced sets first, unpriced last. Everything here comes from shared copies:
   // the set skeleton (hourly), the price list and the summaries (4 hours). No request reads the database for the order.
-  const order = await getSetsDefaultOrder();
+  const order = await getSetsSkeleton();
   const summaries = await getPriceSummaries(null, order.map((r) => r.set_number));
 
   // The theme's own membership (its page's list), or the exact theme name when the theme is not a curated one.
