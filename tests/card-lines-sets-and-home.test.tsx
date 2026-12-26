@@ -1,5 +1,4 @@
-// Order 79: the Sets cards get their own store rows (the code line shows on Sets too, with no new read);
-// the four big home cards show the price at its former size; their grey line names no store.
+// The Sets cards get their own store rows (the code line shows on Sets too, with no new read); the four big home cards show the price at its former size; their grey line names no store.
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SetCard } from '../src/components/sets/SetCard';
