@@ -1,3 +1,4 @@
+import { titleYear } from '@/lib/title-year';
 import { must } from '@/lib/read-result';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import Link from 'next/link';
@@ -18,7 +19,7 @@ import { TaglineWink } from '@/components/ui/Taglines';
 export const revalidate = 86400; // = READ_REVALIDATE_SECONDS (src/lib/route-cadence.ts; segment config must be a literal)
 
 export const metadata: Metadata = buildMetadata({
-  title: 'LEGO Opinion & Hot Takes India 2026',
+  title: `LEGO Opinion & Hot Takes India ${titleYear()}`,
   description: 'Honest opinions on LEGO sets, pricing, and collecting in India. No PR fluff — just straight talk about what\'s worth your money and what isn\'t.',
   path: '/opinion',
 });

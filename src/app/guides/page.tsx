@@ -1,3 +1,4 @@
+import { titleYear } from '@/lib/title-year';
 import Link from 'next/link';
 import { visitorPictureSrcs, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import Image from 'next/image';
@@ -10,7 +11,7 @@ import { formatDate } from '@/lib/utils';
 import { MASCOTS } from '@/lib/brand';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'LEGO Buying Guides India 2026 — Tips, Deals & Advice',
+  title: `LEGO Buying Guides India ${titleYear()} — Tips, Deals & Advice`,
   description: 'Expert LEGO buying guides for Indian collectors. Learn how to buy LEGO in India, find the best deals, avoid import traps, and build your collection smartly.',
   path: '/guides',
 });
@@ -22,7 +23,7 @@ export const metadata: Metadata = buildMetadata({
 // Every filter returned zero results. Rebuilt to the real category set:
 // the original 'lego-101' plus the 4 categories migrated in from
 // blog_posts (§2) — Buying Guides, How-To, Gift Guides, Value Picks.
-const GUIDE_CATEGORIES = ['lego-101', 'Buying Guides', 'How-To', 'Gift Guides', 'Value Picks'];
+const GUIDE_CATEGORIES = ['You Asked', 'lego-101', 'Buying Guides', 'How-To', 'Gift Guides', 'Value Picks'];
 const GUIDE_CATEGORY_LABELS: Record<string, string> = { 'lego-101': 'LEGO 101' };
 const guideCategoryLabel = (cat: string) => GUIDE_CATEGORY_LABELS[cat] ?? cat;
 
@@ -75,7 +76,8 @@ export default async function GuidesPage(props: { searchParams: Promise<{ catego
           >
             All
           </Link>
-          {GUIDE_CATEGORIES.map((cat) => (
+          {/* A group with no guide yet shows no tab. */}
+          {GUIDE_CATEGORIES.filter((cat) => all.some((g) => g.category === cat)).map((cat) => (
             <Link
               key={cat}
               href={`/guides?category=${encodeURIComponent(cat)}`}

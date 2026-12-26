@@ -1,3 +1,4 @@
+import { titleYear } from '@/lib/title-year';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { getThemeCardOgUrl } from '@/lib/themeCard';
@@ -32,12 +33,12 @@ export function themeRouteMetadata(slug: string, page: number, sort: ThemeSort |
   if (!theme) return { title: 'Theme Not Found' };
   return buildMetadata({
     title: page > 1
-      ? `LEGO ${theme.name} Sets India 2026 — Page ${page}`
-      : `LEGO ${theme.name} Sets India 2026 — Compare Prices`,
+      ? `LEGO ${theme.name} Sets India ${titleYear()} — Page ${page}`
+      : `LEGO ${theme.name} Sets India ${titleYear()} — Compare Prices`,
     description: `All LEGO ${theme.name} sets available in India. Compare prices across Indian stores and find the best deals.`,
     path: canonicalThemePath(slug, page),
     image: getThemeCardOgUrl(theme.slug),
-    ogTitle: `LEGO ${theme.name} Sets India 2026 — Bricks of India`,
+    ogTitle: `LEGO ${theme.name} Sets India ${titleYear()} — Bricks of India`,
     ogDescription: `Compare all LEGO ${theme.name} prices across Indian stores.`,
     ...(sort || themeIsThin(slug) ? { robots: { index: false, follow: true } } : {}),
   });

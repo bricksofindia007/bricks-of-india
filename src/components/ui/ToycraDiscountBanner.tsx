@@ -5,6 +5,7 @@ import { storeDisplayName } from '@/lib/store-display-names';
 
 const TOYCRA = storeDisplayName('toycra');
 import { BRAND } from '@/lib/brand';
+import { TrackedLink } from '@/components/analytics/TrackedLink';
 
 // Round 3 (Abhinav, 2 Oct 2026 night): no disclosure beside the code; it lives on the legal pages
 // (/legal/affiliate-disclosure, linked from the footer, and the Terms clause). "full-price sets" since 2 Oct.
@@ -19,9 +20,11 @@ function SecondLine({ className }: { className?: string }) {
 
 interface ToycraDiscountBannerProps {
   variant?: 'full' | 'compact' | 'inline';
+  // Deals only: one small "Shop Toycra" link beside the copy button.
+  shopLink?: boolean;
 }
 
-export function ToycraDiscountBanner({ variant = 'full' }: ToycraDiscountBannerProps) {
+export function ToycraDiscountBanner({ variant = 'full', shopLink = false }: ToycraDiscountBannerProps) {
   const [copied, setCopied] = useState(false);
 
   const copyCode = () => {
@@ -80,12 +83,26 @@ export function ToycraDiscountBanner({ variant = 'full' }: ToycraDiscountBannerP
             <SecondLine className="block text-dark/70 text-xs mt-1" />
           </div>
         </div>
-        <button
-          onClick={copyCode}
-          className="shrink-0 bg-dark text-white font-bold px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors text-sm tracking-wide"
-        >
-          {copied ? '✓ Code Copied!' : 'Copy ABHINAV12'}
-        </button>
+        <div className="shrink-0 flex items-center gap-3">
+          <button
+            onClick={copyCode}
+            className="bg-dark text-white font-bold px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors text-sm tracking-wide"
+          >
+            {copied ? '✓ Code Copied!' : 'Copy ABHINAV12'}
+          </button>
+          {shopLink && (
+            <TrackedLink
+              event="click_store_listing"
+              params={{ page_type: 'deals', store: 'toycra', store_name: TOYCRA }}
+              href="https://www.toycra.com"
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              className="text-sm font-bold text-dark underline"
+            >
+              Shop Toycra
+            </TrackedLink>
+          )}
+        </div>
       </div>
     </div>
   );

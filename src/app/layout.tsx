@@ -1,3 +1,4 @@
+import { titleYear } from '@/lib/title-year';
 import type { Metadata } from "next";
 import Script from "next/script";
 import localFont from "next/font/local";
@@ -76,7 +77,7 @@ export const metadata: Metadata = {
     // static route, pointing all of them at the homepage. Each route now
     // sets og:url = its own canonical via buildMetadata() (src/lib/metadata.ts).
     siteName: "Bricks of India",
-    title: "Bricks of India — LEGO Price Comparison & Reviews in India 2026",
+    title: `Bricks of India — LEGO Price Comparison & Reviews in India ${titleYear()}`,
     description:
       `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
     images: [

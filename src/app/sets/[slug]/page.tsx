@@ -1,3 +1,4 @@
+import { setPageTitle } from '@/lib/set-title';
 import { staticParamsForBuild, memoryWindow } from '@/lib/no-storage-render';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -229,7 +230,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const priced = hasIndianPrice((pageData?.store_prices ?? []).map((r: { price_inr?: number | null }) => r.price_inr));
   return {
     ...buildMetadata({
-      title: `${set.name} (${set.set_number}) Price in India 2026`,
+      title: setPageTitle(set),
       description: setMetaDescription(set.name),
       path: `/sets/${canonicalSetSlugFor(set)}`,
       image: socialCardImage(set.image_url, HERO_FALLBACK_PICTURE),

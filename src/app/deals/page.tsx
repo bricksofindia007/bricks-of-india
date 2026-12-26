@@ -130,35 +130,9 @@ export default async function DealsPage() {
       </div>
 
       {/* Toycra exclusive: the one place the code is shown */}
-      <ToycraDiscountBanner variant="full" />
+      <ToycraDiscountBanner variant="full" shopLink />
 
       <div className="max-w-site mx-auto px-4 py-10">
-        {/* Spotlight: points to the code in the banner above, so the code shows once */}
-        <div className="bg-accent rounded-2xl p-6 mb-10 flex flex-col md:flex-row items-center gap-6 border-2 border-amber-600">
-          <div className="flex-1">
-            <p className="text-dark/70 text-xs font-bold tracking-widest mb-1">Exclusive Discount Code</p>
-            <h2 className="font-heading text-dark text-3xl mb-2">12% off at Toycra</h2>
-            <p className="text-dark/80 font-body mb-4">
-              Use the code in the Toycra offer above. It takes 12% off full-price sets at Toycra, minimum order ₹500.
-            </p>
-            <a
-              href="https://www.toycra.com"
-              target="_blank"
-              rel="noopener noreferrer sponsored"
-              className="inline-block bg-dark text-white font-bold px-6 py-2.5 rounded-xl hover:bg-gray-800 transition-colors text-sm"
-            >
-              Shop Toycra Now →
-            </a>
-          </div>
-          <Image
-            src={MASCOTS.red.trophy}
-            alt="Best deal"
-            width={130}
-            height={130}
-            className="object-contain shrink-0"
-          />
-        </div>
-
         {groups.length === 0 ? (
           <div className="text-center py-16">
             <Image
