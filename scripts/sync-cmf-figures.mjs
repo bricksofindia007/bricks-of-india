@@ -55,8 +55,11 @@ const CMF_SERIES = [
   { base: '71034', name: 'Series 23 Minifigures', year: 2022 },
   { base: '71037', name: 'Series 24 Minifigures', year: 2023 },
   { base: '71045', name: 'Series 25 Minifigures', year: 2024 },
-  { base: '71047', name: 'Series 26 Minifigures', year: 2024 },
-  { base: '71048', name: 'Series 27 Minifigures', year: 2024 },
+  { base: '71046', name: 'Series 26 Minifigures', year: 2024 },
+  { base: '71047', name: 'Dungeons & Dragons', year: 2024 },
+  { base: '71048', name: 'Series 27 Minifigures', year: 2025 },
+  { base: '71049', name: 'F1 Collectible Race Cars', year: 2025 },
+  { base: '71050', name: 'Spider-Man: Across the Spider-Verse', year: 2025 },
   // The four official names, as the product pages give them (25 Dec 2026).
   { base: '71051', name: 'Animals Series 28', year: 2026 },
   { base: '71052', name: 'Series 29', year: 2026 },
@@ -70,7 +73,7 @@ async function fetchFigures(series) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   return (data.results ?? [])
-    .filter(s => new RegExp(`^${series.base}-\\d+$`).test(s.set_num) && !/sealed|box|pack|complete|random/i.test(s.name))
+    .filter(s => new RegExp(`^${series.base}-\\d+$`).test(s.set_num) && !/\b(sealed|box|pack|complete|random)\b/i.test(s.name))
     .map(s => ({
       figure_number:     s.set_num,
       series_set_number: series.base,
