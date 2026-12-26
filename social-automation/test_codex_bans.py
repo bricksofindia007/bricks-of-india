@@ -34,10 +34,13 @@ class CodexParsing(unittest.TestCase):
         self.assertEqual(caption_writer.OFFVOICE_PHRASES, PRE_181_LIST)
 
     def test_new_codex_entry_is_picked_up_without_code_change(self):
-        codex = caption_writer._load_codex().replace(
-            '“Just my opinion” — every BOI take is opinion; never apologise',
-            '“Just my opinion” — every BOI take is opinion; never apologise\n\n“Jaw-dropping” — test entry',
-        )
+        codex = caption_writer._load_codex()
+        page = caption_writer._page17_text(codex)
+        heading = next(l for l in page.splitlines()
+                       if l.strip().startswith('### ')
+                       and l.strip()[4:].startswith(caption_writer._CODEX_BAN_SECTIONS))
+        self.assertEqual(codex.count(heading), 1)
+        codex = codex.replace(heading, heading + '\n\n“Jaw-dropping” — test entry')
         self.assertIn('Jaw-dropping', caption_writer.parse_banned_phrases(codex))
 
     def test_structural_section_not_parsed(self):
