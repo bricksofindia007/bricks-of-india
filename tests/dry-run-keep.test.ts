@@ -1,4 +1,4 @@
-// Order 71, point 5f: a dry run keeps what it wrote (title, text, word count, provider, lint result) on a rejected
+// a dry run keeps what it wrote (title, text, word count, provider, lint result) on a rejected
 // row, with a dry_run reason; it never writes 'draft' and never publishes.
 import { describe, it, expect, vi } from 'vitest';
 import { dryRunKeep } from '../src/lib/dry-run-keep';
@@ -17,7 +17,7 @@ function fakeSb(error: unknown = null) {
 
 const outcome = { title: 'A title', body: 'The body text.', wordCount: 312, provider: 'gemini', lintResult: { overallPass: true } };
 
-describe('dry run keeps the written draft (order 71, point 5f)', () => {
+describe('dry run keeps the written draft', () => {
   it('would publish: text and facts kept, rejected, reason dry_run: would publish', async () => {
     const { sb, calls } = fakeSb();
     const ok = await dryRunKeep(sb, 'd1', outcome, 'dry_run: would publish');

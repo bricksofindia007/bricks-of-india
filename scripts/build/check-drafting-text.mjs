@@ -65,7 +65,7 @@ function readPrivate(envName) {
   return text;
 }
 
-// Order 71, point 5c: the browser files must hold no part of either private text: the drafting text and the news writer rules.
+// the browser files must hold no part of either private text: the drafting text and the news writer rules.
 function main() {
   const drafting = readPrivate('BOI_DRAFTING_TEXT_PATH');
   const rules = readPrivate('BOI_NEWS_WRITER_RULES_PATH');

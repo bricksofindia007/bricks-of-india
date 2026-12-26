@@ -181,7 +181,7 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
       const g14Second = gate14For(second);
       return { parsed: second, lint: withGate14(lint2, g14Second), retried: true, gate14: g14Second };
     } catch (err) {
-      // The daily cap is never a failed topic: it passes up, and the topic stays as it was (order 71, point 5e).
+      // The daily cap is never a failed topic: it passes up, and the topic stays as it was.
       if (err instanceof PaidCallCapReached) throw err;
       vlog(`Regeneration call failed: ${err instanceof Error ? err.message.slice(0, 120) : String(err)} -- keeping the failing first draft`);
       return { parsed: first, lint: withGate14(lint, g14First), retried: true, gate14: g14First };

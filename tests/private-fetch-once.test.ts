@@ -1,4 +1,4 @@
-// One fetch per job (order 71, point 5a). start.sh --fetch deletes the folder of the fetch before it, so a second
+// One fetch per job. start.sh --fetch deletes the folder of the fetch before it, so a second
 // fetch in the same job removes the first one's files. Each job makes at most one fetch call, and the jobs that
 // build or run the news writer fetch both private texts in that one call.
 import { describe, it, expect } from 'vitest';

@@ -1,4 +1,4 @@
-// Dry run (order 71, point 5f): what was written is kept on the row, rejected, never published, never back to 'draft'.
+// Dry run: what was written is kept on the row, rejected, never published, never back to 'draft'.
 // The reason is "dry_run: would publish" or "dry_run: held (rule names)". Only the daily writer's dry run calls this.
 export type DryRunOutcome = {
   title?: string | null;
