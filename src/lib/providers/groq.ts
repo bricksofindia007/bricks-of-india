@@ -2,6 +2,7 @@ import type { Provider, ProviderCallInput, ProviderCallResult } from './types';
 import { FEATURE_FLAGS } from '../feature-flags';
 import { guardAiCall, recordAiCall } from '../spend-guard-pilot';
 import { guardedCall, runBudget } from '../../../scripts/lib/ai-guard.mjs';
+import { countPaidCall } from '../paid-calls';
 
 // 2026-08-22 (qwen rollout evidence pass): default model swapped from the
 // now-decommissioned llama-3.3-70b-versatile (confirmed dead, live 404) to
@@ -73,6 +74,7 @@ export class GroqProvider implements Provider {
     // 65s inter-call pacing, but giving up on the very first rate-limit
     // hit isn't real handling either.
     for (const attempt of [1, 2]) {
+      countPaidCall();
       const res = await fetch(GROQ_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },

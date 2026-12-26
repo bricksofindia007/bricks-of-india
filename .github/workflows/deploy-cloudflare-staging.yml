@@ -49,18 +49,23 @@ jobs:
       - name: Staging robots, keep crawlers out (staging build only)
         # Order 0830: staging's robots.txt tells every crawler to stay out. Production's public/robots.txt is not touched.
         run: cp scripts/ci/robots-staging.txt public/robots.txt
-      - name: Fetch the private drafting text (pinned)
+      - name: Fetch the private texts (pinned, one fetch for both files)
         env:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting text (pinned)" <<'QUIET'
-          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 24bd606fbfc78199ffe409e3bb95520ae61a6ac9 prompts/drafting-text.ts
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private texts (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 66786340aab30f7ab7185d1721587a9ea8c5f7c2 prompts/drafting-text.ts prompts/news-writer-rules.json
           QUIET
 
       - name: Write the private drafting text into the build
         env:
           BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
         run: node scripts/build/write-drafting-text.mjs
+
+      - name: Write the private news writer rules into the build
+        env:
+          BOI_NEWS_WRITER_RULES_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/news-writer-rules.json
+        run: node scripts/build/write-news-writer-rules.mjs
 
       - name: Next.js build (public values only; staging service key for the sitemap prerender)
         env:
@@ -76,6 +81,7 @@ jobs:
       - name: Check the browser files hold no drafting text
         env:
           BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+          BOI_NEWS_WRITER_RULES_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/news-writer-rules.json
         run: node scripts/build/check-drafting-text.mjs .open-next/assets .next/static
 
       - name: Named secrets for the Worker (names only; an empty one stops the deploy; existing ones are not changed)

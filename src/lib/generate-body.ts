@@ -25,6 +25,8 @@ const UA = 'BricksOfIndia-RadarBot/1.0 (+https://bricksofindia.com)';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
+import { writerPreflight, writerPostcheck, type WriterFinding } from './writer-guard';
+
 export type DraftInput = {
   source_url: string;
   source_title: string | null;
@@ -41,6 +43,8 @@ export type GenerationResult = {
   rating: number | null;
   format: string;
   wordCount: number;
+  /** Writer checks on the written text. A draft with findings is not kept (the caller refuses it). */
+  findings: WriterFinding[];
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -171,6 +175,9 @@ export async function generateBody(
   const resolvedSet = await resolveSourceSet(supabase, draft.source_url, draft.source_title ?? null, draft.source_excerpt ?? null);
   const setNumber = resolvedSet?.setNumber ?? null;
 
+  // A topic that is not news is refused before any model call; the set facts come from our tables (writer-guard).
+  const pre = await writerPreflight(supabase, { title: draft.source_title ?? '', setNumber });
+
   const [fullBody, indiaPriceContext] = await Promise.all([
     fetchFullBody(draft.source_url),
     buildIndiaPriceContext(supabase, setNumber, resolvedSet?.name)
@@ -178,6 +185,8 @@ export async function generateBody(
   ]);
 
   console.log(`[context] draft=${draft.id ?? '-'} set=${setNumber ?? 'none'} via=${resolvedSet?.via ?? '-'} name=${JSON.stringify(resolvedSet?.name ?? null)} price_context=${JSON.stringify(indiaPriceContext)}`);
+
+  const contextForWriter = [pre.setFacts, indiaPriceContext].filter(Boolean).join('\n\n');
 
   const systemPrompt = buildSystemPrompt();
   const userPrompt   = buildUserPrompt({
@@ -188,7 +197,7 @@ export async function generateBody(
     setNumber,
     fullBody,
     sourceExcerpt:     draft.source_excerpt,
-    indiaPriceContext,
+    indiaPriceContext: contextForWriter,
   });
 
   const { GoogleGenerativeAI } = await import('@google/generative-ai');
@@ -207,5 +216,12 @@ export async function generateBody(
     },
   });
 
-  return parseDraftResponse(res.text, format);
+  const parsed = parseDraftResponse(res.text, format);
+  const findings: WriterFinding[] = writerPostcheck({
+    body: parsed.body,
+    fullBody,
+    excerpt: draft.source_excerpt ?? null,
+    setName: resolvedSet?.name ?? null,
+  });
+  return { ...parsed, findings };
 }

@@ -166,7 +166,12 @@ export async function generateArticle(formData: FormData) {
 
     if (error || !draft) throw new Error(`Draft not found: ${error?.message}`);
 
-    const { title, body, verdict, rating, format, wordCount } = await generateBody(supabase, draft);
+    const generated = await generateBody(supabase, draft);
+    // Writer checks: a draft with findings is not kept. Only the rule names are reported, never the text.
+    if (generated.findings.length) {
+      throw new Error(`writer checks held the draft (not saved): ${generated.findings.map((f) => f.rule).join(', ')}`);
+    }
+    const { title, body, verdict, rating, format, wordCount } = generated;
 
     const { error: saveErr } = await supabase
       .from('pending_drafts')
