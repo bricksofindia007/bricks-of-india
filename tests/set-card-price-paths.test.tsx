@@ -33,10 +33,11 @@ describe('path B: a summary price with no store recorded', () => {
 });
 
 describe('path C: two stores tied at the best in-stock price (the live 42222 case)', () => {
-  it('shows the price with the "Best Price" badge', () => {
+  it('shows the price with the same-price line for two stores (never cheapest)', () => {
     const html = render({ summary: summary({ best_store_ids: ['lego_in', 'toycra'], in_stock_store_count: 2 }) });
     expect(html).toContain('6,999');
-    expect(html).toContain('Best Price');
+    expect(html).toContain('Same price at');
+    expect(html).not.toContain('Best Price');
   });
 });
 
@@ -48,10 +49,10 @@ describe('path D: a fallback price with no summary at all', () => {
   });
 });
 
-describe('path C, the whole card: a tie shows the same card as before, plus the Best Price badge', () => {
+describe('path C, the whole card: a tie shows the same card as before, with the same-price line', () => {
   it('keeps the name, number, pieces, year and price, and adds no store-count wording', () => {
     const html = render({ summary: summary({ best_store_ids: ['lego_in', 'toycra'], in_stock_store_count: 2 }) });
-    for (const s of ['Bugatti Chiron Pur Sport Hypercar', '42222', '771 pcs', '2026', '6,999', 'Best Price']) {
+    for (const s of ['Bugatti Chiron Pur Sport Hypercar', '42222', '771 pcs', '2026', '6,999', 'Same price at']) {
       expect(html).toContain(s);
     }
     // The card never names a store count: no "2 stores" or "two stores" wording.

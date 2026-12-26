@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
@@ -16,13 +15,11 @@ import { HomeReads } from '@/components/home/HomeReads';
 import { HomeWatch } from '@/components/home/HomeWatch';
 import { BRAND, THEMES } from '@/lib/brand';
 import { LAB_TOOLS } from '@/lib/lab-tools';
-import { STORIES, storyPath } from '@/content/brick-stories';
-import { storyLabel } from '@/lib/brick-stories';
-import { supabaseRead as supabase, createServerClient } from '@/lib/supabase';
-import { getDeals, storeName } from '@/lib/price-summary';
-import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { STORIES } from '@/content/brick-stories';
+import { supabaseRead as supabase } from '@/lib/supabase';
+import { storeName } from '@/lib/price-summary';
+import { freshDeals } from '@/lib/fresh-deals';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
-import { pickTodayDeal } from '@/lib/today-strip';
 import { getHomeCopy } from '@/lib/home-copy';
 import { formatPrice, slugify } from '@/lib/utils';
 
@@ -48,7 +45,7 @@ async function getHomepageData() {
   // in stock, fresh, >= 10% below the anchor). On a read error the
   // count is null and the stat is hidden; never a hardcoded fallback number.
   // The same shared deals copy as /deals: the home page does not read the whole list on every build.
-  const allDeals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS }))).catch((e) => { console.error('[home] deals read failed:', e?.message ?? e); return null; });
+  const allDeals = await freshDeals().catch((e) => { console.error('[home] deals read failed:', e?.message ?? e); return null; });
   const dealCount = allDeals ? allDeals.length : null;
   const topDeals = (allDeals ?? []).slice(0, 8);
   const dealSummaries = new Map(topDeals.map((d) => [d.set_id, d]));
@@ -75,7 +72,6 @@ async function getHomepageData() {
   return {
     sets,
     dealSummaries,
-    todayPick: FEATURE_FLAGS.todayStripHomepage ? pickTodayDeal(topDeals) : null,
     copy,
     dealCount,
   };
@@ -97,7 +93,7 @@ const HOME_LAB: { id: string; color: 'red' | 'blue' | 'yellow' | 'green' }[] = [
 ];
 
 export default async function HomePage() {
-  const { sets, dealSummaries, todayPick, copy, dealCount } = await getHomepageData();
+  const { sets, dealSummaries, copy, dealCount } = await getHomepageData();
   const story = FEATURE_FLAGS.brickStories ? STORIES[0] : undefined;
   const collectionOn = FEATURE_FLAGS.myCollectionPage;
   const newest = copy.stripVideos.find((v) => v.external_id);
@@ -145,53 +141,6 @@ export default async function HomePage() {
         <TricolourStripe height={12} />
       </section>
 
-      {/* Where to go */}
-      <nav aria-label="Explore" className="px-4 pt-9 sm:pt-14">
-        <div className={`${WRAP} grid grid-cols-2 min-[700px]:grid-cols-3 min-[1161px]:grid-cols-6 gap-3.5 sm:gap-[18px]`}>
-          <Brick href="/deals" color="red" title="Deals" sub={dealCount ? `${dealCount} active deals` : 'See all deals'} />
-          <Brick href="/themes" color="blue" title="Themes" sub="Technic to Botanical" />
-          <Brick href="/upcoming-sets" color="green" title="Upcoming" sub="Hide your wallet accordingly." />
-          <Brick href="/minifig-hq" color="yellow" title="Minifig HQ" sub={copy.cmfCount ? `${copy.cmfCount} CMF minifigures, figure by figure` : 'CMF minifigures, figure by figure'} />
-          <Brick href="/reviews" color="navy" title="Reviews" sub="Honest. Opinionated. Wallet-aware." />
-          {FEATURE_FLAGS.brickStories && <Brick href="/brick-stories" color="saffron" title="Brick Stories" sub="Where every brick tells a story." />}
-        </div>
-      </nav>
-
-      {/* The day's biggest deal, from the deals above. No fresh price: no strip. */}
-      {todayPick && (() => {
-        const s = sets.find((x: any) => x.set_number === todayPick.set_id);
-        if (!s) return null;
-        const href = `/sets/${s.set_number}-${slugify(s.name)}`;
-        const stores = todayPick.store_ids.map((id: string) => storeName(id));
-        return (
-          <FreshOnly scrapedAt={dealSummaries.get(todayPick.set_id)?.best_scraped_at}>
-            <section className="px-4 pt-10 sm:pt-[72px]">
-              <div className={`${WRAP}`}>
-                <div className="relative overflow-hidden rounded-2xl bg-boi-sky-light grid grid-cols-1 min-[700px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[1000px]:grid-cols-[190px_minmax(0,1fr)_minmax(0,420px)] items-center gap-x-7 px-5 min-[1000px]:pl-7 min-[1000px]:pr-7">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- already at the shown size */}
-                  <img src="/home/blue-fig-pointing.webp" alt="" width={190} height={269} loading="lazy" decoding="async" className="hidden min-[1000px]:block self-end mt-7 -mb-5" />
-                  <div className="pt-6 min-[700px]:py-9">
-                    <p className="font-heading text-lg sm:text-xl text-boi-red-dark">Today in LEGO India</p>
-                    <h2 className="font-heading text-boi-navy text-4xl leading-[1.06] mt-0.5 mb-1.5">{s.name}</h2>
-                    <p className="font-inter text-boi-navy text-lg"><strong className="font-heading text-4xl sm:text-5xl leading-none">{formatPrice(todayPick.price_inr)}</strong> at {stores.join(' and ')}</p>
-                    <p className="font-inter text-boi-navy text-base mb-4">{Math.round(todayPick.discount_pct)}% under its MRP of {formatPrice(todayPick.mrp_inr)}</p>
-                    <div className="flex items-center gap-3">
-                      <Link href={href} className={CTA} style={RED_CTA}>See the price</Link>
-                      {FEATURE_FLAGS.myCollectionHearts && (
-                        <HeartSlot enabled size="lg" set={s.set_number} name={s.name} image_url={s.image_url} pieces={s.pieces} theme={s.theme} year={s.year} />
-                      )}
-                    </div>
-                  </div>
-                  <Link href={href} tabIndex={-1} aria-hidden="true" className="relative block bg-white rounded-2xl my-5 min-[700px]:my-7 h-56 min-[700px]:h-72">
-                    <SetImage set={s} variant="large" className="object-contain p-4" sizes="(min-width: 1000px) 420px, (min-width: 700px) 45vw, 90vw" />
-                  </Link>
-                </div>
-              </div>
-            </section>
-          </FreshOnly>
-        );
-      })()}
-
       {/* Deals, and the code */}
       <section className="px-4 pt-14 sm:pt-[88px]">
         <div className={WRAP}>
@@ -207,6 +156,18 @@ export default async function HomePage() {
           <div className="mt-6 rounded-2xl overflow-hidden"><ToycraDiscountBanner variant="full" /></div>
         </div>
       </section>
+
+      {/* Where to go */}
+      <nav aria-label="Explore" className="px-4 pt-14 sm:pt-[88px]">
+        <div className={`${WRAP} grid grid-cols-2 min-[700px]:grid-cols-3 min-[1161px]:grid-cols-6 gap-3.5 sm:gap-[18px]`}>
+          <Brick href="/deals" color="red" title="Deals" sub={dealCount ? `${dealCount} active deals` : 'See all deals'} />
+          <Brick href="/themes" color="blue" title="Themes" sub="Technic to Botanical" />
+          <Brick href="/upcoming-sets" color="green" title="Upcoming" sub="Hide your wallet accordingly." />
+          <Brick href="/minifig-hq" color="yellow" title="Minifig HQ" sub={copy.cmfCount ? `${copy.cmfCount} CMF minifigures, figure by figure` : 'CMF minifigures, figure by figure'} />
+          <Brick href="/reviews" color="navy" title="Reviews" sub="Honest. Opinionated. Wallet-aware." />
+          {FEATURE_FLAGS.brickStories && <Brick href="/brick-stories" color="saffron" title="Brick Stories" sub="Where every brick tells a story." />}
+        </div>
+      </nav>
 
       {/* Themes */}
       <section className="px-4 pt-14 sm:pt-[88px]">
@@ -257,7 +218,7 @@ export default async function HomePage() {
               <h2 className="font-heading text-boi-yellow text-4xl leading-[1.05]">Brick Stories</h2>
               <p className="font-inter text-lg sm:text-xl leading-normal mt-2.5 mb-5">Where every brick tells a story. And for once, it&apos;s NOT going to cost you any money.</p>
               <h3 className="font-heading text-white text-xl sm:text-2xl leading-snug mb-6">{story.title}</h3>
-              <Link href={storyPath(story.slug)} className={CTA} style={RED_CTA}>Read {storyLabel(story.number)}</Link>
+              <Link href="/brick-stories" className={CTA} style={RED_CTA}>Read Brick Stories</Link>
             </div>
             {story.hero && (
               <div className="order-1 min-[800px]:order-2 relative min-h-[220px] min-[800px]:min-h-[380px]">

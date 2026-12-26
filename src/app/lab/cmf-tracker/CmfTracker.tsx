@@ -214,7 +214,7 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
 
       {/* Footer note */}
       <p style={{ fontSize: '0.875rem', color: '#CBD5E0', marginTop: 32, textAlign: 'center' }}>
-        Showing CMF series 2010–2026 · All 29 series · Progress resets on refresh
+        Showing CMF series 2010–2026 · All {seriesList.length} series · Progress resets on refresh
       </p>
     </div>
   );
