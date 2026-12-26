@@ -1,4 +1,5 @@
 import { inStockPriceRows } from '@/lib/price-index';
+import { compareSeries, totalWords, unitOf, yearRange } from '@/lib/cmf-units';
 import { must } from '@/lib/read-result';
 import { keepEnabled } from '@/lib/store-filter';
 import { enabledStoreIds } from '@/lib/stores';
@@ -48,6 +49,7 @@ export type PriceData = {
 };
 
 export type SeriesData = {
+  setNumber: string;
   theme:   string;
   year:    number;
   figures: FigureData[];
@@ -79,6 +81,7 @@ export default async function MinifigHqPage() {
   for (const row of (rawRows ?? []) as CmfRow[]) {
     if (!bySeriesMap.has(row.series_set_number)) {
       bySeriesMap.set(row.series_set_number, {
+        setNumber: row.series_set_number,
         theme:   row.series_name,
         year:    row.year ?? 0,
         figures: [],
@@ -95,7 +98,7 @@ export default async function MinifigHqPage() {
   // Build SeriesData[], newest year first; track series_set_number → index for price mapping
   const seriesSetToIdx = new Map<string, number>();
   const seriesList: SeriesData[] = Array.from(bySeriesMap.entries())
-    .sort(([, a], [, b]) => b.year - a.year || b.theme.localeCompare(a.theme))
+    .sort(([, a], [, b]) => compareSeries(a, b))
     .map(([key, val], i) => { seriesSetToIdx.set(key, i); return val; });
 
   // Fetch store prices by base series set_number (blind-bag level, not individual figures)
@@ -109,7 +112,8 @@ export default async function MinifigHqPage() {
     }
   }
 
-  const totalFigures = seriesList.reduce((sum, s) => sum + s.figures.length, 0);
+  const totalFigures = seriesList.reduce((sum, s) => sum + (unitOf(s.setNumber) === 'figures' ? s.figures.length : 0), 0);
+  const totalCars = seriesList.reduce((sum, s) => sum + (unitOf(s.setNumber) === 'cars' ? s.figures.length : 0), 0);
 
   return (
     <div style={{ background: '#fff', minHeight: '100vh', fontFamily: 'var(--font-inter), sans-serif', color: 'var(--boi-text)' }}>
@@ -123,7 +127,7 @@ export default async function MinifigHqPage() {
           Every Collectible Minifigures (CMF) series, browsable by figure. Click any figure to see it larger.
         </p>
         <p style={{ color: '#CBD5E0', fontSize: '0.875rem', margin: 0 }}>
-          {seriesList.length} series · {totalFigures} figures · 2010–2026
+          {seriesList.length} series · {totalWords(totalFigures, totalCars)} · {yearRange(seriesList)}
         </p>
       </div>
 
