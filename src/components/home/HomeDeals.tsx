@@ -3,7 +3,8 @@ import { SetImage } from '@/components/sets/SetImage';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { HeartSlot } from '@/components/saved/CollectionSlots';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
-import { storeName, type SetPriceSummary } from '@/lib/price-summary';
+import { priceLabel, storeName, type SetPriceSummary } from '@/lib/price-summary';
+import { PriceLines } from '@/components/ui/PriceLines';
 import { shownTheme } from '@/lib/theme-display';
 import { formatPrice, slugify } from '@/lib/utils';
 
@@ -13,24 +14,18 @@ type DealSet = {
 
 const hrefOf = (s: DealSet) => `/sets/${s.set_number}-${slugify(s.name)}`;
 
-/**
- * One price line: price, MRP struck through, and percent off. Shown when the store is known. It wraps on a narrow card, so
- * nothing runs over at 360 or 390 px. The whole card (or list line) is hidden in the browser when its price goes stale (FreshOnly).
- */
-function Price({ sum, big }: { sum: SetPriceSummary | null; big?: boolean }) {
-  if (!sum || sum.best_price_inr == null || !sum.best_store_ids?.length) return null;
+/** The two price lines, the same as on every card (PriceLines). Nothing is shown for a price past its freshness limit. */
+function Price({ sum }: { sum: SetPriceSummary | null }) {
+  if (!sum) return null;
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-      <strong className={`font-heading text-boi-navy ${big ? 'text-2xl sm:text-3xl' : 'text-lg'} leading-none`}>{formatPrice(sum.best_price_inr)}</strong>
-      {sum.anchor_mrp_inr != null && sum.anchor_mrp_inr > sum.best_price_inr && (
-        <s className="text-sm sm:text-base text-gray-600">{formatPrice(sum.anchor_mrp_inr)}</s>
-      )}
-      {sum.deal_tier && sum.discount_pct != null && (
-        <span className="ml-auto rounded-md px-2 py-0.5 text-white text-sm font-semibold whitespace-nowrap" style={{ background: '#117a07' }}>
-          {Math.round(sum.discount_pct)}% off
-        </span>
-      )}
-    </span>
+    <PriceLines
+      price={sum.best_price_inr}
+      mrp={sum.anchor_mrp_inr}
+      pct={sum.discount_pct}
+      kind={priceLabel(sum)?.kind ?? null}
+      names={(sum.best_store_ids ?? []).map((id) => storeName(id))}
+      scrapedAt={sum.best_scraped_at}
+    />
   );
 }
 
@@ -61,7 +56,7 @@ export function HomeDeals({ sets, summaries }: { sets: DealSet[]; summaries: Map
               <p className="font-inter text-sm sm:text-base text-[#4a5568] mb-3">
                 {[shownTheme(s.theme), s.pieces ? `${s.pieces} pieces` : null, stores || null].filter(Boolean).join(', ')}
               </p>
-              <div className="mt-auto"><Price sum={sum} big /></div>
+              <div className="mt-auto"><Price sum={sum} /></div>
             </article>
             </FreshOnly>
           );

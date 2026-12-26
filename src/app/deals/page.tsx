@@ -81,6 +81,7 @@ export default async function DealsPage() {
       tier: d.deal_tier === 'hot' ? 'hot' : 'deal',
       lab: lab?.kind ?? null,
       stores: stores.map((id) => STORE_LABELS[id] ?? id).join(' & '),
+      sn: stores.map((id) => STORE_LABELS[id] ?? id),
       prim: prim ? (STORE_LABELS[prim] ?? prim) : null,
       pid: prim,
       buy: prim ? urlMap.get(`${d.set_id}:${prim}`) || null : null,
