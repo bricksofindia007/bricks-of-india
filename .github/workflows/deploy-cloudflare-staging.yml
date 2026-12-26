@@ -49,6 +49,19 @@ jobs:
       - name: Staging robots, keep crawlers out (staging build only)
         # Order 0830: staging's robots.txt tells every crawler to stay out. Production's public/robots.txt is not touched.
         run: cp scripts/ci/robots-staging.txt public/robots.txt
+      - name: Fetch the private drafting text (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting text (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 24bd606fbfc78199ffe409e3bb95520ae61a6ac9 prompts/drafting-text.ts
+          QUIET
+
+      - name: Write the private drafting text into the build
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/write-drafting-text.mjs
+
       - name: Next.js build (public values only; staging service key for the sitemap prerender)
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
@@ -60,6 +73,11 @@ jobs:
         # 2026-10-21: the OpenNext build refuses the installed Next version (15.5.27) without this flag.
         # Remove when Next 16 ships (Stage B). Hard removal date: 2026-10-28 (tracker entry in boi-ops).
         run: npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+      - name: Check the browser files hold no drafting text
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/check-drafting-text.mjs .open-next/assets .next/static
+
       - name: Named secrets for the Worker (names only; an empty one stops the deploy; existing ones are not changed)
         env:
           CLOUDFLARE_API_TOKEN:   ${{ secrets.CLOUDFLARE_API_TOKEN }}
