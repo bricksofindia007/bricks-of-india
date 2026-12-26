@@ -179,11 +179,10 @@ export function sentenceEndFrom(text: string, from: number): number {
 }
 
 /**
- * The shape of the broken code line in a published text: the code line joined to LEGO.in or LEGO.com (a dot that was taken for
- * the sentence end), or the store's price-and-domain split ("₹500.in"). The weekly audit and the tests use this check.
+ * True when a text holds an offer sentence cut by a dot in a store name or price: "₹500.in" or "₹500.com".
  */
 export function looksLikeBrokenCodeLine(text: string): boolean {
-  return /LEGO\. Code ABHINAV12|₹500\.(?:in|com)\b/.test(text);
+  return /₹500\.(?:in|com)\b/.test(text);
 }
 
 /** Inserts `insert` after the first sentence (in order) that the pattern appears in. The text is unchanged if no sentence ends. */

@@ -1,11 +1,11 @@
-﻿// The affiliate code line goes after the real end of the sentence. A dot inside LEGO.in, LEGO.com, a web address or a price
-// such as ₹500.in is not an end. The real broken texts (live reviews and news, found by a read-only query) are the cases.
+// The affiliate code line goes after the real end of the sentence. A dot inside LEGO.in, LEGO.com, a web address or a price
+// such as ₹500.in is not an end.
 import { describe, it, expect } from 'vitest';
 import { prePublishAutoFix, sentenceEndFrom, insertAfterSentence, looksLikeBrokenCodeLine } from '../src/lib/publish-draft';
 
 const CODE = 'Code ABHINAV12 takes 12% off full-price sets at Toycra, minimum order ₹500.';
 
-// A synthetic text with the same shape as the published one. The code line sits inside the LEGO.in sentence.
+// A text with the code line inside the LEGO.in sentence.
 const PUBLISHED_BROKEN = 'The sample set costs ₹10,000 on Toycra (₹9,500 on LEGO. Code ABHINAV12 takes 12% off full-price sets at Toycra, minimum order ₹500.in, sold out).\nVerdict: WAIT.';
 // The same sentence before the break: LEGO.in is one word, so the sentence ends at "stock).".
 const CLEAN_SOURCE = 'The sample set costs ₹10,000 on Toycra (₹9,500 on LEGO.in, sold out).\nVerdict: WAIT.';
@@ -27,7 +27,7 @@ describe('sentenceEndFrom', () => {
   });
 });
 
-describe('the code line on the real broken text', () => {
+describe('the code line in a sentence', () => {
   it('a text with the code line joined to LEGO.in is recognised as broken', () => {
     expect(looksLikeBrokenCodeLine(PUBLISHED_BROKEN)).toBe(true);
     expect(looksLikeBrokenCodeLine(CLEAN_SOURCE)).toBe(false);
@@ -48,6 +48,10 @@ describe('the code line on the real broken text', () => {
 
   it('a text with no sentence end after the match is left unchanged', () => {
     expect(insertAfterSentence('Toycra with no end', /Toycra\b/i, CODE)).toBe('Toycra with no end');
+  });
+
+  it('a sentence that ends at LEGO. before the offer sentence is not the broken shape', () => {
+    expect(looksLikeBrokenCodeLine('Sold at LEGO. Code ABHINAV12 takes 12% off full-price sets at Toycra, minimum order ₹500.')).toBe(false);
   });
 
   it('the price line still ends with the offer sentence, word for word', () => {
