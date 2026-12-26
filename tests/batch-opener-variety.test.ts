@@ -2,6 +2,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildSystemPrompt, BATCH_OPENING_SHAPES, VOICE_EXAMPLES } from '../src/lib/prompts/draft-prompt';
 import { RECENT_OPENERS_WINDOW, reusedOpener, openingSentence } from '../src/lib/opener-pattern';
+import { PRIVATE_DRAFTING_TEXT } from './drafting-private';
+const describeText = PRIVATE_DRAFTING_TEXT ? describe : describe.skip;
 
 // Guide drafts go through the same generator as news and reviews. Providers and the DB-backed lint are faked here;
 // the test reads the system prompt the generator actually sends.
@@ -19,7 +21,7 @@ const { generateWithFailover } = await import('../src/lib/generate-with-failover
 const guideReply = `--- BOI_DRAFT_START ---\nFORMAT: guide\nTITLE: Best LEGO sets for a budget in India\nBODY:\nA short guide body for the test. It says nothing about any set.\n--- BOI_DRAFT_END ---`;
 const guideInput = { format: 'guide', sourceTitle: 'Budget LEGO guide', sourceUrl: 'https://example.test/guide', sourceExcerpt: null, indiaPriceContext: 'P' };
 
-describe('buildSystemPrompt batch variety', () => {
+describeText('buildSystemPrompt batch variety', () => {
   it('with no earlier openings the prompt is unchanged', () => {
     expect(buildSystemPrompt([])).toBe(buildSystemPrompt());
     expect(buildSystemPrompt(['   '])).toBe(buildSystemPrompt());
@@ -49,7 +51,7 @@ describe('buildSystemPrompt batch variety', () => {
   });
 });
 
-describe('guide drafts get the earlier openings of the same run', () => {
+describeText('guide drafts get the earlier openings of the same run', () => {
   beforeEach(() => { sent.length = 0; reply = guideReply; });
 
   it('a guide draft gets the earlier openings of the same run', async () => {
@@ -69,7 +71,7 @@ describe('guide drafts get the earlier openings of the same run', () => {
   });
 });
 
-describe('opener uniqueness is unchanged', () => {
+describeText('opener uniqueness is unchanged', () => {
   it('still compares against the last 10 published articles', () => {
     expect(RECENT_OPENERS_WINDOW).toBe(10);
   });
@@ -82,7 +84,7 @@ describe('opener uniqueness is unchanged', () => {
   });
 });
 
-describe('the recent published openings reach the prompt, with or without a batch', () => {
+describeText('the recent published openings reach the prompt, with or without a batch', () => {
   it('lists recent openings even when the batch is empty', () => {
     const p = buildSystemPrompt([], ['A recent published opening sentence here.']);
     expect(p).toContain('OPENING VARIETY');

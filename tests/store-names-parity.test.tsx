@@ -11,6 +11,8 @@ import { disclaimerTextFor, resolveDisclaimerVariant, addUnlistedDisclaimerLine 
 import { buildSystemPrompt, buildRetailerSourcePriceContext } from '../src/lib/prompts/draft-prompt';
 import { genuinelyAvailableAtToycra } from '../src/lib/toycra-availability';
 import { ToycraDiscountBanner } from '../src/components/ui/ToycraDiscountBanner';
+import { PRIVATE_DRAFTING_TEXT } from './drafting-private';
+const describeText = PRIVATE_DRAFTING_TEXT ? describe : describe.skip;
 
 const fixturePath = join(__dirname, 'fixtures', 'store-names-parity.json');
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -66,7 +68,7 @@ function collect() {
   return out;
 }
 
-describe('store-name parity', () => {
+describeText('store-name parity', () => {
   if (process.env.CAPTURE_STORE_PARITY === '1') {
     it('captures the current output', () => {
       writeFileSync(fixturePath, JSON.stringify(collect(), null, 2) + '\n');
