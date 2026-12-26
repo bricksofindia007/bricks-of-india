@@ -46,6 +46,13 @@ describe('addUnlistedDisclaimerLine (the missing line for reviews with no store)
     expect(r.content).toBe(`${body}\n\n${WAIT_LINE}`);
   });
 
+  it('the new WAIT verdict line (the price can do better) gets the same disclaimer', () => {
+    const body = 'Good set.\n\nOn that bombshell, it\'s time to say goodbye.\n\nVerdict: WAIT. Good set, but the price can do better.';
+    const r = addUnlistedDisclaimerLine(body, 'WAIT');
+    expect(r.status).toBe('added');
+    expect(r.content).toBe(`${body}\n\n${WAIT_LINE}`);
+  });
+
   it('adds the BUY NOW line when the verdict line is followed by text', () => {
     const body = 'Body.\n\nVerdict: BUY NOW. The price is right.\n\nFootnote here.\n';
     const r = addUnlistedDisclaimerLine(body, 'BUY NOW');

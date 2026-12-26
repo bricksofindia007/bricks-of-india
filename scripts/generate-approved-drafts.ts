@@ -24,7 +24,8 @@ dotenv.config({ path: '.env.local' });
 
 import { createClient } from '@supabase/supabase-js';
 import { generateWithFailover, BothProvidersFailedError, type DraftGenerationInput, type GenerationOutcome } from '../src/lib/generate-with-failover';
-import { writerPreflight, writerPostcheck, WriterHeld, type WriterFinding } from '../src/lib/writer-guard';
+import { writerPreflight, writerPostcheck, saleFactsForWriter, WriterHeld, type WriterFinding } from '../src/lib/writer-guard';
+import { articleOnly, isSaleOrProgrammeTopic, reviewWaitReason } from '../src/lib/news-writer-mends';
 import { dryRunKeep, dryRunReason } from '../src/lib/dry-run-keep';
 import { paidCallCount, setPaidCallCap, PaidCallCapReached } from '../src/lib/paid-calls';
 import { getSecret } from '../src/lib/get-secret';
@@ -350,8 +351,9 @@ async function generateBodyWithFailover(draft: any, batchOpeners?: string[]): Pr
   // invents a number. RADAR-sourced drafts (source_retailer is null) are
   // unaffected — they still go through buildIndiaPriceContext() exactly as
   // before.
-  const [fullBody, indiaPriceContext] = await Promise.all([
-    fetchFullBody(draft.source_url),
+  const [fullBody, indiaPriceContext, saleFacts] = await Promise.all([
+    // The article only: readers' comments under it are never a source (news-writer-mends.ts).
+    fetchFullBody(draft.source_url).then((b: string | null) => (b ? articleOnly(b) : b)),
     draft.source_retailer
       ? Promise.resolve(buildRetailerSourcePriceContext({
           retailerDisplayName: (STORE_DISPLAY_NAME as Record<string, string>)[draft.source_retailer as string] ?? draft.source_retailer,
@@ -361,6 +363,7 @@ async function generateBodyWithFailover(draft: any, batchOpeners?: string[]): Pr
         }))
       : buildIndiaPriceContext(setNumber, resolvedSet?.name)
           .catch(() => 'INDIA PRICE DATA: price lookup failed. Acknowledge price uncertainty; do not state a specific figure.'),
+    isSaleOrProgrammeTopic(draft.source_title ?? '') ? saleFactsForWriter() : Promise.resolve(null),
   ]);
 
   // Evidence trail (2026-09-26): the exact set/price context the model was
@@ -406,7 +409,7 @@ ${catalogueFactsPrompt(resolved.facts)}`;
     setNumber,
     fullBody,
     sourceExcerpt:     draft.source_excerpt as string | null,
-    indiaPriceContext: (pre.setFacts ? pre.setFacts + '\n\n' : '') + indiaPriceContext + factsBlock,
+    indiaPriceContext: (pre.setFacts ? pre.setFacts + '\n\n' : '') + indiaPriceContext + (saleFacts ? '\n\n' + saleFacts : '') + factsBlock,
     forceOpinionTake:  draft.opinion_forced_take === true,
     gate14,
   };
@@ -417,6 +420,7 @@ ${catalogueFactsPrompt(resolved.facts)}`;
     fullBody,
     excerpt: (draft.source_excerpt as string | null) ?? null,
     setName: resolvedSet?.name ?? null,
+    verdict: isSaleOrProgrammeTopic(draft.source_title ?? '') ? 'NONE' : outcome.verdict,
   });
   return { ...outcome, writerFindings };
 }
@@ -538,7 +542,15 @@ if (IS_MAIN) (async () => {
         const listing = await reviewListingCheck(sb, resolved?.setNumber ?? null);
         if (!listing.ok) {
           reviewGuardSkipped++;
-          console.log(`[review-guard] skipped draft ${draft.id}: ${listing.reason}; left ungenerated`);
+          // Back to waiting once, with the reason. It is not picked again until someone approves it again.
+          const why = reviewWaitReason(false, resolved?.setNumber ?? null) ?? String(listing.reason);
+          if (DRY_RUN) {
+            console.log(`[review-guard] dry run, nothing written: ${listing.reason}`);
+          } else {
+            const { error: wErr } = await sb.from('pending_drafts').update({ status: 'draft', discard_reason: why.slice(0, 500) }).eq('id', draft.id);
+            if (wErr) console.error('[supabase-write] table=pending_drafts op=update(reviewWait) error:', wErr);
+            console.log(`[review-guard] ${listing.reason}; back to waiting once: ${why}`);
+          }
           continue;
         }
       }

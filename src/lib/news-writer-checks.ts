@@ -4,8 +4,9 @@
 // The rules (patterns and refused topics) are not in this file: the build or the writer job copies the private
 // copy in (src/lib/news-writer-rules.ts). Not there, the checks stop; no public rule is used.
 import { RULES_JSON } from './news-writer-rules';
+import { articleOnly } from './news-writer-mends';
 
-export type WriterFinding = { rule: 'foreign-source' | 'forecast' | 'entrance'; detail: string; sentence: string };
+export type WriterFinding = { rule: 'foreign-source' | 'forecast' | 'entrance' | 'verdict-none' | 'reader-source'; detail: string; sentence: string };
 
 type RawRules = {
   foreign_price: string;
@@ -82,6 +83,7 @@ export function refuseTopic(topic: { title: string; setNumber?: string }, alread
 
 /** The text the writer receives: the article's own text only. Comments are never a source. */
 export function writerSourceText(article: { body: string; comments?: string[] }): string {
-  return article.body; // comments under the article are dropped here, by design
+  // Comments under the article are dropped here, by design; a discussion heading in the body cuts it too.
+  return articleOnly(article.body);
 }
 
