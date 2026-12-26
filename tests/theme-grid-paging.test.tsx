@@ -127,7 +127,7 @@ describe('the wiring', () => {
   });
 });
 
-describe('the theme bar Clear (order 89, amendment 8, 3)', () => {
+describe('the theme bar Clear', () => {
   it('Clear shows on a theme page only when the sort is not Newest', () => {
     const bar = read('src/components/sets/SetFilterBar.tsx');
     expect(bar).toContain("showClear={p.sort !== 'year-desc'}");
