@@ -116,13 +116,13 @@ export default async function MinifigHqPage() {
 
       {/* Header — top-level page pattern (no longer a /lab tool) */}
       <div style={{ padding: '20px 28px 0', borderLeft: '4px solid #F7A800', margin: '8px 24px 0' }}>
-        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.7rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
+        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.75rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
           Minifig HQ — LEGO CMF Collectible Minifigures
         </h1>
-        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.85rem', margin: '0 0 2px' }}>
+        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', margin: '0 0 2px' }}>
           Every Collectible Minifigures (CMF) series, browsable by figure. Click any figure to see it larger.
         </p>
-        <p style={{ color: '#CBD5E0', fontSize: '0.72rem', margin: 0 }}>
+        <p style={{ color: '#CBD5E0', fontSize: '0.875rem', margin: 0 }}>
           {seriesList.length} series · {totalFigures} figures · 2010–2026
         </p>
       </div>

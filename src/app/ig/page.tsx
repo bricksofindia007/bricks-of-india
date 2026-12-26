@@ -23,7 +23,7 @@ export default function InstagramBioPage() {
   const tiles = igBioTiles(posts as IgBioPost[]);
   return (
     <div className="mx-auto max-w-5xl px-4 py-12">
-      <h1 className="font-heading text-dark text-4xl mb-3">{HEADING}</h1>
+      <h1 className="font-heading text-dark text-5xl mb-3">{HEADING}</h1>
       <p className="text-dark/70 mb-8">{INTRO}</p>
       <ul className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {tiles.map((t) => (

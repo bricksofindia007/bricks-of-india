@@ -13,7 +13,7 @@ export function TaglineChip({ className = '' }: { className?: string }) {
       style={{
         fontFamily: 'var(--font-fredoka)',
         fontWeight: 600,
-        fontSize: 'clamp(0.75rem, 1.6vw, 0.9rem)',
+        fontSize: '0.875rem',
         letterSpacing: '0.4px',
         color: 'var(--boi-yellow)',
         background: 'var(--boi-navy)',
@@ -42,7 +42,7 @@ export function TaglineWink({ className = '' }: { className?: string }) {
         fontFamily: 'var(--font-fredoka)',
         fontWeight: 500,
         fontStyle: 'italic',
-        fontSize: '0.9rem',
+        fontSize: '0.875rem',
         color: 'var(--boi-navy)',
         background: 'var(--boi-yellow)',
         padding: '3px 10px',

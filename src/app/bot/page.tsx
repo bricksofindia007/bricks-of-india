@@ -17,7 +17,7 @@ export default function BotPage() {
   return (
     <div className="bg-white min-h-screen">
       <div className="max-w-3xl mx-auto px-4 py-12">
-        <h1 className="font-heading text-dark text-5xl mb-8">BRICKSOFINDIABOT</h1>
+        <h1 className="font-heading text-dark text-5xl mb-8">BricksOfIndiaBot</h1>
         <div className="prose prose-gray max-w-none font-body space-y-4 text-gray-600 leading-relaxed">
           <p>BricksOfIndiaBot belongs to Bricks of India.</p>
           <p>Questions or requests: <strong>{CONTACT_WORDS}</strong>.</p>

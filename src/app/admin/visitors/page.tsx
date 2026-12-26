@@ -41,7 +41,7 @@ export default async function VisitorsPage() {
 
   return (
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '32px 16px', fontFamily: 'system-ui, sans-serif' }}>
-      <h1 style={{ fontSize: 22 }}>Daily views, last 30 days</h1>
+      <h1 style={{ fontSize: '1.5rem' }}>Daily views, last 30 days</h1>
       <p style={{ color: '#444' }}>
         Totals per page group. Counts include bots as the source counts them. No
         visitor is identified. {error ? 'The totals could not be read.' : ''}

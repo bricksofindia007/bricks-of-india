@@ -65,13 +65,13 @@ function FigureLightbox({ figure, onClose }: { figure: FigureData; onClose: () =
         <div style={{ width: 220, height: 220, margin: '8px auto 16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {visitorPicture(figure.image_url)
             ? <img src={visitorPicture(figure.image_url)!} alt={figure.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
-            : <span style={{ fontSize: '4rem', lineHeight: 1 }}>🧍</span>}
+            : <span style={{ fontSize: '2.75rem', lineHeight: 1 }}>🧍</span>}
         </div>
 
-        <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.15rem', color: 'var(--boi-text)' }}>
+        <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.125rem', color: 'var(--boi-text)' }}>
           {figure.name}
         </div>
-        <div style={{ fontSize: '0.8rem', color: '#9AA5B4', marginTop: 4 }}>
+        <div style={{ fontSize: '0.875rem', color: '#9AA5B4', marginTop: 4 }}>
           Figure #{figure.set_number}
         </div>
       </div>
@@ -111,7 +111,7 @@ export function MinifigHq({ seriesList, storeLabels }: { seriesList: SeriesData[
                   borderColor: active ? '#F7A800' : '#e5e7eb',
                   background: active ? '#F7A800' : '#fff',
                   color: active ? '#fff' : '#374151',
-                  fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer',
+                  fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer',
                   whiteSpace: 'nowrap', transition: 'all 0.15s',
                 }}
               >
@@ -127,15 +127,15 @@ export function MinifigHq({ seriesList, storeLabels }: { seriesList: SeriesData[
         background: '#F8F9FA', borderRadius: 14, padding: '18px 20px',
         marginBottom: 20, border: '1px solid rgba(0,0,0,0.06)',
       }}>
-        <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.2rem', color: 'var(--boi-text)' }}>
+        <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.25rem', color: 'var(--boi-text)' }}>
           {series.theme}
         </div>
-        <div style={{ fontSize: '0.75rem', color: '#9AA5B4', marginTop: 2 }}>
+        <div style={{ fontSize: '0.875rem', color: '#9AA5B4', marginTop: 2 }}>
           {series.year} · {total} figures
         </div>
 
         {/* Store price */}
-        <div style={{ marginTop: 14, fontSize: '0.8rem' }}>
+        <div style={{ marginTop: 14, fontSize: '0.875rem' }}>
           {cheapest ? (
             <span>
               <span style={{ color: '#374151' }}>
@@ -181,20 +181,20 @@ export function MinifigHq({ seriesList, storeLabels }: { seriesList: SeriesData[
             <div style={{ width: 52, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               {visitorPicture(fig.image_url)
                 ? <img src={visitorPicture(fig.image_url)!} alt={fig.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
-                : <span style={{ fontSize: '1.8rem', lineHeight: 1 }}>🧍</span>}
+                : <span style={{ fontSize: '1.75rem', lineHeight: 1 }}>🧍</span>}
             </div>
 
             {/* Name + number */}
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--boi-text)', lineHeight: 1.3 }}>
+            <div style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--boi-text)', lineHeight: 1.3 }}>
               {fig.name}
             </div>
-            <div style={{ fontSize: '0.6rem', color: '#9AA5B4' }}>#{fig.set_number}</div>
+            <div style={{ fontSize: '0.875rem', color: '#9AA5B4' }}>#{fig.set_number}</div>
           </button>
         ))}
       </div>
 
       {/* Footer note */}
-      <p style={{ fontSize: '0.72rem', color: '#CBD5E0', marginTop: 32, textAlign: 'center' }}>
+      <p style={{ fontSize: '0.875rem', color: '#CBD5E0', marginTop: 32, textAlign: 'center' }}>
         Showing CMF series 2010–2026 · All 29 series · Click any figure to enlarge
       </p>
 

@@ -183,7 +183,7 @@ export default async function PriceDropsPage(props: Props) {
 
   const selectStyle: CSSProperties = {
     padding: '6px 10px', borderRadius: 8, border: '1px solid #E4E7EB',
-    fontSize: '0.82rem', color: 'var(--boi-text)', background: '#fff',
+    fontSize: '0.875rem', color: 'var(--boi-text)', background: '#fff',
     fontFamily: 'inherit', cursor: 'pointer',
   };
 
@@ -192,17 +192,17 @@ export default async function PriceDropsPage(props: Props) {
 
       {/* ── Header ── */}
       <div style={{ padding: '20px 28px 0', borderLeft: '4px solid #F7A800', margin: '8px 24px 0' }}>
-        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.78rem', fontWeight: 600, textDecoration: 'none' }}>
+        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>
           ← The Lab
         </Link>
-        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.7rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
+        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.75rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
           Price Drop Board
         </h1>
-        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.85rem', margin: '0 0 2px' }}>
+        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', margin: '0 0 2px' }}>
           {allRows.length} price drop{allRows.length !== 1 ? 's' : ''} in the last 30 days
           {hasFilters ? ' (filtered)' : ' — min ₹200 or 5%'}
         </p>
-        <p style={{ color: '#CBD5E0', fontSize: '0.72rem', margin: 0 }}>
+        <p style={{ color: '#CBD5E0', fontSize: '0.875rem', margin: 0 }}>
           Toycra · LEGO.in · Sorted by biggest ₹ drop
         </p>
       </div>
@@ -232,12 +232,12 @@ export default async function PriceDropsPage(props: Props) {
 
         <button
           type="submit"
-          style={{ padding: '7px 16px', background: '#F7A800', color: '#0F2D6B', border: 'none', borderRadius: 8, fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+          style={{ padding: '7px 16px', background: '#F7A800', color: '#0F2D6B', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
         >
           Filter
         </button>
         {hasFilters && (
-          <Link href="/lab/price-drops" style={{ fontSize: '0.75rem', color: '#9AA5B4', textDecoration: 'none' }}>
+          <Link href="/lab/price-drops" style={{ fontSize: '0.875rem', color: '#9AA5B4', textDecoration: 'none' }}>
             Clear filters
           </Link>
         )}
@@ -247,11 +247,11 @@ export default async function PriceDropsPage(props: Props) {
       <div style={{ padding: '0 24px 48px' }}>
         {allRows.length === 0 ? (
           <div style={{ padding: '60px 0', textAlign: 'center', color: '#9AA5B4' }}>
-            <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>📉</div>
-            <p style={{ fontSize: '0.95rem', fontWeight: 600, margin: '0 0 6px', color: 'var(--boi-text)' }}>
+            <div style={{ fontSize: '2.75rem', marginBottom: 12 }}>📉</div>
+            <p style={{ fontSize: '1rem', fontWeight: 600, margin: '0 0 6px', color: 'var(--boi-text)' }}>
               No price drops in the last 30 days
             </p>
-            <p style={{ fontSize: '0.82rem', margin: 0 }}>
+            <p style={{ fontSize: '0.875rem', margin: 0 }}>
               {hasFilters ? 'Try clearing your filters.' : 'Check back soon.'}
             </p>
           </div>
@@ -285,35 +285,35 @@ export default async function PriceDropsPage(props: Props) {
                     <div>
                       <Link
                         href={`/sets/${slug}`}
-                        style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--boi-text)', textDecoration: 'none', lineHeight: 1.3, display: 'block' }}
+                        style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--boi-text)', textDecoration: 'none', lineHeight: 1.3, display: 'block' }}
                       >
                         {r.name}
                       </Link>
-                      <div style={{ fontSize: '0.68rem', color: '#9AA5B4', marginTop: 2 }}>
+                      <div style={{ fontSize: '0.875rem', color: '#9AA5B4', marginTop: 2 }}>
                         #{r.set_id}{shownTheme(r.theme) ? ` · ${shownTheme(r.theme)}` : ''}
                       </div>
                     </div>
 
                     {/* Store badge */}
                     <div style={{ display: 'inline-flex', alignItems: 'center', background: '#EEF2FF', borderRadius: 6, padding: '1px 7px', alignSelf: 'flex-start' }}>
-                      <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--color-primary-dark)' }}>{storeName}</span>
+                      <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--color-primary-dark)' }}>{storeName}</span>
                     </div>
 
                     {/* Price: old → new + drop badge */}
                     <div style={{ marginTop: 2 }}>
-                      <div style={{ fontSize: '0.72rem', color: '#9AA5B4', textDecoration: 'line-through' }}>
+                      <div style={{ fontSize: '0.875rem', color: '#9AA5B4', textDecoration: 'line-through' }}>
                         {fmtInr(r.old_price)}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
                         <span style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.25rem', color: 'var(--color-primary-dark)', lineHeight: 1 }}>
                           {fmtInr(r.new_price)}
                         </span>
-                        <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#16a34a', background: '#DCFCE7', padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#16a34a', background: '#DCFCE7', padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap' }}>
                           -{fmtInr(r.drop_inr)} ({r.drop_pct.toFixed(0)}% off)
                         </span>
                       </div>
                       {discounted && (
-                        <div style={{ fontSize: '0.7rem', color: '#16a34a', fontWeight: 700 }}>
+                        <div style={{ fontSize: '0.875rem', color: '#16a34a', fontWeight: 700 }}>
                           {fmtInr(discounted)} with ABHINAV12
                         </div>
                       )}
@@ -324,7 +324,7 @@ export default async function PriceDropsPage(props: Props) {
                       style={{
                         marginTop: 'auto', display: 'block', textAlign: 'center',
                         background: 'var(--color-primary-dark)', color: '#fff',
-                        fontWeight: 700, fontSize: '0.78rem',
+                        fontWeight: 700, fontSize: '0.875rem',
                         padding: '7px 12px', borderRadius: 8, textDecoration: 'none',
                         boxShadow: '0 2px 0 rgba(0,0,0,0.18)',
                       }}
