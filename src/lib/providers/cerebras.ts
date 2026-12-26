@@ -1,5 +1,6 @@
 import type { Provider, ProviderCallInput, ProviderCallResult } from './types';
 import { guardAiCall, recordAiCall } from '../spend-guard-pilot';
+import { countPaidCall } from '../paid-calls';
 
 const CEREBRAS_MODEL   = 'gpt-oss-120b'; // proven free-tier model; llama-3.3-70b is not available on free tier
 const CEREBRAS_API_URL = 'https://api.cerebras.ai/v1/chat/completions';
@@ -23,12 +24,12 @@ export class CerebrasProvider implements Provider {
       temperature: 0.7,
     });
 
-    const attempt = () => fetch(CEREBRAS_API_URL, {
+    const attempt = () => (countPaidCall(), fetch(CEREBRAS_API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
       body,
       signal: AbortSignal.timeout(60_000),
-    });
+    }));
     let res = await attempt();
 
     // Single 429 retry

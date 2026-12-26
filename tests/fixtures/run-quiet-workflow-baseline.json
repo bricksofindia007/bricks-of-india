@@ -1,10 +1,10 @@
 {
-  "article-judge-audit.yml": "e43d18851c222e82badd06be7af36ad0b21a554a11c67085ed17c63564839a27",
+  "article-judge-audit.yml": "9b6e419896ddb8e3f7899171175a5082417ee4753e6a214340970543bcf7f107",
   "brief.yml": "b29a4afdb7e4da8eb94224c39d14c0b411fc2670cf37698f0dc93b4b0fe9880f",
   "catalogue-audit.yml": "819ad132c66c80309d936ec88fbdd2b32a4c3fbfb8e9a7dbb566846ae6dec119",
   "cleanup-published-assets.yml": "2f75b647d0aeefe30ae776f790899f3afbcae38835a442f1b4cce3f71da08075",
   "exchange-rate.yml": "d4d26f190456cc3923fd60b8853c93fc95aa994da80d2d3f9b9c3a824f6df247",
-  "generate-drafts.yml": "a151cfaf66a27d3ffeb2dbc17e91c0b9b4aae1c2ef3070e1f4141b9f3b930f1d",
+  "generate-drafts.yml": "ecafa2a5c972ba228df30efb0395124ecdc89861629185c61d2d264b7be52970",
   "generate-guide-weekly.yml": "2948edcf5bb65e2045ed28971a723281c1a6cb442d47841903b8ce1899056b1f",
   "guide-staleness-monthly.yml": "9e8c04084bbbd62cd853d48e893b6bc510fbd386e162554eda37113e7c9e4a31",
   "health-check.yml": "fc28af23e86000520a5bcdeb01146d392db7c77f3c7713e1225d5fe59c2e3912",
@@ -19,7 +19,7 @@
   "technical-hygiene.yml": "9b702de718120c300d93dc28d87016c064edffe660a17927f2f5333ff9cb4337",
   "topic-queue-rule.yml": "b031b13ca38b2e06e9fc94ccab311217232d814a99f87d70a68bd414cc33a615",
   "video-missed-slot-watchdog.yml": "0f82ba7392700517e37a8dbbf2178aabaea5e682293d15fac93fbb907721aab8",
-  "video-pending-approval-digest.yml": "81fa4c5968a284434e8348c7fbe9e22870f2cd5b647497af958a3b2ea80be62d",
+  "video-pending-approval-digest.yml": "102a61805b9c110e59904d354b121b7d3c59910a153eece0ae704cfe7bb73ad2",
   "video-rejudge-quiet-panic.yml": "af773a9160b459f0a2d94d8aaef8552faefed356cef11e2d3be084df6fb68ae4",
-  "video-script-gen-test-quiet-panic.yml": "269295a6fe2d36fef66b82151e8c480ff3ceeba048dc48d696f8e27e277d9b01"
+  "video-script-gen-test-quiet-panic.yml": "ec8687b1bf33ccb2734da2f7ca54c3c411b1eb480a936f7c4f8804539f97b647"
 }

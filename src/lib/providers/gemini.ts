@@ -2,6 +2,7 @@ import { MODEL_CONFIG } from '../prompts/draft-prompt';
 import type { Provider, ProviderCallInput, ProviderCallResult } from './types';
 import { guardAiCall, recordAiCall } from '../spend-guard-pilot';
 import { guardedCall, runBudget } from '../../../scripts/lib/ai-guard.mjs';
+import { countPaidCall } from '../paid-calls';
 
 export class GeminiProvider implements Provider {
   readonly name = 'gemini';
@@ -18,6 +19,7 @@ export class GeminiProvider implements Provider {
     return guardedCall({
       site: 'draft', model: MODEL_CONFIG.model, system: systemPrompt, user: userPrompt, budget: runBudget(),
       invoke: async () => {
+        countPaidCall();
         const result = await genai
           .getGenerativeModel({ model: MODEL_CONFIG.model, systemInstruction: systemPrompt })
           .generateContent({

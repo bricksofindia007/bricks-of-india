@@ -1,0 +1,24 @@
+# Fetches the private judge texts from the private repository at one pinned commit, and sets their paths for the
+# steps after it. Used in place of the public copies, which are removed. Stops when the fetch fails.
+name: Fetch the private judge texts (pinned)
+description: Fetches the coherence judge text, the G19 rule and the banned-pattern list from the private repository, at a pinned commit.
+inputs:
+  token:
+    description: BOI_JOBS_READ_TOKEN (read-only, the private repository only)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Fetch the private judge texts (pinned)
+      shell: bash
+      env:
+        BOI_JOBS_READ_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        BOI_FETCH_OUT="$RUNNER_TEMP/boi-jobs-judge" bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch aa28c193a26b0d0c3992bbacdf24efec21a2cf45 prompts/coherence-judge.txt prompts/banned-patterns.json prompts/quiet-panic-banned-patterns.json prompts/g19-rule.txt
+        D="$RUNNER_TEMP/boi-jobs-judge/prompts"
+        echo "BOI_PROVE_JUDGE_DIR=$RUNNER_TEMP/boi-jobs-judge" >> "$GITHUB_ENV"
+        echo "BOI_COHERENCE_JUDGE_PATH=$D/coherence-judge.txt" >> "$GITHUB_ENV"
+        echo "BOI_BANNED_PATTERNS_PATH=$D/banned-patterns.json" >> "$GITHUB_ENV"
+        echo "BOI_QP_BANNED_PATTERNS_PATH=$D/quiet-panic-banned-patterns.json" >> "$GITHUB_ENV"
+        echo "BOI_G19_RULE_PATH=$D/g19-rule.txt" >> "$GITHUB_ENV"

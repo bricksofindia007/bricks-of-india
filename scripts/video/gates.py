@@ -25,44 +25,16 @@ from dataclasses import dataclass, field
 import requests
 from num2words import num2words
 
-BANNED_PATTERNS = [
-    r"today we'?re looking",
-    r"lego has announced",
-    r"\bhello\b",
-    r"hey everyone",
-    r"\bwelcome\b",
-    r"^\s*so,",
-    r"\bfollow\b",
-    # "like" as bare word is normal conversational English the system prompt
-    # itself requires ("told like you're telling a friend") -- verified live
-    # 2026-07-05, a real generated script used "feels like"/"looks like" and
-    # a naive \blike\b match failed it every time. Only the CTA-phrase sense
-    # ("like and subscribe", "hit like", "like this video") is actually banned.
-    r"\blike (and |, )?(subscribe|comment|follow)\b",
-    r"\bhit (that |the )?like\b",
-    r"\bsmash (that |the )?like\b",
-    r"\blike (this|the) video\b",
-    r"\blike button\b",
-    r"\bsubscribe\b",
-    r"\bcomment\b",
-    # Added 2026-07-06 (Abhinav, explicit) -- these were added to the SYSTEM_PROMPT
-    # (prompts.py) as literary/review-language bans on the same day, but never
-    # mirrored into this gate. Real gap: the prompt telling the model not to use a
-    # phrase doesn't guarantee compliance -- that's what a gate is for. Confirmed
-    # live: the Minas Tirith video (video_posts id 15ba43f0-7847-4bdd-bfd7-c4ef2294c51d)
-    # contains "it's an undeniable statement" -- the exact motivating example from
-    # prompts.py's own amendment log -- and G2 still reported pass=true against the
-    # old list.
-    r"\bromanticism\b",
-    r"\barchitectural\b",
-    r"\bgrandeur\b",
-    r"\btestament\b",  # also covers "a testament to"
-    r"\bmagnificence\b",
-    r"\bquintessential\b",
-    r"\bundeniable statement\b",
-    r"\bmakes a statement\b",
-    r"\bcommands attention\b",
-]
+import json as _json_bp  # noqa: E402
+from functools import lru_cache as _lru_cache  # noqa: E402
+from private_values import load_text as _load_text_bp  # noqa: E402
+
+
+@_lru_cache(maxsize=None)
+def banned_patterns() -> tuple:
+    """The G2 banned patterns: the private copy named by BOI_BANNED_PATTERNS_PATH.
+    Stops when it is not set, cannot be read or is empty; no built-in copy is used."""
+    return tuple(_json_bp.loads(_load_text_bp("BOI_BANNED_PATTERNS_PATH")))
 
 # TTS reads these characters aloud if present — hard-fail, don't just strip.
 # *, #, and backtick are NOT in this list (see _MARKDOWN_STRIP_RE below) --
@@ -325,7 +297,7 @@ def strip_wrapping_quotes(script: str) -> str:
 
 def gate_banned_patterns(script: str) -> GateResult:
     lower = script.lower()
-    for pat in BANNED_PATTERNS:
+    for pat in banned_patterns():
         if re.search(pat, lower, re.IGNORECASE | re.MULTILINE):
             return GateResult("G2_banned_patterns", False, f"matched banned pattern: {pat}")
     m = FORBIDDEN_CHARS_RE.search(script)

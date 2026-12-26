@@ -1,0 +1,79 @@
+name: news-writer-dry-run
+
+# Manual only, started by hand. Runs the DAILY writer (scripts/generate-approved-drafts.ts) on the topic ids given:
+# at most 5 drafts and 10 model requests in total, including retries and the second and third providers.
+# Nothing is published: each written draft is kept as rejected with discard_reason dry_run.
+# The writer's own output is kept out of the public log by run-quiet.sh.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Must be true. The job refuses to run otherwise.'
+        required: true
+        type: boolean
+        default: true
+      topic_ids:
+        description: 'Comma-separated pending_drafts ids (at most 5 are used)'
+        required: true
+        type: string
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+      G19_TERMS: ${{ secrets.G19_TERMS }}
+      BRICKSET_API_KEY: ${{ secrets.BRICKSET_API_KEY }}
+      REBRICKABLE_API_KEY: ${{ secrets.REBRICKABLE_API_KEY }}
+    steps:
+      - name: Refuse unless dry_run is true
+        if: inputs.dry_run != true
+        run: |
+          echo "dry_run must be true; the job stops"
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch the private texts (pinned, one fetch for both files)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private texts (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 66786340aab30f7ab7185d1721587a9ea8c5f7c2 prompts/drafting-text.ts prompts/news-writer-rules.json
+          QUIET
+
+      - name: Write the private drafting text into the job
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/write-drafting-text.mjs
+
+      - name: Write the private news writer rules into the job
+        env:
+          BOI_NEWS_WRITER_RULES_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/news-writer-rules.json
+        run: node scripts/build/write-news-writer-rules.mjs
+
+      - name: Dry run of the daily writer (at most 5 drafts, 10 model requests)
+        env:
+          DRY_RUN: '1'
+          DRY_RUN_IDS: ${{ inputs.topic_ids }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Dry run of the daily writer" <<'QUIET'
+          npx tsx scripts/generate-approved-drafts.ts --limit 5
+          QUIET

@@ -56,17 +56,28 @@ export function scan(privateText, dirs) {
   return { files, windows: wins.length, hits };
 }
 
-function main() {
-  const p = (process.env.BOI_DRAFTING_TEXT_PATH || '').trim();
-  if (!p) { console.error('BOI_DRAFTING_TEXT_PATH is not set; stopped'); process.exit(1); }
+function readPrivate(envName) {
+  const p = (process.env[envName] || '').trim();
+  if (!p) { console.error(`${envName} is not set; stopped`); process.exit(1); }
   let text;
-  try { text = fs.readFileSync(p, 'utf8'); } catch { console.error('BOI_DRAFTING_TEXT_PATH file cannot be read; stopped'); process.exit(1); }
-  if (text.trim() === '') { console.error('BOI_DRAFTING_TEXT_PATH file is empty; stopped'); process.exit(1); }
+  try { text = fs.readFileSync(p, 'utf8'); } catch { console.error(`${envName} file cannot be read; stopped`); process.exit(1); }
+  if (text.trim() === '') { console.error(`${envName} file is empty; stopped`); process.exit(1); }
+  return text;
+}
+
+// the browser files must hold no part of either private text: the drafting text and the news writer rules.
+function main() {
+  const drafting = readPrivate('BOI_DRAFTING_TEXT_PATH');
+  const rules = readPrivate('BOI_NEWS_WRITER_RULES_PATH');
   const dirs = process.argv.slice(2);
   if (dirs.length === 0) { console.error('no browser output folder given; stopped'); process.exit(1); }
-  const r = scan(text, dirs);
-  console.log(`drafting text check: ${r.files} browser files, ${r.windows} windows, ${r.hits} hits`);
-  if (r.hits > 0) { console.error('drafting text found in a browser file; stopped'); process.exit(1); }
+  let bad = false;
+  for (const [label, text] of [['drafting text', drafting], ['news writer rules', rules]]) {
+    const r = scan(text, dirs);
+    console.log(`${label} check: ${r.files} browser files, ${r.windows} windows, ${r.hits} hits`);
+    if (r.hits > 0) bad = true;
+  }
+  if (bad) { console.error('private text found in a browser file; stopped'); process.exit(1); }
 }
 
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('check-drafting-text.mjs')) main();

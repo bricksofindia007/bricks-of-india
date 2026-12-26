@@ -12,7 +12,7 @@ permissions:
 jobs:
   private-content-report:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       G19_TERMS: ${{ secrets.G19_TERMS }}
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -30,7 +30,7 @@ jobs:
         continue-on-error: true
         env:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch a1cc04aa4b1fd9a8c38e0d8812d562fda86536f0 fingerprints/drafting-windows.txt
+        run: bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch aa28c193a26b0d0c3992bbacdf24efec21a2cf45 fingerprints/drafting-windows.txt
       - name: Report (never fails)
         env:
           FINGERPRINTS_PATH: ${{ runner.temp }}/boi-jobs-files/fingerprints/drafting-windows.txt
@@ -41,7 +41,7 @@ jobs:
   private-text-guard:
     name: private-text-guard
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -58,7 +58,7 @@ jobs:
       - name: Fetch the text fingerprint list (pinned, names only; fails the check when it cannot be fetched)
         env:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
-        run: bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch a1cc04aa4b1fd9a8c38e0d8812d562fda86536f0 fingerprints/drafting-windows.txt
+        run: bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch aa28c193a26b0d0c3992bbacdf24efec21a2cf45 fingerprints/drafting-windows.txt
       - name: Guard (fails the check on a window of private text)
         env:
           FINGERPRINTS_PATH: ${{ runner.temp }}/boi-jobs-files/fingerprints/drafting-windows.txt
