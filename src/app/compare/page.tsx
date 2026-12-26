@@ -186,8 +186,8 @@ export default async function ComparePage(props: Props) {
         <div className="max-w-site mx-auto">
           <div className="flex flex-col md:flex-row items-center gap-6">
             <div className="flex-1">
-              <h1 className="font-heading text-primary text-5xl md:text-6xl mb-2">
-                COMPARE LEGO PRICES IN INDIA
+              <h1 className="font-heading text-primary text-5xl mb-2">
+                Compare LEGO prices in India
               </h1>
               <p className="text-gray-300 font-body">
                 {total > 0

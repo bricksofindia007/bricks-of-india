@@ -68,7 +68,7 @@ function Card({ r }: { r: DealRow }) {
         )}
       </div>
       <div className="p-3 flex flex-col gap-2 flex-1">
-        <h3 className="font-bold text-dark text-sm leading-tight line-clamp-2">
+        <h3 className="font-semibold text-dark text-sm leading-tight line-clamp-2">
           <Link href={href} className="hover:text-primary after:absolute after:inset-0">{r.nm}</Link>
         </h3>
         <p className="text-xs text-gray-600 font-price">{meta}</p>

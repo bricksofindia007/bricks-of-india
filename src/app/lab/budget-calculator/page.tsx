@@ -126,16 +126,16 @@ export default async function BudgetCalculatorPage(
 
       {/* Header — lab tool pattern */}
       <div style={{ padding: '20px 28px 0', borderLeft: '4px solid #F7A800', margin: '8px 24px 0' }}>
-        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.78rem', fontWeight: 600, textDecoration: 'none' }}>
+        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>
           ← The Lab
         </Link>
-        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.7rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
+        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.75rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
           Budget Calculator
         </h1>
-        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.85rem', margin: '0 0 2px' }}>
+        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', margin: '0 0 2px' }}>
           Find the best LEGO sets for your budget — live Indian store prices.
         </p>
-        <p style={{ color: '#CBD5E0', fontSize: '0.72rem', margin: 0 }}>
+        <p style={{ color: '#CBD5E0', fontSize: '0.875rem', margin: 0 }}>
           Toycra, LEGO.in · Sorted by piece count
         </p>
       </div>
@@ -146,7 +146,7 @@ export default async function BudgetCalculatorPage(
       </div>
 
       {/* Result count */}
-      <div style={{ padding: '8px 28px 0', fontSize: '0.82rem', fontWeight: 700, color: results.length > 0 ? 'var(--boi-saffron)' : '#9AA5B4' }}>
+      <div style={{ padding: '8px 28px 0', fontSize: '0.875rem', fontWeight: 700, color: results.length > 0 ? 'var(--boi-saffron)' : '#9AA5B4' }}>
         {results.length > 0
           ? `${results.length} set${results.length !== 1 ? 's' : ''} available ${fmtRange} right now`
           : `No sets currently in stock ${fmtRange} — try widening your budget`}
@@ -172,7 +172,7 @@ export default async function BudgetCalculatorPage(
                   <div style={{ background: '#F8F9FA', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 130 }}>
                     {visitorPictureSrcs([r.image_url])[0]
                       ? <img src={visitorPictureSrcs([r.image_url])[0]!} alt={r.name} style={{ maxHeight: 110, maxWidth: '90%', objectFit: 'contain' }} />
-                      : <span style={{ fontSize: '2.5rem' }}>🧱</span>}
+                      : <span style={{ fontSize: '2.75rem' }}>🧱</span>}
                   </div>
 
                   {/* Body */}
@@ -180,11 +180,11 @@ export default async function BudgetCalculatorPage(
                     <div>
                       <Link
                         href={`/sets/${slug}`}
-                        style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--boi-text)', textDecoration: 'none', lineHeight: 1.35, display: 'block' }}
+                        style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--boi-text)', textDecoration: 'none', lineHeight: 1.35, display: 'block' }}
                       >
                         {r.name}
                       </Link>
-                      <div style={{ fontSize: '0.7rem', color: '#9AA5B4', marginTop: 2 }}>
+                      <div style={{ fontSize: '0.875rem', color: '#9AA5B4', marginTop: 2 }}>
                         #{r.set_number}
                         {shownTheme(r.theme) ? ` · ${shownTheme(r.theme)}` : ''}
                         {r.pieces ? ` · ${r.pieces.toLocaleString('en-IN')} pcs` : ''}
@@ -193,18 +193,18 @@ export default async function BudgetCalculatorPage(
 
                     {/* Store badge */}
                     <div style={{ display: 'inline-flex', alignItems: 'center', background: '#EEF2FF', borderRadius: 6, padding: '2px 8px', width: 'fit-content' }}>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--color-primary-dark)' }}>
+                      <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--color-primary-dark)' }}>
                         {storeName}
                       </span>
                     </div>
 
                     {/* Price */}
                     <div>
-                      <span style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.4rem', color: 'var(--color-primary-dark)', lineHeight: 1 }}>
+                      <span style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.5rem', color: 'var(--color-primary-dark)', lineHeight: 1 }}>
                         {fmtInr(r.best_price)}
                       </span>
                       {discounted && (
-                        <div style={{ fontSize: '0.75rem', marginTop: 3 }}>
+                        <div style={{ fontSize: '0.875rem', marginTop: 3 }}>
                           <span style={{ color: '#16a34a', fontWeight: 700 }}>
                             {fmtInr(discounted)} with ABHINAV12
                           </span>
@@ -219,7 +219,7 @@ export default async function BudgetCalculatorPage(
                       style={{
                         marginTop: 'auto', display: 'block', textAlign: 'center',
                         background: 'var(--color-primary-dark)', color: '#fff',
-                        fontWeight: 700, fontSize: '0.82rem',
+                        fontWeight: 700, fontSize: '0.875rem',
                         padding: '9px 16px', borderRadius: 10, textDecoration: 'none',
                         boxShadow: '0 2px 0 rgba(0,0,0,0.18)',
                       }}

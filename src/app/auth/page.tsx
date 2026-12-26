@@ -17,7 +17,7 @@ export default function AuthPage() {
   if (!signInOn()) notFound();
   return (
     <div className="max-w-md mx-auto px-4 py-8">
-      <h1 className="font-heading text-dark text-4xl mb-6">Sign in</h1>
+      <h1 className="font-heading text-dark text-5xl mb-6">Sign in</h1>
       <SignInForm />
     </div>
   );

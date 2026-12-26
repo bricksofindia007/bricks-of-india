@@ -61,6 +61,8 @@ export async function readSetFactsWith(
   const { value } = await sharedCopyStampedWith<SetFacts>(kv, name, SET_FACTS_LIFE_SECONDS, () => loadSetFacts(sb, setNumber, slug), now, {
     isCurrent: currentFor(changes, changeKey.set(setNumber)),
     lifeCap: changes ? undefined : CHANGE_UNKNOWN_LIFE_CAP_SECONDS,
+    renewable: changes?.readAt !== undefined,
+    renewAt: changes?.readAt,
   });
   return value;
 }

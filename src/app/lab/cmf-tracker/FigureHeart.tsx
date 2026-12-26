@@ -46,7 +46,7 @@ export function FigureHeart({ figureId, name }: { figureId: string; name: string
       >
         <span aria-hidden="true">{saved ? '♥' : '♡'}</span>
       </button>
-      {note && <span role="status" style={{ fontSize: '0.6rem', background: '#fff', padding: '2px 4px', borderRadius: 4, marginTop: 2 }}>{note}</span>}
+      {note && <span role="status" style={{ fontSize: '0.875rem', background: '#fff', padding: '2px 4px', borderRadius: 4, marginTop: 2 }}>{note}</span>}
     </span>
   );
 }

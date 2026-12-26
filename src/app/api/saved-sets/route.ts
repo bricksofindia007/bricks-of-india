@@ -46,8 +46,9 @@ export async function GET(request: NextRequest) {
   }
   // The shared price list. If it cannot be read the route answers unavailable, so the page shows the prices-unavailable line
   // rather than an empty success. A price is returned only inside the freshness window.
+  let priceIndex: Awaited<ReturnType<typeof readPriceIndex>>;
   try {
-    await readPriceIndex();
+    priceIndex = await readPriceIndex();
   } catch (e) {
     console.error('[my-collection] price list read failed:', (e as Error).message);
     return NextResponse.json({ error: 'unavailable' }, { status: 503 });
@@ -57,10 +58,16 @@ export async function GET(request: NextRequest) {
     const f = facts.get(set);
     const s = summaries.get(set);
     const fresh = s && s.best_price_inr != null && isPriceFresh(s.best_scraped_at) ? s : null;
+    // Sold out in India: the shared list has Indian listings for the set, every one out of stock, and each read is fresh. No extra read.
+    const listings = priceIndex.bySet.get(set) ?? [];
+    const soldOut = !fresh && listings.length > 0 && listings.every((r) => r.in_stock === false && isPriceFresh(r.scraped_at));
     return {
       set_number: set,
       best_price_inr: fresh ? Number(fresh.best_price_inr) : null,
       best_store_ids: fresh ? fresh.best_store_ids ?? null : null,
+      sold_out_in_india: soldOut,
+      // The set's own MRP, only when it is verified (an unverified figure is an estimate, never shown as an MRP).
+      mrp_inr: f && f.mrp_verified === true ? f.lego_mrp_inr ?? null : null,
       us_price_usd: f?.us_price_usd ?? null,
       // The stored rupee figure is an estimate worked out from the US price: used only for rows that are not verified.
       stored_estimate_inr: f && f.mrp_verified === false ? f.lego_mrp_inr : null,
