@@ -79,13 +79,13 @@ describe('only the approved additions', () => {
 // Owner-approved account sentences (8 Nov 2026, 14:41 IST). The source encodes apostrophes as &apos;, so the check decodes them first.
 const decode = (s: string) => s.replace(/&apos;/g, "'");
 const ACCOUNT_PRIVACY = [
-  ['IF YOU SIGN UP', "Sign up and we keep three things: your email address, your Wishlist and your Collection. That's the lot. No snooping, no selling, no sneaky extras."],
-  ['SIGNING IN', 'Sign in with Google or with a link we email you. No passwords to forget, which is one less thing for your brain to store. Accounts are for grown-ups (18+); our age rule page explains why.'],
-  ['DELETING YOUR ACCOUNT', "Changed your mind? No hard feelings, and no guilt trips. Delete your account any time and it's gone within 30 days. Copies held only as safety backups are removed within 13 months. Our account deletion page has the details."],
-  ['INACTIVE ACCOUNTS', "Gone quiet for 24 months? We'll email you first, then take the hint and delete your account. Sign in any time before that and it stays."],
+  ['If you sign up', "Sign up and we keep three things: your email address, your Wishlist and your Collection. That's the lot. No snooping, no selling, no sneaky extras."],
+  ['Signing in', 'Sign in with Google or with a link we email you. No passwords to forget, which is one less thing for your brain to store. Accounts are for grown-ups (18+); our age rule page explains why.'],
+  ['Deleting your account', "Changed your mind? No hard feelings, and no guilt trips. Delete your account any time and it's gone within 30 days. Copies held only as safety backups are removed within 13 months. Our account deletion page has the details."],
+  ['Inactive accounts', "Gone quiet for 24 months? We'll email you first, then take the hint and delete your account. Sign in any time before that and it stays."],
 ] as const;
 const ACCOUNT_TERMS = [
-  ['ACCOUNTS', 'Accounts are for grown-ups (18+). One account each, please, and what happens in it is on you, like that impulse buy at 2 a.m.'],
+  ['Accounts', 'Accounts are for grown-ups (18+). One account each, please, and what happens in it is on you, like that impulse buy at 2 a.m.'],
 ] as const;
 
 describe('account sentences: owner-approved, exact (8 Nov 2026, 14:41 IST)', () => {
@@ -110,10 +110,10 @@ describe('account sentences: owner-approved, exact (8 Nov 2026, 14:41 IST)', () 
   });
   it('the new sections come after the existing additions in each component', () => {
     const privacy = additions.slice(additions.indexOf('export function PrivacyAdditions'), additions.indexOf('export function TermsAdditions'));
-    expect(privacy.indexOf('WHO WE ARE')).toBeLessThan(privacy.indexOf('IF YOU SIGN UP'));
-    expect(privacy.indexOf('IF YOU SIGN UP')).toBeLessThan(privacy.indexOf('INACTIVE ACCOUNTS'));
+    expect(privacy.indexOf('Who we are')).toBeLessThan(privacy.indexOf('If you sign up'));
+    expect(privacy.indexOf('If you sign up')).toBeLessThan(privacy.indexOf('Inactive accounts'));
     const terms = additions.slice(additions.indexOf('export function TermsAdditions'));
-    expect(terms.indexOf('CONTACT')).toBeLessThan(terms.indexOf('ACCOUNTS'));
+    expect(terms.indexOf('Contact')).toBeLessThan(terms.indexOf('Accounts'));
   });
   it('the live text is still unchanged and still first on each page', () => {
     for (const s of LIVE_PRIVACY) expect(read('src/app/legal/privacy/page.tsx')).toContain(s);

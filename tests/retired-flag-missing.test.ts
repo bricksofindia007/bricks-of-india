@@ -28,7 +28,7 @@ vi.mock('../src/lib/price-summary', () => ({
   },
 }));
 vi.mock('../src/lib/stores', () => ({ getStores: async () => [], storeLabels: () => ({}) }));
-vi.mock('../src/lib/price-index', () => ({ readPriceIndex: async () => ({}) }));
+vi.mock('../src/lib/price-index', () => ({ readPriceIndex: async () => ({ bySet: new Map() }) }));
 
 // The sets read can be made to fail on its own; the price summary read still works.
 const db = vi.hoisted(() => ({ setsFail: false, sets: [] as unknown[] }));

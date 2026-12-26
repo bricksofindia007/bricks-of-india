@@ -70,7 +70,7 @@ export default async function BrickStoryPage(props: Props) {
         <p className="text-sm font-bold text-primary mb-3">
           {storyLabel(story.number)} · {story.series}
         </p>
-        <h1 className="font-heading text-dark text-4xl md:text-5xl mb-4">{story.title}</h1>
+        <h1 className="font-heading text-dark text-5xl mb-4">{story.title}</h1>
         <p className="text-sm text-text-secondary mb-6">
           <Link href={authorHref(DEFAULT_AUTHOR_SLUG)} className="underline">Abhinav Bhargav</Link>
           {story.publishedOn && <> · {formatDate(story.publishedOn)}</>} · {readingTime(story.body)}
@@ -115,7 +115,7 @@ export default async function BrickStoryPage(props: Props) {
             <h2 id="faq" className="scroll-mt-24 font-heading text-dark text-3xl mb-4">Frequently Asked Questions</h2>
             {story.faq.map((f) => (
               <div key={f.question} className="mb-6">
-                <h3 className="font-bold text-dark text-lg mb-1">{f.question}</h3>
+                <h3 className="font-semibold text-dark text-lg mb-1">{f.question}</h3>
                 <div className={PROSE}>
                   <StoryMarkdown>{f.answer}</StoryMarkdown>
                 </div>

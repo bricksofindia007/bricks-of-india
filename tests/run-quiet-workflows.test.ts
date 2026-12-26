@@ -1,3 +1,6 @@
+// Baseline note (26 Dec 2026, order 71): three workflows changed outside their run text on purpose: each has one step that fetches the private judge texts (pinned) with the shared action. Their hashes were updated for those files only.
+// Baseline note (26 Dec 2026): video-script-gen-test-quiet-panic.yml changed outside its run text on purpose, to read the
+// private reference scripts through BOI_QP_REFERENCE_SCRIPTS_PATH (one env line). Its hash was updated for that file only.
 // The wrapper sits only inside a step's run text. Everything outside the run text is the same as it was on the
 // base the baseline was taken from (tests/fixtures/run-quiet-workflow-baseline.json, one hash per file).
 import { describe, it, expect } from 'vitest';

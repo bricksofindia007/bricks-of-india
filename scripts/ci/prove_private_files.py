@@ -25,6 +25,7 @@ CHECKS = [
     ('prompts/quiet-panic-persona.txt', 'BOI_QUIET_PANIC_PERSONA_PATH', 'quiet_panic_script_gen', 'PERSONA_RULES'),
     ('prompts/caption-scope-note.txt', 'BOI_SOCIAL_SCOPE_PATH', 'caption_writer', 'CAPTION_SCOPE_NOTE'),
     ('prompts/caption-disclaimer.txt', 'BOI_SOCIAL_DISCLAIMER_PATH', 'caption_writer', 'DISCLAIMER'),
+    ('prompts/quiet-panic-reference-scripts.json', 'BOI_QP_REFERENCE_SCRIPTS_PATH', 'quiet_panic_script_gen', '_load_reference_scripts()'),
     ('codex/BOI_Codex_v2.md', 'BOI_CODEX_PATH', 'caption_writer', '_load_codex()'),
     ('codex/BOI_Codex_v2_qp_condensed.md', 'BOI_CODEX_QP_CONDENSED_PATH', 'quiet_panic_script_gen', '_load_codex()'),
     ('codex/BOI_Codex_v2_qp_trimmed.md', 'BOI_CODEX_QP_TRIMMED_PATH', 'quiet_panic_script_gen', '_load_trimmed_codex()'),
@@ -75,9 +76,11 @@ def main() -> int:
             loaded = getattr(module, attr[:-2])()
         else:
             loaded = getattr(module, attr)
-        if isinstance(loaded, str):
+        if isinstance(loaded, str):  # a text: compare the normalised text
             ok = bool(expected) and norm(loaded) == expected
-        else:  # a list (the banned patterns): compare the parsed JSON
+        elif loaded and isinstance(loaded[0], tuple):  # a list of (label, text) pairs: compare the parsed JSON
+            ok = bool(expected) and json.loads(expected) == [{'label': a, 'text': b} for a, b in loaded]
+        else:  # a list of strings (the banned patterns): compare the parsed JSON
             ok = bool(expected) and json.loads(expected) == list(loaded)
         print(f'{rel} via {mod}.{attr.rstrip("()")}: {"ok" if ok else "FAILED"}')
         if not ok:

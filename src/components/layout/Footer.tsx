@@ -71,11 +71,11 @@ export function Footer() {
         <div className="grid grid-cols-2 min-[700px]:grid-cols-3 min-[1024px]:grid-cols-[1.250fr_repeat(6,1fr)] gap-x-5 gap-y-7 border-t border-white/30 pt-9">
           <div className="col-span-2 min-[700px]:col-span-3 min-[1024px]:col-span-1">
             <Link href="/" className="inline-block font-heading leading-none">
-              <span className="block text-[26px] text-boi-yellow">BRICKS</span>
-              <span className="block text-[18px] text-white">OF INDIA</span>
+              <span className="block text-3xl text-boi-yellow">BRICKS</span>
+              <span className="block text-lg text-white">OF INDIA</span>
             </Link>
             <p className="font-fredoka font-medium text-sm text-white mt-2">{BRAND.tagline}</p>
-            <p className="font-inter text-[15px] text-white mt-2">India&apos;s first LEGO® price comparison</p>
+            <p className="font-inter text-base text-white mt-2">India&apos;s first LEGO® price comparison</p>
           </div>
 
           {GROUPS.map(({ title, links }) => (

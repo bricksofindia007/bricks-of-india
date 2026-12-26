@@ -1,12 +1,12 @@
 // The sets the compare page shows (24 Dec 2026). A visitor's words and filters are matched in memory against one shared list of
 // every set's number, name and year, in display order (newest year, then number), with each theme name stored once. The catalogue
 // is about 26,670 sets, so the list is about 2 MB and holds no internal ids. A request only filters the list: it never sorts it.
-// The rows of the sets on the page are read by set number, one copy per set number; a set number that does not exist is kept in
-// this Worker's memory only (5 minutes), so a made-up number cannot fill the store. A failed read throws.
+// The rows of the sets on the page are read by set number (loadCardsFor). A failed read throws.
 import { createServerClient } from '@/lib/supabase';
-import { storedCache } from '@/lib/no-storage-render';
+import { memoryWindow, storedCache } from '@/lib/no-storage-render';
 import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
-import { readAllRows } from '@/lib/kv-list-cache';
+import { cachedValueRenewable, readAllRows, siteKv } from '@/lib/kv-list-cache';
+import { NO_STORAGE_BUILD } from '@/lib/price-freshness';
 import { inStockPriceRows } from '@/lib/price-index';
 
 /** One set in the shared list. `y` is the year (0 when unknown); `t` is an index into `themes`. */
@@ -29,12 +29,51 @@ export function compactSearchList(input: SetFields[]): SearchList {
 }
 
 /** Every set's search fields, read a page at a time: one shared copy for 24 hours. (Key v2: the stored shape changed.) */
-export const loadSetSearchList = storedCache(async (): Promise<SearchList> => {
+const loadSetSearchListFull = async (): Promise<SearchList> => {
   const supabase = createServerClient();
   const rows = await readAllRows<SetFields>((from, to) =>
     supabase.from('sets').select('set_number, name, theme, year').order('set_number', { ascending: true }).range(from, to), undefined, 5);
   return compactSearchList(rows);
-}, ['compare_set_list_v2'], { revalidate: ARTICLE_COPY_SECONDS });
+};
+const loadSetSearchListCached = storedCache(loadSetSearchListFull, ['compare_set_list_v2'], { revalidate: ARTICLE_COPY_SECONDS });
+
+/**
+ * The fingerprint of the sets: the row count and the newest change time, read before the full read. Unchanged, the
+ * stored list is renewed instead of read again (a 4-day cap, see cachedValueRenewable). A failed read throws.
+ */
+async function setsFingerprint(): Promise<string> {
+  const supabase = createServerClient();
+  const { count, error } = await supabase.from('sets').select('set_number', { count: 'exact', head: true });
+  if (error) throw new Error(`compare list: sets count failed: ${error.message}`);
+  const { data, error: newestError } = await supabase.from('sets').select('updated_at').order('updated_at', { ascending: false }).limit(1);
+  if (newestError) throw new Error(`compare list: sets newest failed: ${newestError.message}`);
+  return `${count ?? 0}:${(data?.[0] as { updated_at?: string } | undefined)?.updated_at ?? ''}`;
+}
+
+/** Every set's search fields: one shared copy for 24 hours, renewed while the sets are unchanged. */
+async function loadSetSearchListStored(): Promise<SearchList> {
+  const kv = await siteKv();
+  if (!kv) return loadSetSearchListCached();
+  return cachedValueRenewable<SearchList>(kv, 'compare_set_list_v2', ARTICLE_COPY_SECONDS * 1000, setsFingerprint,
+    async () => ({ value: await loadSetSearchListFull(), storable: true }));
+}
+
+/**
+ * On the no-storage build the list is also kept in this Worker's memory for one hour (memoryWindow caps the window), as the
+ * storedCache wrapper did before. Without it every search on the compare page read the whole list from the store again and
+ * parsed it again. Elsewhere the read is returned as it is.
+ */
+export function withSearchListMemory(load: () => Promise<SearchList>, noStorage: boolean,
+  now: () => number = Date.now): () => Promise<SearchList> {
+  return noStorage ? memoryWindow(load, ['compare_set_list_memory_v1'], ARTICLE_COPY_SECONDS, now) : load;
+}
+
+const loadSetSearchListRemembered = withSearchListMemory(loadSetSearchListStored, NO_STORAGE_BUILD);
+
+/** Every set's search fields (see loadSetSearchListStored; one hour in memory on the no-storage build). */
+export function loadSetSearchList(): Promise<SearchList> {
+  return loadSetSearchListRemembered();
+}
 
 /** The fields a compare card shows (SetCard). No price here: prices stay in the shared price list with its own clock. */
 export const CARD_FIELDS = 'id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified';
@@ -86,13 +125,6 @@ export async function loadCardsFor(numbers: string[]): Promise<CardRow[]> {
   const all = new Map([...priced, ...extra.map((r) => [r.set_number, r] as const)]);
   return numbers.map((n) => all.get(n)).filter((x): x is CardRow => x != null);
 }
-
-/** One set row by its number, as the compare cards show it: one copy per set number (24 hours); a missing number is not stored. */
-export const loadSetRowByNumber = storedCache(async (setNumber: string): Promise<any | null> => {
-  const { data, error } = await createServerClient().from('sets').select('*').eq('set_number', setNumber).maybeSingle();
-  if (error) throw new Error(error.message); // a failed read is never a "not found"
-  return data ?? null;
-}, ['compare_set_row'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 
 /** Case-insensitive substring, as the database's ilike with %text% did. */
 const has = (value: string | null | undefined, text: string) => (value ?? '').toLowerCase().includes(text.toLowerCase());

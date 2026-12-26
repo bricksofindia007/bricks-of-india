@@ -140,6 +140,19 @@ jobs:
 
       - run: npm ci
 
+      - name: Fetch the private drafting text (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting text (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 24bd606fbfc78199ffe409e3bb95520ae61a6ac9 prompts/drafting-text.ts
+          QUIET
+
+      - name: Write the private drafting text into the build
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/write-drafting-text.mjs
+
       - name: Next.js build
         run: npm run build
 
@@ -157,6 +170,11 @@ jobs:
           # Build-time flag read by the app code (order 0620), inlined by Next at build: the production build renders the no-storage price path.
           NEXT_PUBLIC_BOI_NO_STORAGE: '1'
         run: npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+
+      - name: Check the browser files hold no drafting text
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/check-drafting-text.mjs .open-next/assets .next/static
 
       - name: Named secrets for the Worker (names only; an empty one stops the deploy; existing ones are not changed)
         env:

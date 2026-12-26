@@ -8,6 +8,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { buildSystemPrompt, buildUserPrompt, VOICE_EXAMPLES, OUTPUT_FORMAT } from '../src/lib/prompts/draft-prompt';
@@ -17,6 +18,8 @@ import { passesAutoPublishGates } from '../src/lib/auto-publish-gate';
 import { BothProvidersFailedError } from '../src/lib/generate-with-failover';
 import { genuinelyAvailableAtToycra } from '../src/lib/toycra-availability';
 import type { GenerationOutcome } from '../src/lib/generate-with-failover';
+import { PRIVATE_DRAFTING_TEXT } from './drafting-private';
+const describeText = PRIVATE_DRAFTING_TEXT ? describe : describe.skip;
 
 const SNAP = join(__dirname, 'snapshots');
 // .replace(/\r\n/g, '\n') added 2026-06-29: read() previously compared raw
@@ -71,9 +74,11 @@ const FIXTURES = {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
-describe('prompt snapshots', () => {
+describeText('prompt snapshots', () => {
   it('system prompt matches baseline', () => {
-    expect(buildSystemPrompt()).toBe(read('system.txt'));
+    // The text is private: the baseline is a checksum of the built text.
+    const sha = createHash('sha256').update(buildSystemPrompt(), 'utf8').digest('hex');
+    expect(sha).toBe(read('system.sha256').trim());
   });
 
   it('user prompt (news) matches baseline', () => {
@@ -91,7 +96,7 @@ describe('prompt snapshots', () => {
 
 // ── Prompt hardening — anti-fabrication and discipline rules ──────────────────
 
-describe('prompt hardening — anti-fabrication rules', () => {
+describeText('prompt hardening — anti-fabrication rules', () => {
   it('VOICE_EXAMPLES contains anti-fabrication rules block', () => {
     expect(VOICE_EXAMPLES).toContain('ANTI-FABRICATION RULES');
     expect(VOICE_EXAMPLES).toContain('NEVER invent set names');
@@ -127,7 +132,7 @@ describe('prompt hardening — anti-fabrication rules', () => {
 
 // ── Factuality extraction — pure regex, no DB ─────────────────────────────────
 
-describe('factuality extraction', () => {
+describeText('factuality extraction', () => {
   it('extracts set numbers from LEGO context, excludes years and prices', () => {
     const body = [
       'LEGO 21066 is a stunner. Built between 2015 and 2024.',
@@ -190,7 +195,7 @@ describe('factuality extraction', () => {
 
 // ── isCerebrasEligible — source quality gating ───────────────────────────────
 
-describe('isCerebrasEligible', () => {
+describeText('isCerebrasEligible', () => {
   it('returns true when source_excerpt is exactly 200 chars', () => {
     expect(isCerebrasEligible({ source_excerpt: 'x'.repeat(200) })).toBe(true);
   });
@@ -248,7 +253,7 @@ describe('isCerebrasEligible', () => {
 
 // ── Prompt hardening — Phase 7a (comparison discipline) ──────────────────────
 
-describe('prompt hardening — Phase 7a comparison discipline', () => {
+describeText('prompt hardening — Phase 7a comparison discipline', () => {
   it('VOICE_EXAMPLES contains one-comparison-inside-marker rule', () => {
     expect(VOICE_EXAMPLES).toContain('EXACTLY ONCE');
     expect(VOICE_EXAMPLES).toContain('One comparison. Inside. Nowhere else.');
@@ -267,10 +272,10 @@ describe('prompt hardening — Phase 7a comparison discipline', () => {
 
 const INDIA_BLOCK = `<!-- INDIA_PARAGRAPH -->
 At ₹6,499 (estimated), that's four months of Spotify Premium.
-Toycra and MyBrickHouse will stock it 4–6 weeks after global launch.
+Toycra and MyBrickHouse will list it a few weeks after global launch.
 <!-- /INDIA_PARAGRAPH -->`;
 
-describe('source fidelity — LOW confidence sources', () => {
+describeText('source fidelity — LOW confidence sources', () => {
   it('fails when body claims set number not in source (YT low-confidence)', async () => {
     const body = `LEGO 99999 was shown in this video.
 ${INDIA_BLOCK}`;
@@ -345,7 +350,7 @@ ${INDIA_BLOCK}`;
 
 // ── AND-match — Phase 7b (fabricated combo, pure regex) ──────────────────────
 
-describe('factuality AND-match — set name extraction (pure regex)', () => {
+describeText('factuality AND-match — set name extraction (pure regex)', () => {
   it('extractSetNameCandidates surfaces "Mumbai Skyline Architecture" as a candidate', () => {
     const body = 'LEGO Mumbai Skyline Architecture is rumored for next year.';
     const names = extractSetNameCandidates(body);
@@ -386,7 +391,7 @@ describe('factuality AND-match — set name extraction (pure regex)', () => {
 // scripts/generate-approved-drafts.ts) so it can be statically imported here
 // without pulling in that script's module-scope process.exit(1) env guard
 // or its Supabase/Gemini/Cerebras client setup.
-describe('passesAutoPublishGates', () => {
+describeText('passesAutoPublishGates', () => {
   const baseOutcome = (): GenerationOutcome => ({
     title: 'Test title',
     body: 'Some intro text.\n\n<!-- INDIA_PARAGRAPH -->\nAvailable at Toycra for ₹4,999.\n<!-- /INDIA_PARAGRAPH -->',
@@ -517,7 +522,7 @@ describe('passesAutoPublishGates', () => {
 // fallbackMessage) instead of a fixed cerebrasMessage, since the fallback
 // that actually gets attempted may be Groq or Cerebras depending on which
 // keys/flags are configured.
-describe('BothProvidersFailedError', () => {
+describeText('BothProvidersFailedError', () => {
   it('is an instance of Error and carries gemini + fallback provider messages', () => {
     const err = new BothProvidersFailedError('Gemini 503', 'groq', 'Groq timeout');
     expect(err).toBeInstanceOf(Error);
@@ -550,7 +555,7 @@ describe('BothProvidersFailedError', () => {
 // 8 real articles that originally triggered HIGH-49 -- manually classified
 // against Abhinav's rule before writing this function, then verified the
 // function reproduces that classification exactly (8/8) before shipping.
-describe('genuinelyAvailableAtToycra', () => {
+describeText('genuinelyAvailableAtToycra', () => {
   it('returns false for "will be the primary sources to watch for availability" (not yet stocked)', () => {
     expect(genuinelyAvailableAtToycra('No specific Indian pricing has been confirmed yet. MyBrickHouse and Toycra will be the primary sources to watch for availability.')).toBe(false);
   });

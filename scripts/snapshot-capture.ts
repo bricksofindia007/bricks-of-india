@@ -10,6 +10,7 @@
  */
 
 import fs   from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { buildSystemPrompt, buildUserPrompt, WORD_TARGETS } from '../src/lib/prompts/draft-prompt';
 
@@ -54,8 +55,9 @@ const FIXTURES = {
 
 fs.mkdirSync(OUT, { recursive: true });
 
-fs.writeFileSync(path.join(OUT, 'system.txt'), buildSystemPrompt(), 'utf8');
-console.log('[OK] system.txt');
+// The system prompt is stored as a checksum only, because the text is private.
+fs.writeFileSync(path.join(OUT, 'system.sha256'), createHash('sha256').update(buildSystemPrompt(), 'utf8').digest('hex') + '\n', 'utf8');
+console.log('[OK] system.sha256');
 
 for (const [key, fixture] of Object.entries(FIXTURES)) {
   fs.writeFileSync(path.join(OUT, `user-${key}.txt`), buildUserPrompt(fixture), 'utf8');

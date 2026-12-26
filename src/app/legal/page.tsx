@@ -13,7 +13,7 @@ export default function LegalIndexPage() {
   return (
     <div className="bg-white min-h-screen">
       <div className="max-w-3xl mx-auto px-4 py-12">
-        <h1 className="font-heading text-dark text-5xl mb-8">LEGAL</h1>
+        <h1 className="font-heading text-dark text-5xl mb-8">Legal</h1>
         <p className="font-body text-gray-600 leading-relaxed mb-8">{"Yes, even a LEGO site has fine print. Here's all of it, in one place."}</p>
         <ul className="font-body space-y-3 text-lg">
           {LEGAL_LINKS.map((link) => (

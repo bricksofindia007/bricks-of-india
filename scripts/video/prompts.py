@@ -42,10 +42,8 @@ Amended 2026-07-06 (Abhinav, explicit), later same day, two more changes:
    line: "the king of French romanticism" for the Eiffel Tower.
 
 Amended 2026-07-06 (Abhinav, explicit), later still: extended the banned
-vocabulary with review-language phrases ("undeniable statement", "a
-testament to", "makes a statement", "commands attention") -- matching a
-real line from the Stage 7 E2E test's actual generated script: "it's an
-undeniable statement" (Minas Tirith).
+vocabulary with review-language phrases (listed in the private rules) -- matching a
+real line from the Stage 7 E2E test's actual generated script (Minas Tirith).
 """
 import sys as _sys
 from pathlib import Path as _Path
