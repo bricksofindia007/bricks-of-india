@@ -1,4 +1,4 @@
-// News writer checks (order 65, piece A). Pure and deterministic; no model call, no database read.
+// News writer checks. Pure and deterministic; no model call, no database read.
 // The writer gets only the article's own text (never the comments under it), and the set's facts
 // from our tables. These checks run on the written text before it is kept.
 
@@ -28,7 +28,12 @@ export function foreignPriceFindings(body: string, sourceText: string): WriterFi
 }
 
 // A forecast: a future price or stock statement. Allowed only when the source text itself says it.
-const FORECAST = /\b(will (?:drop|fall|rise|go up|go down|be cheaper|stock|restock|sell out|be restocked|be available)|(?:\d+|four|five|six)\s+(?:to|-|–)\s+(?:\d+|six|eight)\s+weeks? after|in the coming (?:weeks|months)|price (?:is )?(?:expected|set) to)\b/i;
+// Price and stock only: a true launch date ("will be available in shops from 1 January") is not a forecast here.
+const FORECAST = /\b(will (?:drop|fall|rise|go up|go down|be cheaper|stock|restock|sell out|be restocked)|(?:\d+|four|five|six)\s+(?:to|-|–)\s+(?:\d+|six|eight)\s+weeks? after|in the coming (?:weeks|months)|price (?:is )?(?:expected|set) to)\b/i;
+
+/** Lower case, apostrophes unified, punctuation and extra spaces removed: the form two sentences are compared in. */
+const normClaim = (t: string): string =>
+  t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9%₹£€$ ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** A price or stock forecast without a source is a finding. A sentence whose claim the source text holds is not. */
 export function forecastFindings(body: string, sourceText: string): WriterFinding[] {
@@ -36,7 +41,8 @@ export function forecastFindings(body: string, sourceText: string): WriterFindin
   for (const s of sentences(body)) {
     const m = s.match(FORECAST);
     if (!m) continue;
-    const supported = sourceText.toLowerCase().includes(m[0].toLowerCase());
+    // The same claim, not the same words: the whole sentence must stand in one sentence of the source.
+    const supported = sentences(sourceText).some((src) => normClaim(src).includes(normClaim(s)));
     if (!supported) out.push({ rule: 'forecast', detail: `forecast "${m[0]}" without a source`, sentence: s });
   }
   return out;

@@ -31,6 +31,14 @@ describe('forecasts', () => {
   it('a forecast the source text itself states passes', () => {
     expect(forecastFindings('The price will drop after the holidays.', 'Retailer note: the price will drop after the holidays.')).toEqual([]);
   });
+  it('the same words in a different claim are not supported: the sentence is a finding', () => {
+    // "will drop" is in the source, but the claim (to 2999, after the holidays) is not.
+    const f = forecastFindings('The price will drop to 2999 after the holidays.', 'The price will drop after the holidays.');
+    expect(f.map((x) => x.rule)).toEqual(['forecast']);
+  });
+  it('a launch date with "will be available" is not a forecast', () => {
+    expect(forecastFindings('The set will be available in shops from 1 January.', SOURCE)).toEqual([]);
+  });
 });
 
 describe('topic entrance', () => {
