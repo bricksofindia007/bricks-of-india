@@ -46,7 +46,7 @@ describe('one copy per set number', () => {
     expect(facts.set?.set_number).toBe('76337');
     expect('store_prices' in facts).toBe(false);
     expect(store.size).toBe(1);
-    expect(store.has(copyKeyFor(await copyName(['set_facts'], ['76337'])))).toBe(true);
+    expect(store.has(copyKeyFor(await copyName(['set_facts_v2'], ['76337'])))).toBe(true);
   });
   it('an alias address reads the same copy and fills nothing new', async () => {
     const { kv, store } = fakeKv();
