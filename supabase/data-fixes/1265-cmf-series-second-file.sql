@@ -1,13 +1,15 @@
 -- boi:issue 1265
 -- boi:backup-tables public.cmf_figures
--- boi:expect-before select count(*) from public.cmf_figures where series_set_number in ('8805', '71013') = 30
--- boi:expect-after select count(*) from public.cmf_figures where series_set_number in ('71002', '71004', '71005', '71009', '71012', '71013', '71014', '71017', '71019', '71020', '71022', '71023', '71024', '71026', '71028', '71030', '71031', '71033', '71038', '71039', '8684', '8804', '8805', '8831', '8833', '8909') = 421
+-- boi:expect-before select count(*) from public.cmf_figures = 477
+-- boi:expect-after select (select count(*) from public.cmf_figures) * 100 + (select count(distinct series_set_number) from public.cmf_figures) = 78752
 -- Second data file: 19 series that were missing, Series 5 and Series 16 (one missing figure each, 15 of 16 before), and the years of Series 2, 4, 5, 7, 8 and 11.
 -- Catalogue counts (figures only; sets such as 'All Sets' and random bags are not figures):
 --   8909 9; 71004 16; 71005 16; 71009 16; 71012 18; 71014 16; 71017 20; 71019 20; 71020 20; 71022 22; 71023 20; 71024 18;
 --   71026 16; 71028 16; 71030 12; 71031 12; 71033 12; 71038 18; 71039 12; 8805 16; 71013 16; 8684 16; 8804 16; 8831 16; 8833 16; 71002 16.
 -- Before: the 19 missing series have no rows; 8805 and 71013 have 15 each (Chat's read); the other five series' rows are kept.
--- Upserted on figure_number: a row that exists keeps its id. No price is written. Row '4614581-1' (series 8803) is NOT touched here.
+-- Upserted on figure_number: a row that exists keeps its id. No price is written.
+-- The end state is checked in the header: 787 rows in 52 series (477 before this file: 427 + 12 Shrek + 38 from 1264 + 311 here - 1 for row 8803-18).
+-- Row 8803-18, named "4614581-1", is removed: Chat read production, no saved figure points at it.
 -- Rollback: docs/data-fix-rollbacks/1265-cmf-series-second-file-rollback.sql
 INSERT INTO public.cmf_figures (figure_number, series_set_number, name, image_url, series_name, year, figure_index)
 VALUES
@@ -440,3 +442,6 @@ ON CONFLICT (figure_number) DO UPDATE SET
   year = EXCLUDED.year,
   figure_index = EXCLUDED.figure_index,
   updated_at = now();
+
+-- Row 8803-18 (name "4614581-1", a set number, not a figure). Removed by figure number AND name. Its id is 830fe902-7029-44bc-a627-80c5a54f46ba (rollback restores it).
+DELETE FROM public.cmf_figures WHERE figure_number = '8803-18' AND name = '4614581-1';

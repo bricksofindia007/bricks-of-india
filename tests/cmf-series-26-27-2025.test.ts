@@ -14,7 +14,7 @@ describe('series 26, 27 and the 2025 series', () => {
     }
   });
   it('the figure filter drops packs and boxes by whole word, so a figure with pack in its name stays', () => {
-    expect(sync).toContain('\\b(sealed|box|pack|complete|random)\\b');
+    expect(sync).toContain('\\b(sealed|box|pack|complete|random|all sets)\\b');
     expect(/\b(sealed|box|pack|complete|random)\b/i.test('Wolfpack Beastmaster')).toBe(false);
     expect(/\b(sealed|box|pack|complete|random)\b/i.test('Series 27 - Random Box')).toBe(true);
   });
