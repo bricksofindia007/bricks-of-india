@@ -60,10 +60,18 @@ export function parseInrExact(raw) {
   return Number.isFinite(v) && v > 0 ? v : null;
 }
 
-/** FirstCry listing tile: the public selling price only -- never the separate Club price. */
+/**
+ * FirstCry listing tile: the public selling price only -- never the separate Club price.
+ * Markup (invented example): <div class="rupee fw lft" aria-label="Sale price RS 1234.5 ...">
+ * then <span class="r1 ..."><a><span data-icon=...></span>1234.5</a></span>. The Club block is a div with an
+ * onclick attribute, so it is stripped by its class, not by a bare tag match.
+ */
 export function firstCryPublicPrice(tileHtml) {
-  const withoutClub = String(tileHtml ?? '').replace(/<div class="club-block">[\s\S]*?<\/div>/gi, '');
-  const m = withoutClub.match(/class="rupee fw lft"[^>]*>\s*([\d,]+(?:\.\d{1,2})?)\s*</i);
+  const html = String(tileHtml ?? '');
+  const noClub = html.replace(/<div\b[^>]*class="club-block"[\s\S]*?<\/div>/gi, '');
+  const live = noClub.match(/class="rupee\b[^"]*"[\s\S]*?class="r1\b[^"]*"[\s\S]*?<\/span>\s*([\d,]+(?:\.\d{1,2})?)\s*<\/a>/i);
+  const direct = noClub.match(/class="rupee\b[^"]*"[^>]*>\s*([\d,]+(?:\.\d{1,2})?)\s*</i);
+  const m = live ?? direct;
   return m ? parseInrExact(m[1]) : null;
 }
 
