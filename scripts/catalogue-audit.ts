@@ -9,6 +9,7 @@ import { appendFileSync } from 'node:fs';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { getSecret } from '../src/lib/get-secret';
+import { storeFreshnessProblems } from './lib/store-newest';
 
 dotenv.config({ path: '.env.local' });
 
@@ -146,16 +147,27 @@ async function audit() {
   console.log('sets with image_url:', imageRows, '(' + imgPct + '%)');
   if (imgPct < 80) failures.push({ key: 'image_coverage', message: 'only ' + imgPct + '% of sets have image_url (threshold: 80%)' });
 
-  // 4. Scraper staleness: each store in store_prices
-  const { data: prices } = await sb.from('store_prices').select('store_id, scraped_at').order('scraped_at', { ascending: false });
-  const byStore: Record<string, string> = {};
-  for (const p of prices ?? []) {
-    if (!byStore[p.store_id]) byStore[p.store_id] = p.scraped_at;
+  // 4. Scraper staleness: each shop that is switched on (stores table) is asked for its one newest row.
+  // Reading all prices newest first (1,000 of 2,016 rows) let a shop that had stopped drop out of the check.
+  const { data: enabledShops, error: shopsError } = await sb.from('stores').select('id').eq('display_enabled', true);
+  if (shopsError) throw shopsError;
+  const enabledIds = (enabledShops ?? []).map((s) => s.id as string);
+  const newestByStore: Record<string, string | null> = {};
+  for (const id of enabledIds) {
+    const { data: newest, error: newestError } = await sb.from('store_prices').select('store_id, scraped_at').eq('store_id', id).order('scraped_at', { ascending: false }).limit(1);
+    if (newestError) throw newestError;
+    newestByStore[id] = newest?.[0]?.scraped_at ?? null;
   }
-  for (const [store, latest] of Object.entries(byStore)) {
-    const days = (Date.now() - new Date(latest).getTime()) / 86400000;
-    console.log('store_prices', store, 'last scraped:', latest, '(' + days.toFixed(1) + 'd ago)');
-    if (days > 8) failures.push({ key: 'scraper_stale', message: 'scraper stale: ' + store + ' last ran ' + days.toFixed(1) + 'd ago (threshold: 8d)' });
+  for (const problem of storeFreshnessProblems(enabledIds, newestByStore, Date.now())) {
+    if (problem.kind === 'no_rows') {
+      failures.push({ key: 'scraper_no_rows', message: 'no store_prices rows at all for switched-on shop ' + problem.store });
+    } else {
+      console.log('store_prices', problem.store, 'last scraped:', newestByStore[problem.store], '(' + problem.days.toFixed(1) + 'd ago)');
+      failures.push({ key: 'scraper_stale', message: 'scraper stale: ' + problem.store + ' last ran ' + problem.days.toFixed(1) + 'd ago (threshold: 8d)' });
+    }
+  }
+  for (const id of enabledIds) {
+    if (newestByStore[id]) console.log('store_prices', id, 'newest row:', newestByStore[id]);
   }
 
   if (failures.length > 0) {

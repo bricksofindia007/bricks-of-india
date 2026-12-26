@@ -61,3 +61,6 @@ scripts/test-env.mjs
 
 # Wrangler local dev secrets (never committed)
 .dev.vars
+
+# Python bytecode that test runs write: never tracked.
+__pycache__/
