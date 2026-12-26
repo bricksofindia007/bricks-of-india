@@ -38,7 +38,7 @@ export function LowestIn90Badge() {
 
 export function BestPriceBadge() {
   return (
-    <span className="inline-flex items-center gap-1 px-3 py-1 bg-deal-green text-white text-xs font-bold rounded-full badge-best-price">
+    <span className="inline-flex items-center gap-1 px-3 py-1 bg-deal-green text-white text-xs font-bold rounded-full whitespace-nowrap badge-best-price">
       🏆 Best Price
     </span>
   );
@@ -55,7 +55,7 @@ export function OutOfStockBadge() {
 // R6 (PR-B): "Only at <store>" when exactly one store has it in stock.
 export function OnlyAtBadge({ store }: { store: string }) {
   return (
-    <span className="inline-flex items-center gap-1 px-3 py-1 bg-light-grey text-dark text-xs font-bold rounded-full">
+    <span className="inline-flex items-center gap-1 px-3 py-1 bg-light-grey text-dark text-xs font-bold rounded-full max-w-full min-w-0 whitespace-nowrap truncate" title={`Only at ${store}`}>
       Only at {store}
     </span>
   );
@@ -65,7 +65,7 @@ export function OnlyAtBadge({ store }: { store: string }) {
 export function DealBadge({ tier, pct }: { tier: 'hot' | 'deal'; pct: number | null }) {
   const off = pct != null ? ` −${Math.floor(pct)}%` : '';
   return (
-    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-white text-xs font-bold rounded-full ${tier === 'hot' ? 'bg-primary' : 'bg-warning-orange'}`}>
+    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-white text-xs font-bold rounded-full whitespace-nowrap ${tier === 'hot' ? 'bg-primary' : 'bg-warning-orange'}`}>
       {tier === 'hot' ? '🔥 Hot deal' : 'Deal'}{off}
     </span>
   );

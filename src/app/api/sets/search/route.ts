@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { likeContains } from '@/lib/search-text';
 import { createClient } from '@supabase/supabase-js';
 import { searchSets } from '@/lib/rebrickable';
+import { mergeRebrickableHits, mergedTotal, stripVariantSuffix, type CatalogueRow } from '@/lib/search-merge';
 
 const PAGE_SIZE = 48;
 
@@ -22,11 +23,6 @@ function withoutPrices<T extends Record<string, unknown>>(row: T): Omit<T, 'pric
   return rest;
 }
 
-/** Strip Rebrickable variant suffix: "75192-1" → "75192" */
-function stripSuffix(setNum: string): string {
-  return setNum.replace(/-\d+$/, '');
-}
-
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get('q') ?? '').trim();
@@ -45,32 +41,34 @@ export async function GET(request: NextRequest) {
 
       if (rbResult.results.length > 0) {
         // Hydrate with Supabase price/MRP data where available
-        const setNumbers = rbResult.results.map((s) => stripSuffix(s.set_num));
+        const setNumbers = rbResult.results.map((s) => stripVariantSuffix(s.set_num));
 
         const supabase = getSupabase();
         const { data: supabaseSets } = await supabase
           .from('sets')
-          .select('id, set_number, lego_mrp_inr, age_range, theme, subtheme, minifigs')
+          .select('id, set_number, name, pieces, image_url, year, lego_mrp_inr, age_range, theme, subtheme, minifigs')
           .in('set_number', setNumbers);
 
         const supabaseMap = new Map<string, any>(
           (supabaseSets ?? []).map((s) => [s.set_number, s]),
         );
 
-        const sets = rbResult.results.map((rb) => {
-          const sn = stripSuffix(rb.set_num);
+        // Variants of one set are one entry; the same merge as the Compare page (lib/search-merge.ts).
+        const merged = mergeRebrickableHits(rbResult.results, new Map<string, CatalogueRow>((supabaseSets ?? []).map((s) => [s.set_number, s])));
+        const sets = merged.map((m) => {
+          const sn = m.set_number;
           const sup = supabaseMap.get(sn);
           return {
-            id:            sup?.id ?? rb.set_num,
+            id:            sup?.id ?? m.rebrickable_id,
             set_number:    sn,
-            rebrickable_id: rb.set_num,
-            name:          rb.name,
-            year:          rb.year,
+            rebrickable_id: m.rebrickable_id,
+            name:          m.name,
+            year:          m.year,
             theme:         sup?.theme ?? '',
             subtheme:      sup?.subtheme ?? null,
-            pieces:        rb.num_parts ?? null,
+            pieces:        m.pieces,
             minifigs:      sup?.minifigs ?? null,
-            image_url:     rb.set_img_url ?? null,
+            image_url:     m.image_url,
             description:   null,
             age_range:     sup?.age_range ?? null,
             lego_mrp_inr:  sup?.lego_mrp_inr ?? null,
@@ -79,7 +77,7 @@ export async function GET(request: NextRequest) {
           };
         });
 
-        return NextResponse.json({ sets, total: rbResult.count });
+        return NextResponse.json({ sets, total: mergedTotal(rbResult.count, rbResult.results.length, merged.length) });
       }
     } catch (err) {
       console.error('[Search] Rebrickable search error:', err);

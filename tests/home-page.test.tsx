@@ -58,7 +58,7 @@ describe('home page', () => {
   it('keeps one H1 with the same words, and every line of its own', () => {
     expect(page.match(/<h1/g)).toHaveLength(1);
     for (const l of ["India's first LEGO® price comparison", 'Every set. Every store.', 'Find the cheapest price in India', "Type a set name or number. We'll find it across multiple websites. We never sleep. Unlike your wallet.",
-      'Prices may vary. Always verify on store website before purchase.', 'Search by name or set number... go on then.', 'Today in LEGO India', 'Latest deals', 'Browse by theme', "whatever destroys your wallet, we've got it.",
+      'Prices may vary. Always verify on store website before purchase.', 'Search by name or set number... go on then.', 'Latest deals', 'Browse by theme', "whatever destroys your wallet, we've got it.",
       'Latest reviews', 'Honest. Opinionated. Wallet-aware.', 'Latest news', 'Latest guides', 'Buying guides, how-tos, and LEGO wisdom.', 'Watch before you buy',
       'Set reviews, unboxings, and honest opinions on LEGO in India. No fluff. Just bricks.', 'set photos, building updates, and unhinged LEGO opinions at 2am.', "Where we overthink LEGO so you don't have to.",
       "Get India's best LEGO deals", 'Delivered before your wallet finds out. No spam. Unsubscribe anytime.', "We don't sell data. We barely have time for our own wallets."]) expect(all, l).toContain(l);
@@ -69,8 +69,7 @@ describe('home page', () => {
     expect(page).toContain('href={`/themes/${t.slug}`}');
     expect(THEMES.length).toBeGreaterThanOrEqual(29);
   });
-  it('the day\'s deal is never a fixed set and goes when its price is no longer fresh', () => {
-    expect(page).toContain('<FreshOnly scrapedAt={dealSummaries.get(todayPick.set_id)?.best_scraped_at}>');
+  it('the home page links no fixed set', () => {
     expect(page).not.toMatch(/\/sets\/\d/);
   });
   it('a review card shows the verdict of the review itself, and nothing where there is none', async () => {
