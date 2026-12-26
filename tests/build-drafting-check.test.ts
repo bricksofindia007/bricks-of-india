@@ -71,9 +71,12 @@ describe('drafting text check', () => {
     fs.writeFileSync(priv, PRIVATE);
     const browser = dir();
     fs.writeFileSync(path.join(browser, 'ok.js'), 'nothing here');
-    const r = spawnSync(process.execPath, ['scripts/build/check-drafting-text.mjs', browser], { env: { ...process.env, BOI_DRAFTING_TEXT_PATH: priv }, encoding: 'utf8' });
+    const rules = path.join(dir(), 'rules.json');
+    fs.writeFileSync(rules, '{"not_news": [], "_note": "rules for the test only, long enough to hold one window of sixty characters"}');
+    const r = spawnSync(process.execPath, ['scripts/build/check-drafting-text.mjs', browser], { env: { ...process.env, BOI_DRAFTING_TEXT_PATH: priv, BOI_NEWS_WRITER_RULES_PATH: rules }, encoding: 'utf8' });
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/drafting text check: 1 browser files, \d+ windows, 0 hits/);
+    expect(r.stdout).toMatch(/news writer rules check: 1 browser files, \d+ windows, 0 hits/);
     expect(r.stdout).not.toContain('Write the opener');
   });
 });
