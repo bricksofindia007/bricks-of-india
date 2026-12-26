@@ -1,4 +1,4 @@
--- boi:issue draft I-N17 (no issue number yet)
+-- boi:issue 1275
 -- set_page_data: the related sets are the next four PRICED sets of the theme in set-number order, in a circle from this set,
 -- instead of the four newest sets of the theme (most of which have no price, so the page hid them and showed nothing).
 -- Starting point: supabase/migrations/20261222110000_set_page_data_enabled_stores.sql (the live definition). Every other
