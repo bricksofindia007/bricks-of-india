@@ -109,7 +109,7 @@ describe('unchanged rules', () => {
   });
 });
 
-describe('order 71 point 3: the 90% trap (985 written, then 873)', () => {
+describe('the 90% trap (985 written, then 873)', () => {
   const written985 = { products: 985, available_products: 704 };
   const approval = (products: number) => ({ store: 'lego.in', available: 704, products });
 

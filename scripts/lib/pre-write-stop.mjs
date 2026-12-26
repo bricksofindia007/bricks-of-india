@@ -128,7 +128,7 @@ export function planStoreWrite({ baseline, stats, rows, storedRows, policy, appr
   if (!policy?.ok) reasons.push(`policy: robots/agents hash or status differs from the approved fingerprint (${(policy?.results ?? []).filter((r) => !r.match).map((r) => `${r.url} status=${r.status} sha256=${r.sha256 ?? r.error ?? ''}`).join('; ')})`);
   // Under 90% of the APPROVED baseline: a hard stop, an approval does not lift it.
   if (stats.products < RULES.minParsedRatio * baseline.approved_products) reasons.push(`parsed ${stats.products} < 90% of the approved baseline ${baseline.approved_products}: stops always, an approval does not lift it`);
-  // Under 90% of the LAST WRITTEN run: held, and an approval of this exact parsed count releases it (order 71, point 3).
+  // Under 90% of the LAST WRITTEN run: held, and an approval of this exact parsed count releases it.
   const parsedHold = Boolean(lastWritten && lastWritten.products > 0 && stats.products < RULES.minParsedRatio * lastWritten.products);
   const parsedReleased = Boolean(approval && approval.store === baseline.approve_key && Number.isFinite(approval.products) && approval.products === stats.products);
   if (parsedHold && !parsedReleased) reasons.push(`parsed ${stats.products} < 90% of the last written run ${lastWritten.products}: held until approved with this exact count (approve_products ${stats.products})`);
