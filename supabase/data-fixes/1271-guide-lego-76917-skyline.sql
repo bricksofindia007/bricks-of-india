@@ -1,11 +1,11 @@
--- boi:issue 1269
+-- boi:issue 1271
 -- boi:backup-tables public.guides
 -- boi:expect-before select count(*) from public.guides where slug = 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy' = 0
 -- boi:expect-after select count(*) from public.guides where slug = 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy' and category = 'Buying Guides' and published_at is not null = 1
--- One new guide: the Skyline 76917 buying guide, owner-approved text word for word. The For Google part fills the title and the excerpt.
+-- One new guide: the Skyline 76917 buying guide, owner-approved text word for word. The search fields, the answer box and the picture come from the For Google part.
 -- Written only when the slug is not there yet, so a re-run changes nothing.
-insert into public.guides (slug, title, excerpt, content, category, published_at)
-select 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy', 'LEGO 76917 Nissan Skyline Price in India: Buy Now or Wait?', 'The LEGO Nissan Skyline GT-R (76917) is retired. MRP ₹2,749, about ₹2,419 with ABHINAV12 at Toycra. Buy now or wait for a sale? The honest answer.',
+insert into public.guides (slug, title, excerpt, content, category, published_at, seo_title, seo_description, answer_question, answer_text, featured_image_url)
+select 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy', 'Should You Wait for a Sale on the LEGO Nissan Skyline GT-R (76917) in India?', 'The LEGO Nissan Skyline GT-R (76917) is retired. MRP ₹2,749, about ₹2,419 with ABHINAV12 at Toycra. Buy now or wait for a sale? The honest answer.',
 $guide$*Nothing tests Indian patience quite like hunting a LEGO car for a friend's birthday, finding it out of stock on the official site, and wondering whether to hold out for a Republic Day sale. Well, I checked, and waiting might leave you gifting an empty box. Let's gooooo!*
 
 Hello Brickfans, I'm Abhinav and I once again warmly welcome you all to **Bricks of India**, the only channel where we build LEGO, overthink LEGO, and occasionally judge LEGO like it owes us money.
@@ -83,7 +83,12 @@ And on that bombshell, it's time to say goodbye. Don't let your wallet see your 
 
 *Bricks of India earns a commission if you buy with the Toycra code ABHINAV12. Always check the final price on the store's website before you buy.*
 $guide$,
-'Buying Guides', now()
+'Buying Guides', now(),
+'LEGO 76917 Nissan Skyline Price in India: Buy Now or Wait?',
+'The LEGO Nissan Skyline GT-R (76917) is retired. MRP ₹2,749, about ₹2,419 with ABHINAV12 at Toycra. Buy now or wait for a sale? The honest answer.',
+'Should I wait for a sale on LEGO 76917 in India?',
+'Not if you want this exact car or have a deadline. LEGO retired the Skyline in July 2026, so shops are selling what is left. The MRP is ₹2,749, and code ABHINAV12 brings it to about ₹2,419 at Toycra before shipping. Don''t buy it as an investment, though. Your wallet has been through enough.',
+'https://cdn.rebrickable.com/media/sets/76917-1/129886.jpg'
 where not exists (select 1 from public.guides where slug = 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy');
 
 -- After the release the group moves: update public.guides set category = 'You Asked' where slug = 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy';
