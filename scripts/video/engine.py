@@ -1116,7 +1116,7 @@ def _word_count_retry_note(n: int) -> str:
         return (
             f"word count {n} -- FAILS the 90-110 word hard rule (too long by {n - 110}). "
             f"Cut it down to land inside 90-110: remove qualifying phrases and shorten "
-            f"the story section first, and keep the ending and the price."
+            f"the story section first, never cut the punchline or the price."
         )
     return (
         f"word count {n} -- FAILS the 90-110 word hard rule (too short by {90 - n}). "

@@ -353,7 +353,7 @@ REFERENCE_SCRIPTS = [
      'changes all four tyres in under two seconds. You will take twenty '
      'minutes. And call it engineering. Two thousand nine hundred ninety '
      'nine rupees. One Swiggy order. No guilt. Verdict: buy it. The real '
-     'RB20 needs a garage. This needs a shelf... and no willpower.'),
+     'RB20 needs a garage. This needs a shelf... and no self-control.'),
     ('WALL-E and EVE (43279) -- real operator-approved script, '
      'quiet_panic_posts 443b9159',
      'Two robots. One wasteland. Zero people asking if you\'re single. '
