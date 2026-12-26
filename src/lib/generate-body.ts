@@ -25,6 +25,8 @@ const UA = 'BricksOfIndia-RadarBot/1.0 (+https://bricksofindia.com)';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
+import { foreignPriceFindings, forecastFindings, refuseTopic, writerSourceText, type WriterFinding } from './news-writer-checks';
+
 export type DraftInput = {
   source_url: string;
   source_title: string | null;
@@ -41,6 +43,8 @@ export type GenerationResult = {
   rating: number | null;
   format: string;
   wordCount: number;
+  /** Writer checks on the written text. A draft with findings is not kept (the caller refuses it). */
+  findings: WriterFinding[];
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -160,6 +164,18 @@ export async function buildIndiaPriceContext(
 
 // ── Core generation ───────────────────────────────────────────────────────────
 
+/** The set's facts from our tables, handed to the writer: number, name, pieces, India launch date (set_launches). */
+export async function buildSetFacts(supabase: SupabaseClient, setNumber: string | null): Promise<string> {
+  if (!setNumber) return '';
+  const [{ data: set }, { data: launch }] = await Promise.all([
+    supabase.from('sets').select('set_number, name, pieces').eq('set_number', setNumber).maybeSingle(),
+    supabase.from('set_launches').select('launch_date, status').eq('set_number', setNumber).eq('region', 'IN').maybeSingle(),
+  ]);
+  if (!set) return '';
+  const launchText = launch ? `${launch.launch_date} (${launch.status})` : 'not recorded';
+  return `SET FACTS (from our tables; use these and no others): number ${set.set_number}; name "${set.name}"; pieces ${set.pieces ?? 'unknown'}; India launch date ${launchText}.`;
+}
+
 export async function generateBody(
   supabase: SupabaseClient,
   draft: DraftInput,
@@ -171,6 +187,10 @@ export async function generateBody(
   const resolvedSet = await resolveSourceSet(supabase, draft.source_url, draft.source_title ?? null, draft.source_excerpt ?? null);
   const setNumber = resolvedSet?.setNumber ?? null;
 
+  // A topic that is not news is refused before any model call.
+  const refused = refuseTopic({ title: draft.source_title ?? '', setNumber: setNumber ?? undefined });
+  if (refused) throw new Error(`topic refused before writing: ${refused}`);
+
   const [fullBody, indiaPriceContext] = await Promise.all([
     fetchFullBody(draft.source_url),
     buildIndiaPriceContext(supabase, setNumber, resolvedSet?.name)
@@ -178,6 +198,9 @@ export async function generateBody(
   ]);
 
   console.log(`[context] draft=${draft.id ?? '-'} set=${setNumber ?? 'none'} via=${resolvedSet?.via ?? '-'} name=${JSON.stringify(resolvedSet?.name ?? null)} price_context=${JSON.stringify(indiaPriceContext)}`);
+
+  const setFacts = await buildSetFacts(supabase, setNumber);
+  const contextForWriter = [setFacts, indiaPriceContext].filter(Boolean).join('\n\n');
 
   const systemPrompt = buildSystemPrompt();
   const userPrompt   = buildUserPrompt({
@@ -188,7 +211,7 @@ export async function generateBody(
     setNumber,
     fullBody,
     sourceExcerpt:     draft.source_excerpt,
-    indiaPriceContext,
+    indiaPriceContext: contextForWriter,
   });
 
   const { GoogleGenerativeAI } = await import('@google/generative-ai');
@@ -207,5 +230,11 @@ export async function generateBody(
     },
   });
 
-  return parseDraftResponse(res.text, format);
+  const parsed = parseDraftResponse(res.text, format);
+  const sourceText = writerSourceText({ body: fullBody ?? draft.source_excerpt ?? '' });
+  const findings: WriterFinding[] = [
+    ...foreignPriceFindings(parsed.body, sourceText),
+    ...forecastFindings(parsed.body, sourceText),
+  ];
+  return { ...parsed, findings };
 }

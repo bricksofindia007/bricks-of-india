@@ -1,45 +1,76 @@
 // News writer checks. Pure and deterministic; no model call, no database read.
 // The writer gets only the article's own text (never the comments under it), and the set's facts
 // from our tables. These checks run on the written text before it is kept.
+// The rules (patterns and refused topics) are not in this file: they are read from the private
+// copy named by BOI_NEWS_WRITER_RULES_PATH. Unset or unreadable, the checks stop; no public rule is used.
+import { readFileSync } from 'node:fs';
 
 export type WriterFinding = { rule: 'foreign-source' | 'forecast' | 'entrance' | 'other-subject'; detail: string; sentence: string };
 
+type RawRules = {
+  foreign_price: string;
+  named_source: string;
+  forecast: string;
+  not_news: { pattern: string; flags: string; why: string }[];
+};
+
+type LoadedRules = {
+  foreign: RegExp;
+  named: RegExp;
+  forecast: RegExp;
+  notNews: { re: RegExp; why: string }[];
+};
+
+let cachedRules: LoadedRules | null = null;
+
+function rules(): LoadedRules {
+  if (cachedRules) return cachedRules;
+  const path = (process.env.BOI_NEWS_WRITER_RULES_PATH ?? '').trim();
+  if (!path) throw new Error('BOI_NEWS_WRITER_RULES_PATH is not set; the writer checks stop (no public rules are used)');
+  let raw: RawRules;
+  try {
+    raw = JSON.parse(readFileSync(path, 'utf8')) as RawRules;
+  } catch {
+    throw new Error('BOI_NEWS_WRITER_RULES_PATH is set but its file cannot be read or parsed; the writer checks stop');
+  }
+  cachedRules = {
+    foreign: new RegExp(raw.foreign_price, 'g'),
+    named: new RegExp(raw.named_source, 'i'),
+    forecast: new RegExp(raw.forecast, 'i'),
+    notNews: raw.not_news.map((n) => ({ re: new RegExp(n.pattern, n.flags), why: n.why })),
+  };
+  return cachedRules;
+}
+
 const sentences = (t: string) => t.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 
-// A foreign-currency price: $, US$, USD, £, €, EUR, GBP followed by a number.
-const FOREIGN_PRICE = /(?:US\$|\$|USD\s?|£|€|EUR\s?|GBP\s?)\s?(\d[\d,]*(?:\.\d+)?)/g;
-// A source named in the same sentence (a retailer's own list, a database, or the store itself).
-const NAMED = /\b(LEGO\.com|LEGO Shop|LEGO lists|LEGO's (?:own )?(?:site|store)|official LEGO|Brickset|Rebrickable|Amazon|shop\.lego\.com)\b/i;
+/** Lower case, apostrophes unified, punctuation and extra spaces removed: the form two sentences are compared in. */
+const normClaim = (t: string): string =>
+  t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9%₹£€$ ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /**
- * A foreign price is written only with its source named in the same sentence, and only when the
+ * A foreign-currency price is written only with its source named in the same sentence, and only when the
  * source text holds that number. Otherwise a finding.
  */
 export function foreignPriceFindings(body: string, sourceText: string): WriterFinding[] {
+  const r = rules();
   const out: WriterFinding[] = [];
   for (const s of sentences(body)) {
-    for (const m of s.matchAll(FOREIGN_PRICE)) {
+    for (const m of s.matchAll(r.foreign)) {
       const num = m[1].replace(/,/g, '');
-      if (!NAMED.test(s)) out.push({ rule: 'foreign-source', detail: `foreign price ${m[0]} without a named source`, sentence: s });
+      if (!r.named.test(s)) out.push({ rule: 'foreign-source', detail: `foreign price ${m[0]} without a named source`, sentence: s });
       else if (!sourceText.replace(/,/g, '').includes(num)) out.push({ rule: 'foreign-source', detail: `foreign price ${m[0]} is not in the source text`, sentence: s });
     }
   }
   return out;
 }
 
-// A forecast: a future price or stock statement. Allowed only when the source text itself says it.
-// Price and stock only: a true launch date ("will be available in shops from 1 January") is not a forecast here.
-const FORECAST = /\b(will (?:drop|fall|rise|go up|go down|be cheaper|stock|restock|sell out|be restocked)|(?:\d+|four|five|six)\s+(?:to|-|–)\s+(?:\d+|six|eight)\s+weeks? after|in the coming (?:weeks|months)|price (?:is )?(?:expected|set) to)\b/i;
-
-/** Lower case, apostrophes unified, punctuation and extra spaces removed: the form two sentences are compared in. */
-const normClaim = (t: string): string =>
-  t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9%₹£€$ ]+/g, ' ').replace(/\s+/g, ' ').trim();
-
 /** A price or stock forecast without a source is a finding. A sentence whose claim the source text holds is not. */
 export function forecastFindings(body: string, sourceText: string): WriterFinding[] {
+  const r = rules();
   const out: WriterFinding[] = [];
   for (const s of sentences(body)) {
-    const m = s.match(FORECAST);
+    const m = s.match(r.forecast);
     if (!m) continue;
     // The same claim, not the same words: the whole sentence must stand in one sentence of the source.
     const supported = sentences(sourceText).some((src) => normClaim(src).includes(normClaim(s)));
@@ -48,17 +79,9 @@ export function forecastFindings(body: string, sourceText: string): WriterFindin
   return out;
 }
 
-// Topics that are no news: refused at the entrance, before any writing.
-const NOT_NEWS: { re: RegExp; why: string }[] = [
-  { re: /merry christmas|happy (?:new year|holidays|diwali)|season'?s greetings/i, why: 'greeting' },
-  { re: /recent reviews|this week'?s top (?:news )?articles|top news articles/i, why: 'site listing' },
-  { re: /press release|for immediate release/i, why: 'press release' },
-  { re: /\b(?:our|their) (?:own )?(?:programme|program|sale calendar|loyalty)\b/i, why: 'another site’s own programme' },
-];
-
 /** Refuses a topic that is not news. Returns the reason, or null when the topic may be written. */
 export function refuseTopic(topic: { title: string; setNumber?: string }, alreadyWritten: string[] = []): string | null {
-  for (const n of NOT_NEWS) if (n.re.test(topic.title)) return n.why;
+  for (const n of rules().notNews) if (n.re.test(topic.title)) return n.why;
   if (topic.setNumber && alreadyWritten.includes(topic.setNumber)) return 'the same set twice';
   return null;
 }
