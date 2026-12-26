@@ -10,5 +10,9 @@ export function ShareMount() {
   const pathname = usePathname();
   const target = targetForPath(pathname);
   if (!target) return null;
-  return <ShareControl target={target} />;
+  return (
+    <div className="max-w-site mx-auto px-4 pb-8">
+      <ShareControl target={target} />
+    </div>
+  );
 }
