@@ -1,4 +1,4 @@
-// Order 89 amendment 3 (A2): the set page's top grid has one column on the phone, fixed at most the screen wide, so a long
+// The set page's top grid has one column on the phone, fixed at most the screen wide, so a long
 // name or a wide button cannot push the page sideways. The cause was a grid with no column set below lg, whose one
 // implicit column grew to the widest child. Measuring the page in a browser is a separate step; this keeps the fix in place.
 import { describe, it, expect } from 'vitest';

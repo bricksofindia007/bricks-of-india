@@ -38,7 +38,7 @@ describe('no typed year in a page title', () => {
         // A range that is a fact about the data ("2010–2026" on the CMF pages) is not a typed current year.
         if (/20\d\d\s*–\s*20\d\d/.test(line)) return;
         // 2026 and later: a past year in a fact ("since August 2025") is not a typed current year.
-        // Order 89 amendment 2: the scan covers a metadata default and a description as well as a title.
+        // The scan covers a metadata default and a description as well as a title.
         if (/(\btitle\s*[:=]|\bogTitle\s*[:=]|\bdefault\s*:|\bdescription\s*[:=])/.test(line) && /\b20(2[6-9]|3\d)\b/.test(line)) {
           offenders.push(`${rel}:${i + 1}: ${line.trim().slice(0, 120)}`);
         }

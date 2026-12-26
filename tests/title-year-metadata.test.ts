@@ -1,4 +1,4 @@
-// Order 89 amendment 2, 2(a): a page's title is made for each page render, so the year follows the clock.
+// A page's title is made for each page render, so the year follows the clock.
 // The same page is asked twice, with the clock moved from 31 Dec to 1 Jan in India.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Metadata } from 'next';
