@@ -70,7 +70,12 @@ export type ReviewDealSummary = { deal_tier: DealTier | null };
  */
 export async function getDeals(_sb: unknown): Promise<SetPriceSummary[]> {
   const idx = await readPriceIndex();
-  return [...idx.summaries.values()]
+  return dealsFromSummaries(idx.summaries.values());
+}
+
+/** The deal rows from a set of summary rows: the rule behind getDeals, also used by the deals copy's own database read. */
+export function dealsFromSummaries(rows: Iterable<any>): SetPriceSummary[] {
+  return [...rows]
     .filter((r) => r.deal_tier != null && !NO_MRP_SETS.has(r.set_id))
     .sort((x, y) => (Number(y.discount_pct ?? 0) - Number(x.discount_pct ?? 0)) || (x.set_id < y.set_id ? -1 : x.set_id > y.set_id ? 1 : 0))
     .map((r) => normalise(r));
