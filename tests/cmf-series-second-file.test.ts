@@ -3,6 +3,7 @@ import fs from 'node:fs';
 
 const file = fs.readdirSync('supabase/data-fixes').find((n) => /^\d+-cmf-series-second-file\.sql$/.test(n));
 const sync = fs.readFileSync('scripts/sync-cmf-figures.mjs', 'utf8');
+const list = fs.readFileSync('scripts/lib/cmf-series.mjs', 'utf8');
 const statements = (text: string) => text.split(/\r?\n/).filter((l) => !l.startsWith('--')).join('\n');
 
 describe('second figure data file', () => {
@@ -24,8 +25,8 @@ describe('second figure data file', () => {
     expect(sync).toContain('\\b(sealed|box|pack|complete|random|all sets)\\b');
   });
   it('the sync list carries the corrected years for the six series', () => {
-    expect(sync).toContain("{ base: '8684', name: 'Series 2 Minifigures', year: 2010 }");
-    expect(sync).toContain("{ base: '8805', name: 'Series 5 Minifigures', year: 2011 }");
-    expect(sync).toContain("{ base: '71002', name: 'Series 11 Minifigures', year: 2013 }");
+    expect(list).toContain("{ base: '8684', name: 'Series 2 Minifigures', year: 2010 }");
+    expect(list).toContain("{ base: '8805', name: 'Series 5 Minifigures', year: 2011 }");
+    expect(list).toContain("{ base: '71002', name: 'Series 11 Minifigures', year: 2013 }");
   });
 });
