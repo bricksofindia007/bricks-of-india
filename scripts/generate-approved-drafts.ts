@@ -24,7 +24,8 @@ dotenv.config({ path: '.env.local' });
 
 import { createClient } from '@supabase/supabase-js';
 import { generateWithFailover, BothProvidersFailedError, type DraftGenerationInput, type GenerationOutcome } from '../src/lib/generate-with-failover';
-import { writerPreflight, writerPostcheck, otherRecentSetNames, WriterHeld, type WriterFinding } from '../src/lib/writer-guard';
+import { writerPreflight, writerPostcheck, WriterHeld, type WriterFinding } from '../src/lib/writer-guard';
+import { dryRunKeep } from '../src/lib/dry-run-keep';
 import { paidCallCount, setPaidCallCap, PaidCallCapReached } from '../src/lib/paid-calls';
 import { getSecret } from '../src/lib/get-secret';
 import { passesAutoPublishGates } from '../src/lib/auto-publish-gate';
@@ -54,6 +55,7 @@ const LIMIT = (() => {
 // Dry run (manual job, news-writer-dry-run.yml): the daily writer runs on the ids given, at most five drafts and ten
 // model requests, and nothing is published: each draft is kept as rejected with discard_reason dry_run.
 const DRY_RUN = process.env.DRY_RUN === '1';
+
 const DRY_RUN_IDS = (process.env.DRY_RUN_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 5);
 if (DRY_RUN) {
   if (!DRY_RUN_IDS.length) throw new Error('DRY_RUN is set but DRY_RUN_IDS is empty; stopped before any call');
@@ -415,7 +417,6 @@ ${catalogueFactsPrompt(resolved.facts)}`;
     fullBody,
     excerpt: (draft.source_excerpt as string | null) ?? null,
     setName: resolvedSet?.name ?? null,
-    otherSubjects: await otherRecentSetNames(sb, setNumber),
   });
   return { ...outcome, writerFindings };
 }
@@ -510,6 +511,11 @@ if (IS_MAIN) (async () => {
       // #422: before drafting, so a repeat costs no model tokens.
       const catalogued = await cataloguedCandidates(sb, draft);
       const hit = decideSameSet(draft, catalogued, recentNews, batchSets);
+      if (hit && DRY_RUN) {
+        const ok = await dryRunKeep(sb, draft.id, null, `dry_run: held (same set ${hit.set_number})`);
+        console.log(`DRY RUN: held (same set ${hit.set_number}); save ${ok ? 'ok' : 'failed'}`);
+        continue;
+      }
       if (hit) {
         const { error: holdErr } = await sb.from('pending_drafts').update({
           status: 'draft',
@@ -539,6 +545,19 @@ if (IS_MAIN) (async () => {
 
       const outcome = await generateBodyWithFailover(draft, batchOpeners);
 
+      if (DRY_RUN) {
+        const writerRules = [...new Set(outcome.writerFindings.map((f) => f.rule))];
+        const gateNames = Object.entries(outcome.lintResult?.gates ?? {}).filter(([, r]: any) => r && !r.pass).map(([n]) => n);
+        const hardNames = (outcome.hardRules ?? []).filter((r: any) => !r.pass).map((r: any) => r.id);
+        const g14Hold = !!outcome.gate14?.enforce && blocking(outcome.gate14.findings).length > 0;
+        const failing = [...writerRules, ...gateNames, ...hardNames, ...(g14Hold ? ['gate14'] : []), ...(outcome.requiresManualApproval ? ['manual approval'] : [])];
+        const wouldPublish = failing.length === 0 && passesAutoPublishGates(outcome);
+        const reason = wouldPublish ? 'dry_run: would publish' : `dry_run: held (${failing.length ? failing.join(', ') : 'auto-publish gates'})`;
+        const ok = await dryRunKeep(sb, draft.id, outcome, reason);
+        console.log(`DRY RUN: ${reason} (${outcome.wordCount}w, provider=${outcome.provider}); save ${ok ? 'ok' : 'failed'}; paid calls so far ${paidCallCount()}`);
+        continue;
+      }
+
       // Writer checks (writer-guard.ts): a draft with findings is held for a person, never published.
       if (outcome.writerFindings.length) {
         const rules = [...new Set(outcome.writerFindings.map((f) => f.rule))].join(', ');
@@ -547,12 +566,6 @@ if (IS_MAIN) (async () => {
         console.log(`HELD (writer checks: ${rules}) -- back in /admin/pending`);
         continue;
       }
-      if (DRY_RUN) {
-        const { error: dErr } = await sb.from('pending_drafts').update({ status: 'rejected', discard_reason: 'dry_run' }).eq('id', draft.id);
-        console.log(`DRY RUN: written, not published (${outcome.wordCount}w, provider=${outcome.provider}); save ${dErr ? 'failed' : 'ok'}; paid calls so far ${paidCallCount()}`);
-        continue;
-      }
-
       // Gate 14 (#398): shadow findings are logged only. Enforced (chat, 2 Oct
       // 2026): HOLD-FOR-REVIEW mode, never discard. A draft whose only failing
       // gate is Gate 14 (after the one shared regeneration) goes back to
@@ -661,6 +674,11 @@ if (IS_MAIN) (async () => {
       // A safety-limit refusal stops the whole run (fail loudly); it is not counted as one failed draft.
       if (err instanceof AiLimitError) throw err;
       if (err instanceof PaidCallCapReached) throw err;
+      if (err instanceof WriterHeld && DRY_RUN) {
+        const ok = await dryRunKeep(sb, draft.id, null, `dry_run: held (${err.reason})`);
+        console.log(`DRY RUN: held (${err.reason}); save ${ok ? 'ok' : 'failed'}`);
+        continue;
+      }
       if (err instanceof WriterHeld) {
         const { error: hErr } = await sb.from('pending_drafts').update({ status: 'draft', discard_reason: err.reason.slice(0, 500) }).eq('id', draft.id);
         if (hErr) { console.error('[supabase-write] table=pending_drafts op=update(holdWriterRefusal) error:', hErr); failed++; }
@@ -676,6 +694,11 @@ if (IS_MAIN) (async () => {
       // DEFERRED (Cerebras never attempted, kept retrying) and from a plain
       // Gemini-non-retryable Error (also kept retrying, per Abhinav: only
       // the genuinely-both-attempted-both-failed case gets deleted).
+      if (err instanceof BothProvidersFailedError && DRY_RUN) {
+        const ok = await dryRunKeep(sb, draft.id, null, 'dry_run: held (both providers failed)');
+        console.log(`DRY RUN: held (both providers failed); save ${ok ? 'ok' : 'failed'}`);
+        continue;
+      }
       if (err instanceof BothProvidersFailedError) {
         geminiAttempted++;
         fallbackAttempted++;

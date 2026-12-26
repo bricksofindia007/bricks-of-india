@@ -9,6 +9,7 @@ import { runHardRules, type HardRuleResult, type DraftFormat } from './hard-rule
 import { FEATURE_FLAGS } from './feature-flags';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AiLimitError } from '../../scripts/lib/ai-guard.mjs';
+import { PaidCallCapReached } from './paid-calls';
 
 import { OPENER_FEEDBACK, openingSentence } from './opener-pattern';
 import { recentOpeners, promptOpeningSentences, openerReuseFeedback } from './recent-openers';
@@ -180,6 +181,8 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
       const g14Second = gate14For(second);
       return { parsed: second, lint: withGate14(lint2, g14Second), retried: true, gate14: g14Second };
     } catch (err) {
+      // The daily cap is never a failed topic: it passes up, and the topic stays as it was (order 71, point 5e).
+      if (err instanceof PaidCallCapReached) throw err;
       vlog(`Regeneration call failed: ${err instanceof Error ? err.message.slice(0, 120) : String(err)} -- keeping the failing first draft`);
       return { parsed: first, lint: withGate14(lint, g14First), retried: true, gate14: g14First };
     }
@@ -238,6 +241,7 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
   } catch (err) {
     // A safety-limit refusal is never sent to the fallback; it fails the run.
     if (err instanceof AiLimitError) throw err;
+    if (err instanceof PaidCallCapReached) throw err;
     geminiErr = err;
   }
 
@@ -304,6 +308,7 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
     } catch (fallbackErr) {
       // A safety-limit refusal is never sent to the next provider; it fails the run.
       if (fallbackErr instanceof AiLimitError) throw fallbackErr;
+      if (fallbackErr instanceof PaidCallCapReached) throw fallbackErr;
       lastFallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
       vlog(`${name} failed: ${lastFallbackMsg.slice(0, 120)}`);
     }

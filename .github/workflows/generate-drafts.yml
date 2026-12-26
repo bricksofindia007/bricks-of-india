@@ -61,13 +61,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Fetch the private news writer rules (pinned)
+      - name: Fetch the private texts (pinned, one fetch for both files)
         env:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private news writer rules (pinned)" <<'QUIET'
-          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch aa28c193a26b0d0c3992bbacdf24efec21a2cf45 prompts/news-writer-rules.json
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private texts (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 66786340aab30f7ab7185d1721587a9ea8c5f7c2 prompts/drafting-text.ts prompts/news-writer-rules.json
           QUIET
+
+      - name: Write the private drafting text into the build
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/write-drafting-text.mjs
 
       - name: Write the private news writer rules into the build
         env:

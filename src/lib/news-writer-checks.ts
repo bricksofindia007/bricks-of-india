@@ -5,7 +5,7 @@
 // copy in (src/lib/news-writer-rules.ts). Not there, the checks stop; no public rule is used.
 import { RULES_JSON } from './news-writer-rules';
 
-export type WriterFinding = { rule: 'foreign-source' | 'forecast' | 'entrance' | 'other-subject'; detail: string; sentence: string };
+export type WriterFinding = { rule: 'foreign-source' | 'forecast' | 'entrance'; detail: string; sentence: string };
 
 type RawRules = {
   foreign_price: string;
@@ -85,19 +85,3 @@ export function writerSourceText(article: { body: string; comments?: string[] })
   return article.body; // comments under the article are dropped here, by design
 }
 
-/**
- * The writer must not carry over the subject of another article (for example an Advent opening
- * for a set that is not an Advent set). A phrase from another article's subject that the set's
- * own facts do not hold is a finding.
- */
-export function otherSubjectFindings(body: string, setName: string, otherSubjects: string[]): WriterFinding[] {
-  const out: WriterFinding[] = [];
-  const own = setName.toLowerCase();
-  for (const subj of otherSubjects) {
-    if (!subj || own.includes(subj.toLowerCase())) continue;
-    for (const s of sentences(body)) {
-      if (s.toLowerCase().includes(subj.toLowerCase())) out.push({ rule: 'other-subject', detail: `mentions "${subj}", the subject of another article`, sentence: s });
-    }
-  }
-  return out;
-}

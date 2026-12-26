@@ -49,13 +49,18 @@ jobs:
       - name: Staging robots, keep crawlers out (staging build only)
         # Order 0830: staging's robots.txt tells every crawler to stay out. Production's public/robots.txt is not touched.
         run: cp scripts/ci/robots-staging.txt public/robots.txt
-      - name: Fetch the private news writer rules (pinned)
+      - name: Fetch the private texts (pinned, one fetch for both files)
         env:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private news writer rules (pinned)" <<'QUIET'
-          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch aa28c193a26b0d0c3992bbacdf24efec21a2cf45 prompts/news-writer-rules.json
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private texts (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 66786340aab30f7ab7185d1721587a9ea8c5f7c2 prompts/drafting-text.ts prompts/news-writer-rules.json
           QUIET
+
+      - name: Write the private drafting text into the build
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+        run: node scripts/build/write-drafting-text.mjs
 
       - name: Write the private news writer rules into the build
         env:
@@ -73,6 +78,12 @@ jobs:
         # 2026-10-21: the OpenNext build refuses the installed Next version (15.5.27) without this flag.
         # Remove when Next 16 ships (Stage B). Hard removal date: 2026-10-28 (tracker entry in boi-ops).
         run: npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+      - name: Check the browser files hold no drafting text
+        env:
+          BOI_DRAFTING_TEXT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/drafting-text.ts
+          BOI_NEWS_WRITER_RULES_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/news-writer-rules.json
+        run: node scripts/build/check-drafting-text.mjs .open-next/assets .next/static
+
       - name: Named secrets for the Worker (names only; an empty one stops the deploy; existing ones are not changed)
         env:
           CLOUDFLARE_API_TOKEN:   ${{ secrets.CLOUDFLARE_API_TOKEN }}

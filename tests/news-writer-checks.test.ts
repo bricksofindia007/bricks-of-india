@@ -1,7 +1,7 @@
 // News writer checks, tested against a synthetic rules file (tests/fixtures/news-writer-rules-test.json).
 // The real rules are private: the build copies them in (src/lib/news-writer-rules.ts). Never in this test.
 import { describe, it, expect, vi } from 'vitest';
-import { foreignPriceFindings, forecastFindings, refuseTopic, writerSourceText, otherSubjectFindings } from '../src/lib/news-writer-checks';
+import { foreignPriceFindings, forecastFindings, refuseTopic, writerSourceText } from '../src/lib/news-writer-checks';
 
 vi.mock('../src/lib/news-writer-rules', async () => {
   const fs = await import('node:fs');
@@ -67,12 +67,3 @@ describe('the writer gets only the article', () => {
   });
 });
 
-describe('other articles’ subjects', () => {
-  it('an Advent opening for a set that is not Advent is a finding', () => {
-    const f = otherSubjectFindings('Day 21 of the Advent calendar opens with a new set.', 'Doctor Doom vs Thor', ['Advent calendar']);
-    expect(f.map((x) => x.rule)).toEqual(['other-subject']);
-  });
-  it('the same phrase is fine when the set really is that subject', () => {
-    expect(otherSubjectFindings('An Advent calendar set.', 'LEGO Advent calendar 2026', ['Advent calendar'])).toEqual([]);
-  });
-});

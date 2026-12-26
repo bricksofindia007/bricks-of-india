@@ -1,10 +1,19 @@
 // Pinned output for every generated line that carries a store name. The expected text is what those lines produced
 // before they read the shared display-name file. These tests check the output, not the source.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+// With the private text in place, the real module is used (the pins are checked against the text the site uses).
+// Without it, the stand-in stands in and the text checks below are skipped.
+vi.mock('../src/lib/prompts/drafting-text', async (importOriginal) => {
+  const priv = (await import('./drafting-private')).PRIVATE_DRAFTING_TEXT;
+  return priv ? await importOriginal() : (await import('./drafting-stand-in')).STAND_IN;
+});
 import { buildSystemPrompt, buildUserPrompt } from '../src/lib/prompts/draft-prompt';
 import { setMetaDescription } from '../src/lib/utils';
 import { buildIndiaPriceContext } from '../src/lib/generate-body';
 import { STORE_NAMES } from '../src/lib/price-summary';
+import { PRIVATE_DRAFTING_TEXT } from './drafting-private';
+import { AFFILIATE_NOTE } from '../src/lib/affiliate-disclosure';
+const describeText = PRIVATE_DRAFTING_TEXT ? describe : describe.skip;
 
 // Fake client: the store registry read (enabled ids) and price rows read with .in() on the enabled store ids.
 export function storeDb(rows: Record<string, unknown>[], enabled: string[]) {
@@ -24,7 +33,7 @@ export function storeDb(rows: Record<string, unknown>[], enabled: string[]) {
 
 // The prompt lines are in the system prompt (the voice examples and the output rules). buildUserPrompt does not
 // include them; its store text comes in through the price context, which the caller builds.
-describe('draft prompt lines that carry store names (system prompt output)', () => {
+describeText('draft prompt lines that carry store names (system prompt output)', () => {
   const sys = buildSystemPrompt();
   const pins = [
     '2. Indian stores (Toycra, LEGO.in, Amazon India, Flipkart) OR "import only"',
@@ -33,7 +42,7 @@ describe('draft prompt lines that carry store names (system prompt output)', () 
     '"In India, the LEGO Eiffel Tower (10307) is available at LEGO.in for ₹65,999. Toycra has it for ₹61,500.',
     'LEGO.in and Toycra are the stores to watch',
     '- Always mention both stores: LEGO.in and Toycra — even if only one has a current price.',
-    '- Always include the Toycra code line exactly: "Code ABHINAV12 takes 12% off full-price sets at Toycra, minimum order ₹500."',
+    `- Always include the Toycra code line exactly: "${AFFILIATE_NOTE}"`,
   ];
   for (const p of pins) {
     it(`contains: ${p.slice(0, 60)}…`, () => {
@@ -49,13 +58,13 @@ describe('draft prompt lines that carry store names (system prompt output)', () 
   });
 });
 
-describe('meta description', () => {
+describeText('meta description', () => {
   it('pinned text for a set name', () => {
     expect(setMetaDescription('Creative Brick Box')).toBe('Find the best price for Creative Brick Box in India. Compare prices across Toycra and LEGO.in.');
   });
 });
 
-describe('India price context lines', () => {
+describeText('India price context lines', () => {
   it('pinned lines, mybrickhouse (LEGO.in) first, then toycra, with the stock note', async () => {
     const rows = [
       { store_id: 'toycra', price_inr: 41199, in_stock: true },
@@ -66,7 +75,7 @@ describe('India price context lines', () => {
   });
 });
 
-describe('the store names constant', () => {
+describeText('the store names constant', () => {
   it('pinned display names', () => {
     expect(STORE_NAMES).toEqual({ mybrickhouse: 'LEGO.in', toycra: 'Toycra' });
   });

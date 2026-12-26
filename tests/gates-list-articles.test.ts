@@ -1,7 +1,7 @@
 // 2 Oct 2026: gate false positives found publishing the Brick Rush list article.
 import { describe, it, expect } from 'vitest';
 import { extractSetNameCandidates } from '../src/lib/lint';
-import { nonStandardAffiliateMentions } from '../src/lib/affiliate-disclosure';
+import { nonStandardAffiliateMentions, AFFILIATE_NOTE } from '../src/lib/affiliate-disclosure';
 
 describe('factuality: non-set phrases after "LEGO"', () => {
   it('ignores LEGO Certified Store(s), India MRP, User Group', () => {
@@ -21,6 +21,6 @@ describe('Gate 13: the standard code line (round 3: no disclosure beside the cod
     expect(nonStandardAffiliateMentions('Use code ABHINAV12 for 12% off on orders above ₹500 at Toycra (we earn a commission).')).toHaveLength(1);
   });
   it('the mid-sentence form of the standard line passes', () => {
-    expect(nonStandardAffiliateMentions('LEGO.in and Toycra are the stores to watch — code ABHINAV12 takes 12% off full-price sets at Toycra, minimum order ₹500.')).toEqual([]);
+    expect(nonStandardAffiliateMentions(`LEGO.in and Toycra are the stores to watch — ${AFFILIATE_NOTE.replace('Code', 'code')}`)).toEqual([]);
   });
 });

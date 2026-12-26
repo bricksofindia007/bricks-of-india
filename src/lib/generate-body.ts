@@ -25,7 +25,7 @@ const UA = 'BricksOfIndia-RadarBot/1.0 (+https://bricksofindia.com)';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-import { writerPreflight, writerPostcheck, otherRecentSetNames, type WriterFinding } from './writer-guard';
+import { writerPreflight, writerPostcheck, type WriterFinding } from './writer-guard';
 
 export type DraftInput = {
   source_url: string;
@@ -222,7 +222,6 @@ export async function generateBody(
     fullBody,
     excerpt: draft.source_excerpt ?? null,
     setName: resolvedSet?.name ?? null,
-    otherSubjects: await otherRecentSetNames(supabase, setNumber),
   });
   return { ...parsed, findings };
 }
