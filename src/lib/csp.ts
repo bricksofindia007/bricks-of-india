@@ -10,7 +10,7 @@
 const GA = 'https://www.googletagmanager.com https://*.googletagmanager.com https://www.google-analytics.com';
 const SUPABASE_CONNECT = "https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
 const TURNSTILE = 'https://challenges.cloudflare.com';
-// Cloudflare's own visitor counter, which Cloudflare adds to every page on the way out (browser proof, order 90 item C).
+// Cloudflare's own visitor counter, which Cloudflare adds to every page on the way out (checked on the live site).
 const CF_INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com';
 const CF_INSIGHTS_CONNECT = 'https://cloudflareinsights.com';
 
