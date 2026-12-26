@@ -163,7 +163,9 @@ export default async function RetiringSoonPage(props: { searchParams: Promise<{ 
       {/* Grouped by date */}
       <div style={{ padding: '24px 24px 48px' }}>
         {results.length === 0 ? (
-          <p style={{ color: '#9AA5B4', fontSize: '0.875rem' }}>No sets retiring in the next 90 days. Check back soon.</p>
+          <p style={{ color: '#9AA5B4', fontSize: '0.875rem' }}>
+            {themeFilter || priceBand ? 'No sets match your filters.' : 'No sets retiring in the next 90 days. Check back soon.'}
+          </p>
         ) : (
           Array.from(dateGroups.entries()).map(([date, group]) => {
             const days = daysUntil(date);

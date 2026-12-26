@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildUpcomingGroups, UPCOMING_WORDS, LEGO_COMING_SOON_URL, pictureFor, usToday, usBeforeLine, usOutLine, onSaleLine, type UpcomingRow } from '../src/lib/upcoming-sets';
+import { buildUpcomingGroups, filterUpcomingGroups, upcomingThemes, UPCOMING_WORDS, LEGO_COMING_SOON_URL, pictureFor, usToday, usBeforeLine, usOutLine, onSaleLine, type UpcomingRow } from '../src/lib/upcoming-sets';
 
 const root = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -231,5 +231,43 @@ describe('the forward, the empty and failed reads, and the page text', () => {
   });
   it('the sitemap lists the new address', () => {
     expect(read('src/app/sitemap.ts')).toContain('/upcoming-sets');
+  });
+});
+
+describe('the Theme box on the list', () => {
+  const themed = [
+    { set_number: '42248', name: 'Ferrari F80 Car', image_url: null, rebrickable_id: null, theme: 'Speed Champions' },
+    { set_number: '11519', name: 'Wild Orchid', image_url: null, rebrickable_id: null, theme: 'Botanical' },
+    { set_number: '11516', name: 'Cherry Blossom Branches', image_url: null, rebrickable_id: null, theme: null },
+  ];
+  const groups = () => buildUpcomingGroups(rows, themed, onSalePrice, TODAY, NOW);
+
+  it('each card carries its theme; a set without one carries null', () => {
+    const cards = groups().flatMap((g) => g.cards);
+    expect(cards.find((c) => c.set_number === '42248')?.theme).toBe('Speed Champions');
+    expect(cards.find((c) => c.set_number === '11516')?.theme).toBeNull();
+  });
+  it('the Theme box lists the themes on the list, sorted, without the empty ones', () => {
+    expect(upcomingThemes(groups())).toEqual(['Botanical', 'Speed Champions']);
+  });
+  it('no theme chosen: the whole list, a set without a theme included', () => {
+    expect(filterUpcomingGroups(groups(), '').flatMap((g) => g.cards).length).toBe(groups().flatMap((g) => g.cards).length);
+  });
+  it('a theme chosen: only its cards, and an empty month shows no heading', () => {
+    const out = filterUpcomingGroups(groups(), 'Speed Champions');
+    expect(out.flatMap((g) => g.cards).map((c) => c.set_number)).toEqual(['42248']);
+    expect(out.every((g) => g.cards.length > 0)).toBe(true);
+    expect(out.map((g) => g.month)).toEqual(['2027-01']);
+  });
+  it('the state joke moves to the first card of the filtered month', () => {
+    const out = filterUpcomingGroups(groups(), 'Speed Champions');
+    expect(out.length).toBe(1);
+    expect(out[0].cards[0].joke).toBe(UPCOMING_WORDS.jokeBefore);
+  });
+  it('the page reads the theme column and uses the renamed copy key (the stored shape changed)', () => {
+    const copy = read('src/lib/upcoming-sets-copy.ts');
+    expect(copy).toContain('rebrickable_id, theme');
+    expect(copy).toContain("'upcoming-sets-v2'");
+    expect(read('src/app/upcoming-sets/page.tsx')).toContain('<SetFilterBar');
   });
 });

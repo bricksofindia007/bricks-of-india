@@ -20,7 +20,7 @@ async function loadFromDatabase(): Promise<UpcomingCopy> {
   if (rows.length === 0) return EMPTY;
   const numbers = [...new Set((rows as UpcomingRow[]).map((r) => r.set_number))];
   const [setsRes, priceRes] = await Promise.all([
-    sb.from('sets').select('set_number, name, image_url, rebrickable_id').in('set_number', numbers),
+    sb.from('sets').select('set_number, name, image_url, rebrickable_id, theme').in('set_number', numbers),
     sb.from('set_price_summary')
       .select('set_id, best_price_inr, best_store_ids, in_stock_store_count, best_scraped_at')
       .in('set_id', numbers),
@@ -41,7 +41,7 @@ async function loadFromDatabase(): Promise<UpcomingCopy> {
  */
 export async function loadUpcomingSets(): Promise<UpcomingCopy> {
   try {
-    return await cachedValue<UpcomingCopy>('upcoming-sets', LIST_CLOCKS.upcomingSets, async () => ({
+    return await cachedValue<UpcomingCopy>('upcoming-sets-v2', LIST_CLOCKS.upcomingSets, async () => ({
       value: await loadFromDatabase(),
       storable: true,
     }));

@@ -38,7 +38,11 @@ interface SetFilterBarProps {
   hideTheme?: boolean;
   hideSort?: boolean;
   hidePrice?: boolean;
+  /** The page's own boxes, drawn after Price in the same bar: each a select the form submits under its name. */
+  extraSelects?: ExtraSelect[];
 }
+
+export type ExtraSelect = { name: string; label: string; value: string; options: BarOption[] };
 
 const SELECT = 'w-full sm:w-auto border border-border rounded-lg px-3 py-2 text-sm bg-white font-body';
 const LABEL = 'text-xs font-bold text-gray-500 tracking-wide';
@@ -66,7 +70,7 @@ export function SetFilterBar(p: SetFilterBarProps) {
   return (
     // Keyed on the state: the boxes take the page's state after Back and Forward, and after any change.
     <form
-      key={JSON.stringify(state)}
+      key={JSON.stringify([state, (p.extraSelects ?? []).map((x) => x.value)])}
       method="get"
       action={p.submitTo}
       autoComplete="off"
@@ -99,6 +103,15 @@ export function SetFilterBar(p: SetFilterBarProps) {
             {p.priceOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>}
+
+        {(p.extraSelects ?? []).map((x) => (
+          <div key={x.name} className="flex min-w-0 flex-col gap-1">
+            <label htmlFor={`sfb-${x.name}`} className={LABEL}>{x.label}</label>
+            <select id={`sfb-${x.name}`} name={x.name} defaultValue={x.value} className={`${SELECT} sm:min-w-[160px]`}>
+              {x.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+        ))}
 
         {p.showStock && (
           <div className="flex min-w-0 flex-col gap-1">

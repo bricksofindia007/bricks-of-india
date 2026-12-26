@@ -7,7 +7,6 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { buildMetadata } from '@/lib/metadata';
-import type { CSSProperties } from 'react';
 import { createServerClient } from '@/lib/supabase';
 import { slugify } from '@/lib/utils';
 import { baselinePrices, type HistRow } from '@/lib/price-baseline';
@@ -185,14 +184,6 @@ export default async function PriceDropsPage(props: Props) {
   allRows = [...allRows].sort((a, b) => b.drop_inr - a.drop_inr); // a copy: the cached rows are shared between requests
 
   const hasFilters = !!(storeFilter || themeFilter || pctFilter || priceKey);
-  const keep = { ...(storeFilter ? { store: storeFilter } : {}), ...(pctFilter ? { pct: String(pctFilter) } : {}) };
-  const keepQuery = new URLSearchParams(keep).toString();
-
-  const selectStyle: CSSProperties = {
-    padding: '6px 10px', borderRadius: 8, border: '1px solid #E4E7EB',
-    fontSize: '0.875rem', color: 'var(--boi-text)', background: '#fff',
-    fontFamily: 'inherit', cursor: 'pointer',
-  };
 
   return (
     <div style={{ background: '#fff', minHeight: '100vh', fontFamily: 'var(--font-inter), sans-serif', color: 'var(--boi-text)' }}>
@@ -214,7 +205,7 @@ export default async function PriceDropsPage(props: Props) {
         </p>
       </div>
 
-      {/* ── Filters: the shared bar (Theme, Price), then the page's own Store and drop boxes ── */}
+      {/* ── Filters: one shared bar. Theme, Price, then the page's own Store and Drop boxes; each change submits. ── */}
       <div style={{ padding: '16px 24px 0' }}>
         <SetFilterBar
           state={{ theme: themeFilter, sort: 'none', price: priceKey, instock: false }}
@@ -224,39 +215,29 @@ export default async function PriceDropsPage(props: Props) {
           priceOptions={Object.entries(SETS_PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label }))}
           hideSort
           submitTo="/lab/price-drops"
-          clearTo={keepQuery ? `/lab/price-drops?${keepQuery}` : '/lab/price-drops'}
-          hidden={keep}
+          clearTo="/lab/price-drops"
+          showClear={hasFilters}
+          extraSelects={[
+            {
+              name: 'store',
+              label: 'Store',
+              value: storeFilter,
+              options: [{ value: '', label: 'All Stores' }, ...STORE_IDS.map((s) => ({ value: s, label: STORE_LABELS[s] }))],
+            },
+            {
+              name: 'pct',
+              label: 'Drop',
+              value: String(pctFilter),
+              options: [
+                { value: '0', label: 'Any % drop' },
+                { value: '10', label: '10%+ drop' },
+                { value: '20', label: '20%+ drop' },
+                { value: '30', label: '30%+ drop' },
+              ],
+            },
+          ]}
         />
       </div>
-      <form method="get" style={{ display: 'flex', gap: 10, padding: '0 24px 16px', flexWrap: 'wrap', alignItems: 'center' }}>
-        {themeFilter && <input type="hidden" name="theme" value={themeFilter} />}
-        {priceKey && <input type="hidden" name="price" value={priceKey} />}
-        <select name="store" defaultValue={storeFilter} style={selectStyle}>
-          <option value="">All Stores</option>
-          {STORE_IDS.map(s => (
-            <option key={s} value={s}>{STORE_LABELS[s]}</option>
-          ))}
-        </select>
-
-        <select name="pct" defaultValue={String(pctFilter)} style={selectStyle}>
-          <option value="0">Any % drop</option>
-          <option value="10">10%+ drop</option>
-          <option value="20">20%+ drop</option>
-          <option value="30">30%+ drop</option>
-        </select>
-
-        <button
-          type="submit"
-          style={{ padding: '7px 16px', background: '#F7A800', color: '#0F2D6B', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
-        >
-          Filter
-        </button>
-        {hasFilters && (
-          <Link href="/lab/price-drops" style={{ fontSize: '0.875rem', color: '#9AA5B4', textDecoration: 'none' }}>
-            Clear filters
-          </Link>
-        )}
-      </form>
 
       {/* ── Grid ── */}
       <div style={{ padding: '0 24px 48px' }}>

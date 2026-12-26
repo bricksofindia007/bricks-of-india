@@ -6,7 +6,8 @@ import { buildMetadata } from '@/lib/metadata';
 import { MASCOTS } from '@/lib/brand';
 import { SetImage } from '@/components/sets/SetImage';
 import { loadUpcomingSets } from '@/lib/upcoming-sets-copy';
-import { LEGO_COMING_SOON_URL, UPCOMING_WORDS, type UpcomingCard } from '@/lib/upcoming-sets';
+import { LEGO_COMING_SOON_URL, UPCOMING_WORDS, filterUpcomingGroups, upcomingThemes, type UpcomingCard } from '@/lib/upcoming-sets';
+import { SetFilterBar } from '@/components/sets/SetFilterBar';
 
 // The page refreshes itself every hour (literal, as segment config requires).
 export const revalidate = 3600;
@@ -45,8 +46,15 @@ function CardBody({ card }: { card: UpcomingCard }) {
   );
 }
 
-export default async function UpcomingSetsPage() {
-  const { groups, failed } = await loadUpcomingSets();
+export default async function UpcomingSetsPage(props: { searchParams: Promise<{ theme?: string }> }) {
+  const { theme: themeChoice = '' } = await props.searchParams;
+  const { groups: allGroups, failed } = await loadUpcomingSets();
+  // The shared bar's Theme box, applied to the list held in the shared copy (no read per click).
+  const themeFilter = themeChoice;
+  const groups = filterUpcomingGroups(allGroups, themeFilter);
+  const themeNames = upcomingThemes(allGroups);
+  if (themeFilter && !themeNames.includes(themeFilter)) themeNames.push(themeFilter);
+  themeNames.sort();
  // A failed read must not be kept by the edge for an hour: this render is dynamic, so it is answered with no-store.
   if (failed) await connection();
   return (
@@ -64,6 +72,26 @@ export default async function UpcomingSetsPage() {
 
       <div className="max-w-site mx-auto px-4 py-10">
         <p className="bg-yellow-50 border border-yellow-300 rounded-xl p-4 mb-8 text-gray-700 font-body"><Note /></p>
+
+        {!failed && (
+          <div className="mb-8">
+            <SetFilterBar
+              state={{ theme: themeFilter, sort: 'none', price: '', instock: false }}
+              themeOptions={themeNames.map((t) => ({ value: t, label: t }))}
+              sortOptions={[]}
+              defaultSort="none"
+              priceOptions={[]}
+              hideSort
+              hidePrice
+              submitTo="/upcoming-sets"
+              clearTo="/upcoming-sets"
+            />
+          </div>
+        )}
+
+        {groups.length === 0 && themeFilter && !failed && (
+          <p className="text-sm text-gray-500 mb-8">No sets match your filters.</p>
+        )}
 
         {groups.length > 0 && (
           <div className="space-y-8">

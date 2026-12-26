@@ -35,16 +35,24 @@ describe('the bar draws only the boxes a page asks for', () => {
 });
 
 describe('the pages', () => {
-  it('Upcoming has no bar: a Theme box would read the database on each click', () => {
-    expect(read('src/app/upcoming-sets/page.tsx')).not.toContain('SetFilterBar');
+  it('Upcoming has the Theme box only, filtered on the shared copy (no read per click)', () => {
+    const src = read('src/app/upcoming-sets/page.tsx');
+    expect(src).toContain('<SetFilterBar');
+    expect(src).toContain('hidePrice');
+    expect(src).toContain('hideSort');
+    expect(src).toContain('filterUpcomingGroups(allGroups, themeFilter)');
+    expect(src).not.toMatch(/showStock/);
   });
   it('Price Drops: Theme and Price boxes, no Sort or Stock box, its own Store and drop boxes kept', () => {
     const src = read('src/app/lab/price-drops/page.tsx');
     expect(src).toContain('<SetFilterBar');
     expect(src).toContain('hideSort');
     expect(src).not.toMatch(/showStock/);
-    expect(src).toContain('name="store"');
-    expect(src).toContain('name="pct"');
+    expect(src).toContain("name: 'store'");
+    expect(src).toContain("name: 'pct'");
+    expect(src).toContain('extraSelects');
+    expect(src).not.toContain('>Filter<');
+    expect(src).not.toMatch(/<form method="get"/);
     expect(src).toContain('r.new_price >= priceBand.min');
   });
   it('Retiring Soon: Theme and Price boxes, no Sort or Stock box, filtered on the cached list', () => {
@@ -63,5 +71,37 @@ describe('the pages', () => {
     expect(src).not.toMatch(/showStock/);
     expect(src).toContain('<BudgetForm');
     expect(src).toContain('r.theme === themeFilter');
+    expect(src).not.toContain('SETS_PRICE_BANDS');
+    expect(src).toContain('No sets match your filters.');
+  });
+});
+
+describe('extra boxes and the empty lists', () => {
+  it('extraSelects draws the page\'s own boxes after Price, in the same bar, with their own options', () => {
+    const html = renderToStaticMarkup(
+      <SetFilterBar
+        {...base}
+        extraSelects={[{ name: 'store', label: 'Store', value: '', options: [{ value: '', label: 'All Stores' }, { value: 'toycra', label: 'Toycra' }] }]}
+      />,
+    );
+    expect(html).toContain('name="store"');
+    expect(html).toContain('All Stores');
+    expect(html).toContain('Toycra');
+    expect(html.indexOf('sfb-price')).toBeLessThan(html.indexOf('name="store"'));
+  });
+  it('Clear shows when showClear is set, even with no shared box chosen', () => {
+    const html = renderToStaticMarkup(<SetFilterBar {...base} showClear clearTo="/lab/price-drops" />);
+    expect(html).toContain('Clear');
+    expect(html).toContain('href="/lab/price-drops"');
+  });
+  it('Retiring Soon: with a filter chosen an empty list says what Sets says; without one it keeps its own line', () => {
+    const src = read('src/app/lab/retiring-soon/page.tsx');
+    expect(src).toContain('themeFilter || priceBand ? \'No sets match your filters.\'');
+    expect(src).toContain('No sets retiring in the next 90 days. Check back soon.');
+  });
+  it('Budget Calculator: the Theme box lists the themes of the chosen budget, plus the chosen one', () => {
+    const src = read('src/app/lab/budget-calculator/page.tsx');
+    expect(src).toContain('const budgetThemes = new Set(results.map');
+    expect(src).toContain('budgetThemes.add(themeFilter)');
   });
 });

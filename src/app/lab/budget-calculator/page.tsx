@@ -16,7 +16,6 @@ import { getStores, storeLabels } from '@/lib/stores';
 import { abhinav12Price } from '@/lib/abhinav12';
 import { shownTheme } from '@/lib/theme-display';
 import { SetFilterBar } from '@/components/sets/SetFilterBar';
-import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Budget Calculator — The Lab',
@@ -124,9 +123,13 @@ export default async function BudgetCalculatorPage(
       ? `above ${fmtInr(min)}`
       : `between ${fmtInr(min)} and ${fmtInr(max)}`;
 
+  // The Theme box lists the themes that have a set in the chosen budget, plus the chosen one (so it always shows).
+  const budgetThemes = new Set(results.map((r) => r.theme).filter((t): t is string => !!t));
+  if (themeFilter) budgetThemes.add(themeFilter);
+  const themeNames = [...budgetThemes].sort();
+
   // The shared bar's Theme box, applied to the results (already in memory).
   results = themeFilter ? results.filter((r) => r.theme === themeFilter) : results;
-  const themeNames = Array.from(new Set(base.sets.map((x: any) => x.theme as string | null).filter((t): t is string => !!t))).sort();
 
   return (
     <div style={{ background: '#fff', minHeight: '100vh', fontFamily: 'var(--font-inter), sans-serif', color: 'var(--boi-text)' }}>
@@ -171,7 +174,9 @@ export default async function BudgetCalculatorPage(
       <div style={{ padding: '8px 28px 0', fontSize: '0.875rem', fontWeight: 700, color: results.length > 0 ? 'var(--boi-saffron)' : '#9AA5B4' }}>
         {results.length > 0
           ? `${results.length} set${results.length !== 1 ? 's' : ''} available ${fmtRange} right now`
-          : `No sets currently in stock ${fmtRange} — try widening your budget`}
+          : themeFilter
+            ? 'No sets match your filters.'
+            : `No sets currently in stock ${fmtRange} — try widening your budget`}
       </div>
 
       {/* Results grid */}
