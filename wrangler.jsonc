@@ -1,7 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bricks-of-india",
-  "main": ".open-next/worker.js",
+  // Wrapper entry: runs the generated OpenNext worker behind the edge cache. With BOI_EDGE_CACHE "1" (production,
+  // see vars below) the edge cache serves stored copies; with "0" every request passes straight through.
+  "main": "worker/entry.ts",
   // Set to today's date rather than pinned to the documented-template
   // minimum -- Cloudflare's guidance is to use the latest date to maximize
   // compatibility. This also clears two dates relevant to this exact
@@ -98,5 +100,12 @@
   // implemented here since there is nothing to configure it against yet.
   "images": {
     "binding": "IMAGES"
-  }
+  },
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  // CF-28 (15 Dec 2026): one shared copy of the big list reads (src/lib/kv-list-cache.ts). This is the production
+  // BOI_SNAPSHOTS namespace, the same ID as workers/boi-scheduler/wrangler.jsonc's production entry (IDs are not secrets).
+  // The site reads and writes only its own keys (prefix site:list:v1:). Staging (wrangler.staging.jsonc) has its own
+  // namespace, boi-snapshots-staging, so staging tests the shared copies too.
+  "kv_namespaces": [{ "binding": "BOI_SNAPSHOTS", "id": "0af7352788ac4ba2a8c0440cfca849b1" }],
+  "vars": { "BOI_EDGE_CACHE": "1", "BOI_EDGE_IGNORE_ORIGIN_NO_STORE": "1" }
 }

@@ -24,6 +24,7 @@
 import type { Gate14Facts, Gate14Finding } from './gate14';
 import { abhinav12Price } from './abhinav12';
 import { NO_MRP_SETS } from './price-summary';
+import { requireEnabledStoreIdsFrom } from './store-list-read';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sb = { from: (t: string) => any };
@@ -43,8 +44,9 @@ export async function resolveGate14Facts(
     .eq('set_number', setNumber).maybeSingle();
   if (error || !set) return null;
 
+  const enabledStores = await requireEnabledStoreIdsFrom(sb);
   const [{ data: sp }, { data: summ }] = await Promise.all([
-    sb.from('store_prices').select('store_id, price_inr, compare_at_price_inr').eq('set_id', setNumber),
+    sb.from('store_prices').select('store_id, price_inr, compare_at_price_inr').eq('set_id', setNumber).in('store_id', enabledStores),
     NO_MRP_SETS.has(setNumber) ? Promise.resolve({ data: null }) : sb.from('set_price_summary').select('anchor_mrp_inr').eq('set_id', setNumber).maybeSingle(),
   ]);
 

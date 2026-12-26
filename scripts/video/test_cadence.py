@@ -109,13 +109,14 @@ class SlotLogic(unittest.TestCase):
         # IST dates: 2026-09-21 Mon ... 2026-09-27 Sun. 06:00 UTC = 11:30 IST.
         expected = {21: False, 22: True, 23: False, 24: True, 25: False, 26: True, 27: False}
         for d, ok in expected.items():
-            self.assertEqual(cadence.slot_status(VIDQP, utc(f'2026-09-{d}T06:00:00'))[0], ok, d)
+            self.assertEqual(cadence.slot_status(VIDQP, utc(f'2026-09-{d}T14:10:00'))[0], ok, d)  # 19:40 IST
 
-    def test_vidqp_slot_opens_at_ist_midnight_on_a_slot_day_only(self):
-        # Thu 00:17 IST opens (Thu is a QP day); Fri 00:17 IST stays closed; Sat opens.
-        self.assertTrue(cadence.slot_status(VIDQP, utc('2026-09-23T18:47:00'))[0])   # 00:17 IST Thu
-        self.assertFalse(cadence.slot_status(VIDQP, utc('2026-09-24T18:47:00'))[0])  # 00:17 IST Fri
-        self.assertTrue(cadence.slot_status(VIDQP, utc('2026-09-25T18:47:00'))[0])   # 00:17 IST Sat
+    def test_vidqp_slot_opens_at_1930_ist_on_a_slot_day_only(self):
+        # Thu 19:30 IST opens (Thu is a QP day); Thu 19:29 stays closed; Fri 19:30 stays closed; Sat opens.
+        self.assertFalse(cadence.slot_status(VIDQP, utc('2026-09-24T13:59:00'))[0])  # 19:29 IST Thu
+        self.assertTrue(cadence.slot_status(VIDQP, utc('2026-09-24T14:00:00'))[0])   # 19:30 IST Thu
+        self.assertFalse(cadence.slot_status(VIDQP, utc('2026-09-25T14:00:00'))[0])  # 19:30 IST Fri
+        self.assertTrue(cadence.slot_status(VIDQP, utc('2026-09-26T14:00:00'))[0])   # 19:30 IST Sat
 
     def test_watchdog_judges_previous_ist_day_despite_lag(self):
         for run in ('2026-09-25T00:15:00', '2026-09-25T04:30:00', '2026-09-25T06:29:00'):

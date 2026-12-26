@@ -31,7 +31,7 @@
  *  10.  Homepage         — reviews alias · deals price coverage
  *  11.  PageCoverage     — /deals · /themes · /themes/technic · /compare ·
  *                          /blog · /opinion · /community · /lab/which-set ·
- *                          /lab/deals · /lab/budget-calculator · /lab/heat-map
+ *                          /lab/budget-calculator · /lab/heat-map
  *  12.  ExtDependencies  — Rebrickable API · Brickset API · 3 Shopify stores ·
  *                          D3/TopoJSON/India map CDNs · GH_DISPATCH_TOKEN ·
  *                          IG_ACCESS_TOKEN expiry
@@ -47,12 +47,14 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+import { createMailGate } from './lib/mail-day.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
 import { genuinelyAvailableAtToycra } from '../src/lib/toycra-availability.ts';
+import { SOCIAL_WEEKLY_MAX_HOURS } from './lib/social-alerts.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -72,6 +74,26 @@ const SERVICE_KEY    = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const RESEND_API_KEY = (process.env.RESEND_API_KEY ?? '').replace(/^﻿/, '').trim();
 const BRIEF_EMAIL    = (process.env.BRIEF_EMAIL ?? '').replace(/^﻿/, '').trim();
 const SITE_URL       = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bricksofindia.com').replace(/\/$/, '');
+
+// BOI_MONITOR_KEY is sent only to the site's own address (http or https, as the deploy smoke test does).
+// It never goes to third-party hosts (Rebrickable, Brickset, GitHub, Resend, external hero images).
+const MONITOR_KEY = process.env.BOI_MONITOR_KEY ?? '';
+function isSiteUrl(url) {
+  return url === SITE_URL || url.startsWith(`${SITE_URL}/`) || url.startsWith(`${SITE_URL}?`);
+}
+function siteHeaders(url) {
+  if (!isSiteUrl(url)) return {};
+  const h = { 'User-Agent': 'BOI-TechHygiene/1.0' };
+  if (MONITOR_KEY) h['X-BOI-Monitor'] = MONITOR_KEY;
+  return h;
+}
+// Every request in this script goes through fetch: add the site headers in one place.
+// Headers a call sets itself win over these.
+const rawFetch = globalThis.fetch;
+globalThis.fetch = (input, init = {}) => {
+  const url = String(input?.url ?? input);
+  return rawFetch(input, { ...init, headers: { ...siteHeaders(url), ...(init.headers ?? {}) } });
+};
 const GITHUB_TOKEN   = process.env.GITHUB_TOKEN ?? '';
 const GITHUB_REPO    = process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india';
 
@@ -147,7 +169,6 @@ const ROUTES = [
   '/lab/retiring-soon',
   '/minifig-hq',
   '/lab/price-drops',
-  '/lab/deals',
   '/lab/which-set',
   '/lab/heat-map',
   '/themes/technic',
@@ -167,7 +188,7 @@ await Promise.allSettled(
       const res = await fetch(url, {
         redirect: 'follow',
         signal: AbortSignal.timeout(15_000),
-        headers: { 'User-Agent': 'BOI-TechHygiene/1.0' },
+        headers: siteHeaders(url),
       });
       if (res.ok) {
         log('RouteHealth', `  ${res.status} ${route}`);
@@ -199,7 +220,7 @@ try {
           const res = await fetch(url, {
             redirect: 'follow',
             signal: AbortSignal.timeout(15_000),
-            headers: { 'User-Agent': 'BOI-TechHygiene/1.0' },
+            headers: siteHeaders(url),
           });
           if (res.ok) {
             log('GuideRoutes', `  200 /guides/${slug}`);
@@ -372,7 +393,10 @@ for (const url of LIGHTHOUSE_URLS) {
   }
 }
 
-// ── Check 5: Store prices staleness (> 8 hours = alert) ──────────────────────
+// ── Check 5: Store prices staleness (> 26 hours = alert) ─────────────────────
+// Prices are collected once a day (snapshot-prices.yml, 03:10 UTC), so the newest row is up to a day old by
+// the time this weekly check runs. StoreFreshness (check 8b) uses 25 h; this limit is one hour longer.
+const STALENESS_LIMIT_HOURS = 26;
 
 log('Staleness', 'Checking store_prices MAX(scraped_at) per store');
 const stores = ['mybrickhouse', 'toycra'];
@@ -390,8 +414,8 @@ for (const store of stores) {
     }
     const ageHours = (Date.now() - new Date(data[0].scraped_at).getTime()) / 3_600_000;
     log('Staleness', `  ${store}: last scraped ${ageHours.toFixed(1)}h ago`);
-    if (ageHours > 8) {
-      alertFail('Staleness', `${store} prices stale — last scraped ${ageHours.toFixed(1)}h ago (threshold: 8h)`);
+    if (ageHours > STALENESS_LIMIT_HOURS) {
+      alertFail('Staleness', `${store} prices stale — last scraped ${ageHours.toFixed(1)}h ago (threshold: ${STALENESS_LIMIT_HOURS}h)`);
     }
   } catch (e) {
     log('Staleness', `  ${store}: error — ${e.message}`);
@@ -897,10 +921,13 @@ try {
 // ── Check 9: P1 Content checks ─────────────────────────────────────────────────
 
 // 9a. Markdown leaking — scan last 10 news_articles for ** or isolated *
+const BOLD_PAIR_RE = /\*\*(?=\S)([^*\n]*?\S)\*\*/g;   // "**text**" with no space inside the markers
+const UNPAIRED_STAR_RE = /\*\*|\b\*[^*\s]/;            // a leftover ** or an isolated *word
 try {
   const { data: arts } = await sb.from('news_articles').select('slug, content')
     .not('content', 'is', null).order('published_at', { ascending: false }).limit(10);
-  const leaking = (arts ?? []).filter(a => /\*\*|\b\*[^*\s]/.test(a.content ?? ''));
+  // Properly paired **bold** is valid markup and is removed first; what remains with ** or an isolated * is leaking.
+  const leaking = (arts ?? []).filter(a => UNPAIRED_STAR_RE.test((a.content ?? '').replace(BOLD_PAIR_RE, '$1')));
   if (leaking.length > 0) {
     alertFail('ContentQuality', `Markdown asterisks leaking in ${leaking.length} article(s): ${leaking.map(a => a.slug).join(', ')}`);
   } else {
@@ -980,7 +1007,7 @@ try {
       // Same relative-path bug as the two HeroImages checks above — fixed
       // proactively here even though all 3 reviews currently have real
       // external URLs (passes by luck, not by correctness) — this would
-      // misfire the moment any review row gets hero_image='/fallback-hero.png'.
+      // misfire the moment any review row gets hero_image='/fallback-hero.png' or '/no-picture-yet.jpg'.
       // Also same HEAD->GET+Range fix — see HeroImages check's comment.
       const heroUrl = r.hero_image.startsWith('/') ? `${SITE_URL}${r.hero_image}` : r.hero_image;
       const res = await fetch(heroUrl, { method: 'GET', headers: { 'User-Agent': 'BOI-TechHygiene/1.0', Range: 'bytes=0-0' }, signal: AbortSignal.timeout(8_000) });
@@ -1061,7 +1088,6 @@ const PAGE_CHECKS = [
   { route: '/opinion',            contains: null,             label: 'opinion loads'        },
   { route: '/community',          contains: null,             label: 'community loads'      },
   { route: '/lab/which-set',      contains: 'question',       label: 'quiz form'            },
-  { route: '/lab/deals',          contains: '₹',              label: 'lab/deals ₹ data'    },
   { route: '/lab/budget-calculator', contains: 'budget',      label: 'budget input'         },
   { route: '/lab/heat-map',       contains: null,             label: 'heat-map loads'       },
 ];
@@ -1241,37 +1267,50 @@ try {
   }
 } catch (e) { alertFail('ExtDependencies', `IG token expiry check error: ${e.message.slice(0, 60)}`); }
 
-// 12i: robots.txt — 23+ User-agent blocks, each with Allow+4 Disallows (GEO-AUDIT-FIX-01 Phase 1)
+// 12i: robots.txt — 10 search and answer agents keep Allow+4 Disallows; training crawlers are refused the whole site ("Disallow: /" only)
 try {
   const SITE = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bricksofindia.com').replace(/\/$/, '');
   const r = await fetch(`${SITE}/robots.txt`, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) { alertFail('ExtDependencies', `robots.txt returned HTTP ${r.status}`); }
   else {
     const txt = await r.text();
-    const REQUIRED_AGENTS = [
-      'GPTBot','ChatGPT-User','OAI-SearchBot','ClaudeBot','anthropic-ai','Claude-Web',
-      'Google-Extended','GoogleOther','PerplexityBot','Perplexity-User','CCBot','Bytespider',
-      'Applebot','Applebot-Extended','FacebookBot','Meta-ExternalAgent','Amazonbot',
-      'AI2Bot','YouBot','DuckAssistBot','cohere-ai','Diffbot',
+    const ALLOWED_AGENTS = [
+      'ChatGPT-User','OAI-SearchBot','Claude-SearchBot','Claude-User','PerplexityBot',
+      'Perplexity-User','DuckAssistBot','Applebot','YouBot','MistralAI-User',
+    ];
+    const TRAINING_AGENTS = [
+      'GPTBot','ClaudeBot','anthropic-ai','Claude-Web','Google-Extended','GoogleOther',
+      'Applebot-Extended','CCBot','Bytespider','Amazonbot','FacebookBot','Meta-ExternalAgent',
+      'AI2Bot','cohere-ai','cohere-training-data-crawler','Diffbot','PetalBot','Baiduspider',
+      'Timpibot','Google-CloudVertexBot','ImagesiftBot','omgili',
     ];
     const REQUIRED_DISALLOWS = ['/admin/', '/api/', '/pending/', '/*?*draft='];
+    // Blocks are matched by their first line, so Applebot never matches Applebot-Extended.
+    const blocks = txt.split(/\n\n+/).map((b) => b.split('\n').map((l) => l.trim()).filter(Boolean));
+    const blockFor = (agent) => blocks.find((b) => b[0] === `User-agent: ${agent}`);
     const missing = [];
-    for (const agent of REQUIRED_AGENTS) {
-      const agentIdx = txt.indexOf(`User-agent: ${agent}`);
-      if (agentIdx === -1) { missing.push(`${agent}: block missing`); continue; }
-      const block = txt.slice(agentIdx, txt.indexOf('\n\n', agentIdx) + 1 || txt.length);
+    for (const agent of ALLOWED_AGENTS) {
+      const block = blockFor(agent);
+      if (!block) { missing.push(`${agent}: block missing`); continue; }
       for (const dis of REQUIRED_DISALLOWS) {
         if (!block.includes(`Disallow: ${dis}`)) missing.push(`${agent}: missing Disallow ${dis}`);
       }
       if (!block.includes('Allow: /')) missing.push(`${agent}: missing Allow: /`);
     }
+    for (const agent of TRAINING_AGENTS) {
+      const block = blockFor(agent);
+      if (!block) { missing.push(`${agent}: block missing`); continue; }
+      if (block.join('|') !== `User-agent: ${agent}|Disallow: /`) missing.push(`${agent}: expected only "Disallow: /"`);
+    }
     const uaCount = (txt.match(/^User-agent:/gm) || []).length;
+    // + 3: the link-preview agents Facebot, Twitterbot and facebookexternalhit.
+    const EXPECTED_BLOCKS = 1 + ALLOWED_AGENTS.length + TRAINING_AGENTS.length + 3;
     if (missing.length > 0) {
       alertFail('ExtDependencies', `robots.txt integrity failures (${missing.length}): ${missing.slice(0, 3).join('; ')}${missing.length > 3 ? '…' : ''}`);
-    } else if (uaCount < 23) {
-      alertFail('ExtDependencies', `robots.txt has only ${uaCount} User-agent blocks, expected >= 23`);
+    } else if (uaCount !== EXPECTED_BLOCKS) {
+      alertFail('ExtDependencies', `robots.txt has ${uaCount} User-agent blocks, expected ${EXPECTED_BLOCKS}`);
     } else {
-      log('ExtDependencies', `robots.txt: ${uaCount} User-agent blocks, all 22 agents with required Allow+Disallows ✓`);
+      log('ExtDependencies', `robots.txt: ${uaCount} User-agent blocks: ${ALLOWED_AGENTS.length} search and answer agents with Allow+Disallows, ${TRAINING_AGENTS.length} training agents with Disallow: / ✓`);
     }
   }
 } catch (e) { alertFail('ExtDependencies', `robots.txt integrity check error: ${e.message.slice(0, 60)}`); }
@@ -1453,10 +1492,12 @@ try {
   const { data: allPricedArticles } = await sb.from('news_articles')
     .select('slug, content').filter('content', 'not.is', null);
   const NO_STORE_LANGUAGE_RE = /import.only|no official store price|no.+(official|indian).+price|not.+(officially|yet).+available.+india/i;
+  // Stores an article may name for its price (any case). Articles that name none of them are flagged.
+  const STORE_NAME_RE = /toycra|mybrickhouse|lego\.in|flipkart|amazon/i;
   const missingStores = (allPricedArticles ?? []).filter(a => {
     const c = a.content || '';
     if (!/₹[\d,]+/.test(c)) return false;          // no price at all -- not in scope
-    if (/toycra/i.test(c) || /mybrickhouse/i.test(c)) return false;  // has at least one real store -- fine
+    if (STORE_NAME_RE.test(c)) return false;        // has at least one named store -- fine
     if (NO_STORE_LANGUAGE_RE.test(c)) return false; // explicitly acknowledges import-only/no-store -- fine, honest
     return true;  // has a ₹ figure, no store name, no acknowledgement -- genuine gap
   });
@@ -1501,7 +1542,8 @@ try {
 
 // 14f: All reviews have valid verdict
 try {
-  const VALID_VERDICTS = new Set(['BUY NOW', 'WAIT', 'IMPORT ONLY', 'AVOID']);
+  // The five live verdicts (src/app/reviews/[slug]/page.tsx). Checked here only: check 17 duplicated this list and was removed.
+  const VALID_VERDICTS = new Set(['BUY NOW', 'WAIT', 'IMPORT ONLY', 'HUNT IT', 'AVOID']);
   const { data: revs } = await sb.from('reviews').select('slug, verdict');
   const badVerdict = (revs ?? []).filter(r => !r.verdict || !VALID_VERDICTS.has((r.verdict || '').trim().toUpperCase()));
   if (badVerdict.length > 0) alertFail('ContentIntegrity', `Reviews with null/invalid verdict: ${badVerdict.map(r => `${r.slug}(${r.verdict ?? 'null'})`).join(', ')}`);
@@ -1590,8 +1632,10 @@ try {
     const linkFails = [];
     await Promise.allSettled(sample.map(async href => {
       try {
-        const r = await fetch(`${SITE_URL}${href}`, { method: 'HEAD', signal: AbortSignal.timeout(8_000), headers: { 'User-Agent': 'BOI-TechHygiene/1.0' }, redirect: 'follow' });
+        // GET, not HEAD: a HEAD request skips the edge cache and waits on the origin, which can take longer than 8 s on an uncached page.
+        const r = await fetch(`${SITE_URL}${href}`, { method: 'GET', signal: AbortSignal.timeout(25_000), headers: siteHeaders(`${SITE_URL}${href}`), redirect: 'follow' });
         if (!r.ok) linkFails.push(`${href} → ${r.status}`);
+        else await r.body?.cancel().catch(() => {});
       } catch (e) { linkFails.push(`${href} → error`); }
     }));
     if (linkFails.length > 0) alertFail('Performance', `Broken internal links: ${linkFails.join(', ')}`);
@@ -1645,9 +1689,24 @@ try {
   }
 } catch (e) { alertFail('Performance', `Gemini queue check error: ${e.message.slice(0, 80)}`); }
 
-// 15i: Social automation — posted_sets entry within 25h (skip gracefully if table missing)
-try {
-  const cutoff = new Date(Date.now() - 25 * 3_600_000).toISOString();
+// Switched off: a social job GitHub reports as not active is posting on hold on purpose. It is not
+// alarmed on; this report names it once, with its state and the date GitHub gives for the last change.
+async function readWorkflowState(file) {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/${file}`, {
+      headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    });
+    if (!res.ok) return null;
+    const j = await res.json();
+    return typeof j.state === 'string' ? { state: j.state, since: j.updated_at ?? null } : null;
+  } catch { return null; }
+}
+const socialSwitch = GITHUB_TOKEN ? await readWorkflowState('social-automation.yml') : null;
+const socialOff = socialSwitch && socialSwitch.state !== 'active';
+if (socialOff) log('Performance', `Switched off, not checked: social-automation.yml (${socialSwitch.state}${socialSwitch.since ? ' since ' + socialSwitch.since.slice(0, 10) : ''}). Posting is on hold.`);
+
+// 15i: Social automation — posted_sets entry within a week plus a day, the weekly social run (skip gracefully if table missing)
+if (!socialOff) try {
   const { data, error } = await sb.from('posted_sets').select('id, posted_at').order('posted_at', { ascending: false }).limit(1);
   if (error) {
     log('Performance', `Social automation: posted_sets table unavailable — ${error.message.slice(0, 60)}`);
@@ -1656,7 +1715,7 @@ try {
   } else {
     const lastPost = data[0].posted_at;
     const hoursAgo = (Date.now() - new Date(lastPost).getTime()) / 3_600_000;
-    if (hoursAgo > 25) alertFail('Performance', `Social automation: last post ${hoursAgo.toFixed(1)}h ago — daily pipeline may be failing`);
+    if (hoursAgo > SOCIAL_WEEKLY_MAX_HOURS) alertFail('Performance', `Social automation: last post ${hoursAgo.toFixed(1)}h ago — weekly social run may be failing (limit ${SOCIAL_WEEKLY_MAX_HOURS}h)`);
     else log('Performance', `Social automation: last post ${hoursAgo.toFixed(1)}h ago ✓`);
   }
 } catch (e) { log('Performance', `Social automation check skipped: ${e.message.slice(0, 60)}`); }
@@ -1745,19 +1804,6 @@ try {
   }
 } catch (e) { alertFail('ReviewedSetPrices', `check failed: ${e.message.slice(0, 80)}`); }
 
-// ── Check 17: Reviews verdict enum ───────────────────────────────────────────
-// 17a. All verdict values must be in VALID_VERDICTS. A rogue value ('BUY'
-//      instead of 'BUY NOW') breaks the BOI Says verdict display component.
-try {
-  const VALID_VERDICTS17 = new Set(['BUY NOW', 'WAIT', 'IMPORT ONLY', 'AVOID']);
-  const { data: reviewVerdicts } = await sb.from('reviews').select('id, title, verdict');
-  const bad = (reviewVerdicts ?? []).filter(r => !VALID_VERDICTS17.has(r.verdict));
-  if (bad.length > 0) {
-    alertFail('ReviewVerdict', `${bad.length} review(s) have invalid verdict: ${bad.map(r => `${r.title}=${r.verdict}`).join(', ')}`);
-  } else {
-    log('ReviewVerdict', `all ${(reviewVerdicts ?? []).length} review verdicts valid ✓`);
-  }
-} catch (e) { alertFail('ReviewVerdict', `check failed: ${e.message.slice(0, 80)}`); }
 
 // ── Check 18: Reviewed sets missing MRP ──────────────────────────────────────
 // 18a. Sets that have a published review must have lego_mrp_inr populated.
@@ -1902,7 +1948,7 @@ try {
 // 16c: /admin routes return X-Robots-Tag: noindex
 try {
   const SITE = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bricksofindia.com').replace(/\/$/, '');
-  const r = await fetch(`${SITE}/admin/pending`, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(8000) });
+  const r = await fetch(`${SITE}/admin/pending`, { method: 'HEAD', redirect: 'manual', headers: siteHeaders(`${SITE}/admin/pending`), signal: AbortSignal.timeout(8000) });
   const xrobots = r.headers.get('x-robots-tag') ?? '';
   if (xrobots.toLowerCase().includes('noindex')) {
     log('SecurityPosture', `X-Robots-Tag on /admin: "${xrobots}" ✓`);
@@ -1974,8 +2020,10 @@ const emailBody = [
   report.join('\n'),
 ].join('\n');
 
+let reportSent = false;
 if (RESEND_API_KEY && BRIEF_EMAIL) {
-  const res = await fetch('https://api.resend.com/emails', {
+  const mailGate = createMailGate({ apiKey: RESEND_API_KEY });
+  const res = await mailGate.send({ essential: false, label: 'weekly tech hygiene report' }, () => fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1984,8 +2032,11 @@ if (RESEND_API_KEY && BRIEF_EMAIL) {
       subject: `${status} — BOI Weekly Tech Hygiene ${now}`,
       html: `<pre style="font-family:monospace;font-size:13px;line-height:1.6;">${emailBody.replace(/</g, '&lt;')}</pre>`,
     }),
-  });
-  if (res.ok) {
+  }));
+  if (res === null) {
+    console.warn('Weekly report waits: the mail quota is near its limit (see the run summary).');
+  } else if (res.ok) {
+    reportSent = true;
     console.log('Weekly report emailed successfully');
   } else {
     console.error('Resend failed:', await res.text());
@@ -1995,4 +2046,6 @@ if (RESEND_API_KEY && BRIEF_EMAIL) {
   console.log(emailBody);
 }
 
-if (alerts.length > 0) process.exit(1);
+// Alerts are already in the emailed report. The run fails only when that report was not sent, so GitHub does not
+// send a second "Run failed" email for the same run.
+if (!reportSent) process.exit(1);

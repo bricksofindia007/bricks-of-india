@@ -1,5 +1,5 @@
 {
-  "_status": "Caps are PROPOSED for owner confirmation. Prices checked 2026-10-18 from the provider pages. The rupee stop binds for every model with a price; a model with null price is counted by its caps only.",
+  "_status": "Caps confirmed by the owner 29 Nov 2026 (values unchanged). Prices checked 2026-10-18 from the provider pages. The rupee stop binds for every model with a price; a model with null price is counted by its caps only.",
   "ai": {
     "warn_fraction": 0.6,
     "providers": {
@@ -9,7 +9,8 @@
         "models": [
           "gemini-2.5-flash",
           "gemini-2.5-flash-lite",
-          "gemini-3.1-flash-lite"
+          "gemini-3.1-flash-lite",
+          "gemini-3.5-flash-lite"
         ]
       },
       "groq": {
@@ -30,8 +31,13 @@
       }
     },
     "prices_last_checked": "2026-10-18",
+    "prices_gemini_3_5_flash_lite_note": "Read 2026-11-21 from https://aistudio.google.com/docs/pricing (Gemini API pricing, Standard tab, Paid Tier, text input and output). Page shows no effective date for this model.",
     "prices_usd_per_million_tokens": {
       "gemini-2.5-flash": {
+        "input": 0.3,
+        "output": 2.5
+      },
+      "gemini-3.5-flash-lite": {
         "input": 0.3,
         "output": 2.5
       },
@@ -92,6 +98,6 @@
     "google_side_monthly_cap_inr": 400,
     "spent_this_month_inr": 208.31,
     "as_of": "2026-10-18",
-    "note": "The rupee stop (warn Rs 6, stop Rs 10 per day) is binding for Gemini. The token and call caps are backstops. The Google-side cap is separate and also applies."
+    "note": "The rupee stop (warn Rs 8, stop Rs 13 a day; ceiling Rs 100) is binding for Gemini, as are the token and call caps. The Google-side monthly cap is separate and also applies. Owner figures: 24 Oct, confirmed 29 Nov."
   }
 }

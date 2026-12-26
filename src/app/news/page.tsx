@@ -2,10 +2,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
-import { unstable_cache } from 'next/cache';
 import { supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
 import { ArticleCard } from '@/components/content/ArticleCard';
 import { NEWS_CARD_COLS, toNewsCard } from '@/lib/article-cards';
+import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { Badge } from '@/components/ui/Badge';
 import { MASCOTS } from '@/lib/brand';
 
@@ -30,13 +31,25 @@ const NEWS_CATEGORIES = ['New Sets', 'Deals', 'India Launches', 'Rumours', 'Comm
 // next.config.mjs's own already-declared Cache-Control intent for this
 // exact route (`Content listing pages — 5min fresh`), not copied from an
 // unrelated page.
-const getAllNewsArticles = unstable_cache(
+// CF-28: the list is one shared KV copy, refreshed every 60 min (LIST_CLOCKS.news). Read in full, a page at a time.
+// A database error is shown as an empty list, as before, and nothing is stored.
+const getAllNewsArticles = storedCache(
   async () => {
-    const { data } = await supabase
-      .from('news_articles')
-      .select(NEWS_CARD_COLS)
-      .order('published_at', { ascending: false });
-    return (data ?? []).map(toNewsCard);
+    try {
+      const readNewsPage = (from: number, to: number) =>
+        supabase
+          .from('news_articles')
+          .select(NEWS_CARD_COLS)
+          .eq('not_listed', false)
+          .order('published_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to);
+      return await cachedList('news-list', LIST_CLOCKS.news, async () =>
+        (await readAllRows<Parameters<typeof toNewsCard>[0]>(readNewsPage)).map(toNewsCard));
+    } catch (e) {
+      console.error('[news] list read failed:', (e as Error).message);
+      return [];
+    }
   },
   ['news-page-all-articles'],
   { revalidate: 86400 },
@@ -53,7 +66,7 @@ export default async function NewsPage(props: { searchParams: Promise<{ category
       <div className="py-12 px-4" style={{ background: "var(--boi-sky)" }}>
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-6xl mb-2" style={{ color: "var(--boi-navy)" }}>LEGO NEWS</h1>
+            <h1 className="font-heading text-6xl mb-2" style={{ color: "var(--boi-navy)" }}>LEGO news</h1>
             <p className="font-body text-lg" style={{ color: "var(--boi-navy)", opacity: 0.75 }}>
               New sets, India launches, deals, and everything happening in the LEGO world.
               Filtered for what actually matters to Indian buyers.
@@ -86,7 +99,7 @@ export default async function NewsPage(props: { searchParams: Promise<{ category
         {!articles || articles.length === 0 ? (
           <div className="text-center py-20">
             <Image src={MASCOTS.blue.confused} alt="No articles" width={150} height={150} className="mx-auto mb-4 object-contain" />
-            <h2 className="font-heading text-dark text-3xl mb-2">NEWS LOADING</h2>
+            <h2 className="font-heading text-dark text-3xl mb-2">News loading</h2>
             <p className="text-gray-400 font-body">Articles are on their way. Faster than LEGO shipping, hopefully.</p>
           </div>
         ) : (

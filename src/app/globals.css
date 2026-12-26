@@ -25,6 +25,7 @@
   --boi-red-dark:        #8B0309;
   --boi-green:           #138808;
   --boi-blue:            #006CB7;
+  --boi-footer:          #005A99;
   --boi-sky:             #7EC4E8;
   --boi-sky-light:       #A8D8ED;
   --boi-navy:            #1a2332;
@@ -54,7 +55,7 @@ body {
 
 h1, h2, h3 {
   font-family: var(--font-fredoka), var(--font-poppins), sans-serif;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--boi-text);
 }
 
@@ -75,7 +76,7 @@ button {
 
 .font-heading {
   font-family: var(--font-fredoka), var(--font-poppins), sans-serif;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .font-body {

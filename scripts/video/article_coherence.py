@@ -28,28 +28,26 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(__file__))
+from article_prompt import load_prompt as read_prompt  # noqa: E402
 from coherence_judge import judge_coherence  # noqa: E402
 from secrets_util import get_secret  # noqa: E402
 
-ARTICLE_JUDGE_PROMPT = (
-    "You are a strict but fair editor checking a published LEGO set review for INTERNAL consistency "
-    "only. Do not judge whether facts are true in the world. Reply with exactly one line: 'COHERENT' "
-    "if none of the problems below occur, or 'INCOHERENT: <problem>; <problem>' naming each one briefly "
-    "(quote the conflicting numbers or lines). Problems: (1) the same quantity (price, piece count, "
-    "minifigure count, date) is stated with two different values; (2) more than one verdict is given, or "
-    "the final verdict contradicts the body's own reasoning (e.g. says the price is too high, then BUY NOW "
-    "without explanation); (3) truncated, garbled or nonsensical passages; (4) the text narrates another "
-    "article or reviewer ('the reviewer says', 'according to the source') instead of speaking in its own "
-    "voice. A dated 'Corrected …' or 'Updated …' note that explains a change is NOT a contradiction."
-    "\n\nREVIEW:\n"
-)
+# The judge text is the private copy (BOI_ARTICLE_PROMPT_PATH, article_prompt.py). Its length is set when it is read.
+PROMPT_CHARS = 0
 MAX_OUTPUT_TOKENS = 300
+
+def load_prompt() -> str:
+    global PROMPT_CHARS
+    text = read_prompt()
+    PROMPT_CHARS = len(text)
+    return text
+
 CHARS_PER_TOKEN = 3.5  # conservative (over-estimates tokens for English prose)
 TPM_SHARE = 4000       # tokens/minute this job allows itself (half the free tier's ~8k TPM)
 
 
 def estimate_tokens(text: str) -> int:
-    return int((len(ARTICLE_JUDGE_PROMPT) + len(text)) / CHARS_PER_TOKEN) + MAX_OUTPUT_TOKENS
+    return int((PROMPT_CHARS + len(text)) / CHARS_PER_TOKEN) + MAX_OUTPUT_TOKENS
 
 
 def plan_batch(texts: list[str], budget: int) -> int:
@@ -79,6 +77,7 @@ def fetch_reviews(url: str, key: str) -> list[dict]:
 
 
 def main() -> int:
+    PROMPT = load_prompt()
     url, key = get_secret('SUPABASE_URL'), get_secret('SUPABASE_SERVICE_ROLE_KEY')
     offset = int(get_secret('ARTICLE_JUDGE_OFFSET', '0') or 0)
     limit = int(get_secret('ARTICLE_JUDGE_LIMIT', '1000') or 1000)
@@ -92,7 +91,7 @@ def main() -> int:
     results, stopped = [], None
     used = 0
     for r, t in zip(reviews[:fits], texts[:fits]):
-        res = judge_coherence(t, prompt=ARTICLE_JUDGE_PROMPT, max_tokens=MAX_OUTPUT_TOKENS, timeout=45)
+        res = judge_coherence(t, prompt=PROMPT, max_tokens=MAX_OUTPUT_TOKENS, timeout=45)
         used += estimate_tokens(t)
         results.append({'slug': r['slug'], 'pass': res['pass'], 'held': res.get('held', False), 'detail': res['detail']})
         if res.get('held'):

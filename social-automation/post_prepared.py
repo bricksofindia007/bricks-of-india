@@ -29,9 +29,18 @@ BANNED = ['affiliate', 'commission', 'everything', 'no usage limits', 'online to
           'on 2 oct', 'online on', 'lego.in had', 'cheaper online', 'facebook']
 
 
+# The one approved credit sentence. It is removed, exactly as written (case and punctuation),
+# before the banned-word check; no other text is exempt.
+CREDIT_SENTENCE = 'Fan account, not affiliated with the LEGO Group.'
+
+
 def check_copy(*texts):
     for t in texts:
-        hits = [w for w in BANNED if w in (t or '').lower()]
+        scan = (t or '').replace(CREDIT_SENTENCE, ' ')
+        # Any other wording of the credit line (changed words or punctuation) is refused too.
+        if 'fan account' in scan.lower():
+            raise SystemExit("Refusing to post: credit line differs from the approved sentence")
+        hits = [w for w in BANNED if w in scan.lower()]
         if hits:
             raise SystemExit(f'Refusing to post: banned wording {hits}')
 

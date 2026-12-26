@@ -7,6 +7,8 @@ const TOYCRA = storeDisplayName('toycra');
 const LEGO_IN = storeDisplayName('mybrickhouse');
 
 
+import { INDIA_COMPARISON_EXAMPLES } from '../india-comparisons';
+
 export const VOICE_EXAMPLES = `ANTI-FABRICATION RULES (HIGHEST PRIORITY — VIOLATIONS WILL BE REJECTED):
 
 1. NEVER invent set names, set numbers, themes, or product specifications.
@@ -52,7 +54,7 @@ a legendary Pokemon Jirachi figure, and a Panchatantra Ideas set."
 sets. This kind of content cannot ship.]
 
 INDIA PARAGRAPH MARKER DISCIPLINE:
-- The relatable Indian comparison (biryani/chai/EMI/Spotify/Netflix/petrol/mango)
+- The relatable Indian comparison (${INDIA_COMPARISON_EXAMPLES})
   MUST appear INSIDE the <!-- INDIA_PARAGRAPH --> block, not earlier in the body.
 - The marker block contains FOUR things in this order:
   1. INR price, or exactly "Official Indian pricing hasn't been announced yet." if there is no Indian price (never an estimate)
@@ -292,8 +294,33 @@ Use this price to decide your verdict (BUY NOW / WAIT / AVOID only for this arti
 INDIA PARAGRAPH FOR THIS ARTICLE: write the usual India Paragraph inside <!-- INDIA_PARAGRAPH --> ... <!-- /INDIA_PARAGRAPH --> — the confirmed price, "${ctx.retailerDisplayName}" as the store, and one relatable Indian comparison sentence (a number and an Indian reference, e.g. Spotify, Netflix, Amul, EMI). This set is already confirmed in stock at an Indian retailer right now — do NOT use "estimated", "expect to land around", or any 4–6 week India availability lag language; it's not an estimate and it's not launching later, it's on sale today.`;
 }
 
-export function buildSystemPrompt(): string {
-  return VOICE_EXAMPLES + OUTPUT_FORMAT;
+// Opener variety. The model is shown the openings it must not repeat: earlier drafts in the same run, and the last
+// published pieces (the list Gate 12 checks, from recent-openers.ts). The hook shape is chosen by position in the batch.
+// BOI voice and wallet lines stay allowed.
+export const BATCH_OPENING_SHAPES = [
+  'a striking number from this story (piece count, size, price or date)',
+  "the Indian reader's reaction to this set or news",
+  'the one detail that makes this story different from the last one',
+  'a plain question the Indian reader is already asking',
+];
+
+/**
+ * The system prompt. earlierOpenings: opening sentences of drafts accepted earlier in this run.
+ * recentOpenings: opening sentences of the last published pieces. With neither, it is the unchanged prompt.
+ */
+export function buildSystemPrompt(earlierOpenings: string[] = [], recentOpenings: string[] = []): string {
+  const base = VOICE_EXAMPLES + OUTPUT_FORMAT;
+  const batch = earlierOpenings.map((s) => s.trim()).filter(Boolean);
+  const used = [...new Set([...batch, ...recentOpenings.map((s) => s.trim()).filter(Boolean)])];
+  if (used.length === 0) return base;
+  const shapeLine = batch.length
+    ? ` For this piece, open with ${BATCH_OPENING_SHAPES[batch.length % BATCH_OPENING_SHAPES.length]}.`
+    : '';
+  return `${base}
+
+OPENING VARIETY: these opening sentences are already used (earlier pieces in this run, and the last published pieces):
+${used.map((s) => `- "${s}"`).join('\n')}
+Do not open with any of them, and do not reuse their shape or wording.${shapeLine} BOI voice openers and wallet lines are still welcome; only the repetition is ruled out.`;
 }
 
 const FORCED_TAKE_INSTRUCTION = `

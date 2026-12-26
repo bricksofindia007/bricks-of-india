@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { likeContains } from '@/lib/search-text';
 import { createClient } from '@supabase/supabase-js';
 import { searchSets } from '@/lib/rebrickable';
 
@@ -100,7 +101,8 @@ export async function GET(request: NextRequest) {
       .order('year', { ascending: false })
       .range(from, to);
 
-    if (q) query = query.or(`name.ilike.%${q}%,set_number.ilike.%${q}%`);
+    const pattern = q ? likeContains(q) : null;
+    if (pattern) query = query.or(`name.ilike.${pattern},set_number.ilike.${pattern}`);
     if (themeFilter) query = query.ilike('theme', `%${themeFilter}%`);
     if (priceMin !== null) query = query.gte('lego_mrp_inr', priceMin);
     if (priceMax !== null) query = query.lte('lego_mrp_inr', priceMax);

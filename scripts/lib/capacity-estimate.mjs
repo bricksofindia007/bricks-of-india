@@ -6,8 +6,17 @@
 // against the dashboard's 2.05 GB egress and 1.73 GB log ingest; 2.25
 // pg_stat_statements API-role calls per gateway request (edge-log windows).
 export const CALLS_PER_REQUEST = 2.25;
-export const EGRESS_BYTES_PER_REQUEST = 2770;
 export const LOG_BYTES_PER_REQUEST = 2340;
+
+// Egress (2026-12-19, row CF-28, decision D-2026-12-19-03): API calls x a per-call
+// size, plus storage downloads at a flat daily rate. The per-call size is the
+// usage page reading for the cycle to 19 Dec (3.099 GB) minus the storage term,
+// divided by the 561,042 in-cycle API calls (snapshots 11 Dec 00:31 to 19 Dec 09:30
+// UTC). The storage rate is the four measured days (94.6, 64.4, 31.5, 63.7 MB).
+// This fit uses the same total it is checked against, so it proves nothing by
+// itself; the proof is the 3-day match with the usage page.
+export const EGRESS_BYTES_PER_CALL = 4566;
+export const STORAGE_GB_PER_DAY = 0.064;
 
 // Free-plan quotas as shown on this project's usage dashboard.
 export const EGRESS_QUOTA_GB = 5;
@@ -68,19 +77,24 @@ export function estimateCycleUsage(snapshots, now = new Date()) {
   const ratePerMs = spanMs > 0 ? calls / spanMs : 0;
   const mtdCalls = ratePerMs * elapsedMs;
   const requests = mtdCalls / CALLS_PER_REQUEST;
-  const egressGB = (requests * EGRESS_BYTES_PER_REQUEST) / 1e9;
   const logGB = (requests * LOG_BYTES_PER_REQUEST) / 1e9;
+  // Egress: calls x per-call size, plus storage downloads at the flat daily rate.
+  // The storage term is not scaled by coverage; it is a per-day floor (errs high).
+  const elapsedDays = elapsedMs / 86_400_000;
+  const cycleDays = cycleMs / 86_400_000;
+  const callsEgressGB = (mtdCalls * EGRESS_BYTES_PER_CALL) / 1e9;
+  const egressGB = callsEgressGB + STORAGE_GB_PER_DAY * elapsedDays;
   const scale = cycleMs / elapsedMs;
   return {
     ok: true,
     start, end, extrapolated,
     observedDays: observedMs / 86_400_000,
-    elapsedDays: elapsedMs / 86_400_000,
+    elapsedDays,
     requests: Math.round(requests),
     egressGB, logGB,
     egressPct: (egressGB / EGRESS_QUOTA_GB) * 100,
     logPct: (logGB / LOG_INGEST_QUOTA_GB) * 100,
-    projectedEgressGB: egressGB * scale,
+    projectedEgressGB: callsEgressGB * scale + STORAGE_GB_PER_DAY * cycleDays,
     projectedLogGB: logGB * scale,
   };
 }
@@ -90,4 +104,48 @@ export function level(pct) {
   if (pct >= CRIT_PCT) return 'critical';
   if (pct >= WARN_PCT) return 'warning';
   return null;
+}
+
+// Draft (A-8, 23 Dec 2026, not wired into the guard): the cycle's egress projected from the usage so far plus the
+// last two days' rate, to the cycle end. The guard above projects from the average since the cycle start, which stays
+// closed for weeks after a quiet spell; this one follows the recent rate. The per-call size and the storage term are the
+// same as above. The stop line is unchanged (quota-guard.mjs LIMITS).
+export const RECENT_WINDOW_DAYS = 2;
+
+/**
+ * snapshots: [{ taken_at, api_calls }] oldest first. Returns { ok, egressSoFarGB, recentGBPerDay, projectedEgressGB, ... }.
+ * egressSoFarGB: the cycle so far (the same figure as egressGB above). recentGBPerDay: the last RECENT_WINDOW_DAYS days.
+ * A counter that went DOWN counts its new value from zero, as above.
+ */
+export function projectRecentEgressGB(snapshots, now = new Date()) {
+  const base = estimateCycleUsage(snapshots, now);
+  if (!base.ok) return { ok: false, reason: base.reason };
+  const rows = snapshots
+    .map((s) => ({ t: new Date(s.taken_at), calls: Number(s.api_calls) }))
+    .filter((s) => Number.isFinite(s.calls) && s.t <= now)
+    .sort((a, b) => a.t - b.t);
+  const since = new Date(now.getTime() - RECENT_WINDOW_DAYS * 86_400_000);
+  const last = rows[rows.length - 1];
+  // The last snapshot at or before the window start; if none, the earliest one in the window.
+  const earlier = rows.filter((s) => s.t <= since);
+  const startRow = earlier.length ? earlier[earlier.length - 1] : rows.find((s) => s.t >= since);
+  if (!last || !startRow || startRow === last) return { ok: false, reason: 'need snapshots across the recent window' };
+  let calls = 0;
+  const inWindow = rows.filter((s) => s.t >= startRow.t);
+  for (let i = 1; i < inWindow.length; i++) {
+    const d = inWindow[i].calls - inWindow[i - 1].calls;
+    calls += d >= 0 ? d : inWindow[i].calls;
+  }
+  const days = (last.t - startRow.t) / 86_400_000;
+  const recentGBPerDay = (calls * EGRESS_BYTES_PER_CALL) / 1e9 / days + STORAGE_GB_PER_DAY;
+  const remainingDays = (base.end - now) / 86_400_000;
+  return {
+    ok: true,
+    start: base.start, end: base.end,
+    egressSoFarGB: base.egressGB,
+    recentGBPerDay,
+    remainingDays,
+    projectedEgressGB: base.egressGB + recentGBPerDay * remainingDays,
+    averageProjectedEgressGB: base.projectedEgressGB,
+  };
 }

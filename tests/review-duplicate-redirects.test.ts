@@ -1,4 +1,4 @@
-// Queue item 14: the prepared duplicate-review options are well formed; the review-policy route is off by default.
+// Queue item 14: the prepared duplicate-review options are well formed; the review-policy route is on and indexed.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,13 +33,15 @@ describe('duplicate review options', () => {
 });
 
 describe('review policy page', () => {
-  it('is off by default in both flag files', () => {
-    expect(FEATURE_FLAGS.reviewPolicyPage).toBe(false);
+  it('is on in both flag files', () => {
+    expect(FEATURE_FLAGS.reviewPolicyPage).toBe(true);
     const py = readFileSync(join(root, 'config/feature_flags.py'), 'utf8');
-    expect(py).toMatch(/"review_policy_page": False/);
+    expect(py).toMatch(/"review_policy_page": True/);
   });
-  it('is not indexed while it is a placeholder', () => {
+  it('is indexed and listed in the sitemap', () => {
     const src = readFileSync(join(root, 'src/app/review-policy/page.tsx'), 'utf8');
-    expect(src).toMatch(/index: false/);
+    expect(src).not.toMatch(/index: false/);
+    const sitemap = readFileSync(join(root, 'src/app/sitemap.ts'), 'utf8');
+    expect(sitemap).toMatch(/\/review-policy/);
   });
 });

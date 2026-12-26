@@ -1,8 +1,13 @@
+import { must } from '@/lib/read-result';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import Link from 'next/link';
+import { visitorPicture, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import Image from 'next/image';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
 import { formatDate } from '@/lib/utils';
 import { MASCOTS } from '@/lib/brand';
 import { TaglineWink } from '@/components/ui/Taglines';
@@ -28,12 +33,18 @@ interface OpinionPost {
   published_at: string;
 }
 
-export default async function OpinionPage() {
-  const { data: posts } = await supabase
+// The opinion list: one copy for an hour (the list clock).
+const loadOpinionList = storedCache(async () => {
+  const data = must(await supabase
     .from('blog_posts')
     .select('id, slug, title, excerpt, category, hero_image, published_at')
     .eq('category', 'Opinion')
-    .order('published_at', { ascending: false });
+    .order('published_at', { ascending: false }));
+  return data ?? [];
+}, ['opinion_list'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_PAGE_COPY_SECONDS);
+
+export default async function OpinionPage() {
+  const posts = await loadOpinionList();
 
   return (
     <div className="bg-white min-h-screen">
@@ -41,7 +52,7 @@ export default async function OpinionPage() {
       <div className="py-12 px-4" style={{ background: 'var(--boi-sky)' }}>
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-6xl mb-2" style={{ color: 'var(--boi-navy)' }}>OPINION</h1>
+            <h1 className="font-heading text-6xl mb-2" style={{ color: 'var(--boi-navy)' }}>Opinion</h1>
             <p className="font-body text-lg mb-2" style={{ color: 'var(--boi-navy)', opacity: 0.75 }}>
               Honest takes on LEGO sets, Indian pricing, and the hobby. No fluff. No PR speak. Just whether it&apos;s worth your money.
             </p>
@@ -66,10 +77,10 @@ export default async function OpinionPage() {
                 href={`/opinion/${post.slug}`}
                 className="group block bg-white rounded-xl border border-border hover:border-primary transition-all duration-200 hover:shadow-lg overflow-hidden"
               >
-                {post.hero_image ? (
+                {visitorPicture(post.hero_image) ?? HERO_FALLBACK_PICTURE ? (
                   <div className="relative bg-surface overflow-hidden" style={{ aspectRatio: '16/9' }}>
                     <Image
-                      src={post.hero_image}
+                      src={visitorPicture(post.hero_image) ?? HERO_FALLBACK_PICTURE}
                       alt={post.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -90,7 +101,7 @@ export default async function OpinionPage() {
                   </div>
                 )}
                 <div className="p-4">
-                  <h3 className="font-bold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
+                  <h3 className="font-semibold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
                     {post.title}
                   </h3>
                   {post.excerpt && (

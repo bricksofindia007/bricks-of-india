@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { BreadcrumbSchema } from "@/components/BreadcrumbSchema";
 import { organizationSchema, websiteSchema } from "@/lib/schemas";
 import { BRAND } from "@/lib/brand";
+import { renderPerRequestOnNoStorageBuild } from "@/lib/no-storage-render";
 
 // Self-hosted (#219): next/font/google fetched fonts.googleapis.com at build
 // time, and a flaky fetch failed whole builds -- 3 on 2026-09-26 alone,
@@ -23,6 +24,9 @@ const poppins = localFont({
   ],
   variable: "--font-poppins",
   display: "swap",
+  // Poppins is only the fallback in the font stacks (Inter comes first), so no page asks for it early.
+  // Its files load when a character needs them. Inter and Fredoka keep their early request: the first screen uses them.
+  preload: false,
 });
 
 const fredoka = localFont({
@@ -77,7 +81,7 @@ export const metadata: Metadata = {
       `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
     images: [
       {
-        url: "/assets/og-image.jpg",
+        url: "/assets/share-default.jpg",
         width: 1200,
         height: 630,
         alt: "Bricks of India — LEGO Price Comparison India",
@@ -88,7 +92,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Bricks of India — LEGO Price Comparison India",
     description: `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
-    images: ["/assets/og-image.jpg"],
+    images: ["/assets/share-default.jpg"],
   },
   robots: {
     index: true,
@@ -111,6 +115,9 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Order 0710: on the no-storage build every route renders per request (no data cache anywhere; the edge copy is the
+  // only cache). A no-op on the production build. Covers every page, so pages do not call it themselves.
+  renderPerRequestOnNoStorageBuild();
   return (
     <html lang="en-IN" className={`${poppins.variable} ${fredoka.variable} ${inter.variable}`}>
       <body className="bg-white text-dark font-body antialiased">

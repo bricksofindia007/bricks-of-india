@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PING_COLUMNS, PING_TIERS, CHANGED_WINDOW_HOURS, changedSince, pendingFromRows, type PingRow } from '../scripts/lib/indexnow-pending';
+import { PING_COLUMNS, PING_TIERS, CHANGED_WINDOW_HOURS, changedSince, pendingFromRows, latestPriceChanges, applyPriceChanges, type PingRow } from '../scripts/lib/indexnow-pending';
 
 const row = (set_number: string, updated_at: string | null, indexnow_submitted_at: string | null): PingRow =>
   ({ set_number, name: `Set ${set_number}`, updated_at, indexnow_submitted_at });
@@ -55,5 +55,41 @@ describe('pendingFromRows', () => {
       row('12', '2026-10-15T05:00:00Z', '2026-10-15T06:00:00Z'),
     ]);
     expect(out.map((r) => r.set_number)).toEqual(['10', '11']);
+  });
+});
+
+describe('store price changes mark the set', () => {
+  it('keeps the latest change per set number', () => {
+    const m = latestPriceChanges([
+      { set_id: '31151', recorded_at: '2026-12-15T06:00:00Z' },
+      { set_id: '31151', recorded_at: '2026-12-15T12:00:00Z' },
+      { set_id: '42157', recorded_at: '2026-12-15T09:00:00Z' },
+    ]);
+    expect(m.get('31151')).toBe('2026-12-15T12:00:00Z');
+    expect(m.get('42157')).toBe('2026-12-15T09:00:00Z');
+  });
+
+  it('a price change after the last send makes a set pending, though the set row did not change', () => {
+    const changes = latestPriceChanges([{ set_id: '31151', recorded_at: '2026-12-15T12:00:00Z' }]);
+    const rows = applyPriceChanges([row('31151', '2026-12-01T00:00:00Z', '2026-12-15T06:00:00Z')], changes);
+    expect(pendingFromRows(rows).map((r) => r.set_number)).toEqual(['31151']);
+  });
+
+  it('a price change before the last send does not make a set pending', () => {
+    const changes = latestPriceChanges([{ set_id: '31151', recorded_at: '2026-12-15T04:00:00Z' }]);
+    const rows = applyPriceChanges([row('31151', '2026-12-01T00:00:00Z', '2026-12-15T06:00:00Z')], changes);
+    expect(pendingFromRows(rows)).toEqual([]);
+  });
+
+  it('a price change never moves a set changed time backwards', () => {
+    const changes = latestPriceChanges([{ set_id: '7', recorded_at: '2026-12-15T04:00:00Z' }]);
+    const out = applyPriceChanges([row('7', '2026-12-15T10:00:00Z', '2026-12-15T06:00:00Z')], changes);
+    expect(out[0].updated_at).toBe('2026-12-15T10:00:00Z');
+  });
+
+  it('the same set in the changed list and the price list is pending once', () => {
+    const changes = latestPriceChanges([{ set_id: '9', recorded_at: '2026-12-15T12:00:00Z' }]);
+    const rows = applyPriceChanges([row('9', '2026-12-15T10:00:00Z', '2026-12-15T06:00:00Z'), row('9', '2026-12-15T10:00:00Z', '2026-12-15T06:00:00Z')], changes);
+    expect(pendingFromRows(rows)).toHaveLength(1);
   });
 });

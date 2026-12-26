@@ -47,6 +47,35 @@ export function checkStagingTarget(target, url, prodRef = PROD_REF) {
 export const MIGRATIONS_DIR = 'supabase/migrations';
 export const FIXES_DIR = 'supabase/data-fixes';
 export const BACKUP_RETENTION_DAYS = 30;
+// D-2026-12-15-03: the prune keeps the newest copies of each backed-up table, whatever their age.
+export const KEEP_NEWEST_BACKUPS = 2;
+/** SQL: one row per manifest copy: its name, whether it is older than the retention, and its rank (1 = newest) within its source table. */
+export function pruneRowsSql(days = BACKUP_RETENTION_DAYS) {
+  return `select backup_table, (created_at < now() - interval '${days} days') as old, row_number() over (partition by source_table order by created_at desc, backup_table desc) as rn from boi_backups.manifest`;
+}
+/** Parses psql -At output (fields split by |; booleans as t/f). Throws on any malformed line, so nothing is pruned on a bad read. */
+export function parsePruneRows(text) {
+  return String(text).split('\n').filter((l) => l.trim() !== '').map((l) => {
+    const f = l.split('|');
+    if (f.length !== 3 || !f[0] || (f[1] !== 't' && f[1] !== 'f') || !/^\d+$/.test(f[2])) throw new Error(`unreadable manifest row: ${l.slice(0, 120)}`);
+    return { backup_table: f[0], old: f[1] === 't', rn: Number(f[2]) };
+  });
+}
+/** The copies to drop: older than the retention AND not among the newest `keep` of their table. */
+export function backupsToPrune(rows, keep = KEEP_NEWEST_BACKUPS) {
+  return rows.filter((x) => x.old && x.rn > keep).map((x) => x.backup_table);
+}
+/**
+ * Runs the read and the selection. If the copies cannot be read or parsed, nothing is pruned and the reason is returned.
+ * @param {() => string} readRows  returns psql output for pruneRowsSql()
+ */
+export function safePruneList(readRows) {
+  try {
+    return { list: backupsToPrune(parsePruneRows(readRows())), error: null };
+  } catch (e) {
+    return { list: [], error: String(e.message ?? e).split('\n')[0].slice(0, 200) };
+  }
+}
 
 export function parseHeader(sql) {
   /** @type {{ issue: number | null, backupTables: string[], expectBefore: { sql: string, count: number } | null, expectAfter: { sql: string, count: number } | null }} */
@@ -218,8 +247,13 @@ async function main() {
   }
 
   // ONLY_VERSION (order 0010 item 8): apply exactly one named pending migration; every other pending migration stays held.
-  const only = selectOnlyVersion({ pendingMigrations: p.pendingMigrations, onlyVersion: process.env.ONLY_VERSION, versionOf });
+  const only = selectOnlyVersion({ pendingMigrations: p.pendingMigrations, onlyVersion: process.env.ONLY_VERSION, versionOf, appliedVersions, repoVersions: migrations.map(versionOf) });
   if (only.error) throw new Error(only.error);
+  // Already on this target's ledger: one plain line, nothing applied, the job passes. The production job still runs on its own target.
+  if (only.alreadyApplied) {
+    say(`only_version ${String(process.env.ONLY_VERSION).trim()}: already applied on ${TARGET}; nothing to apply`);
+    return;
+  }
   const heldOnly = only.held;
   p.pendingMigrations = only.apply;
   say(`## db-migrate: ${TARGET} (${MODE}${SCOPE === 'migrations' ? ', migrations only' : ''}${SCOPE === 'fixes' ? ', fixes only' : ''})`);
@@ -288,9 +322,11 @@ async function main() {
     }
     // 3. prune old backups (manifest-listed only)
     if (r("select to_regclass('boi_backups.manifest') is not null") === 't') {
-      const old = r(`select backup_table from boi_backups.manifest where created_at < now() - interval '${BACKUP_RETENTION_DAYS} days'`).split('\n').filter(Boolean);
+      const pr = safePruneList(() => r(pruneRowsSql(BACKUP_RETENTION_DAYS)));
+      if (pr.error) say(`prune skipped: could not read the backup copies (${pr.error}); nothing pruned`);
+      const old = pr.list;
       for (const bt of old) q(`drop table if exists boi_backups.${bt}; delete from boi_backups.manifest where backup_table = ${lit(bt)};`);
-      if (old.length) say(`pruned ${old.length} backup table(s) older than ${BACKUP_RETENTION_DAYS} days`);
+      if (old.length) say(`pruned ${old.length} backup table(s) older than ${BACKUP_RETENTION_DAYS} days (the newest ${KEEP_NEWEST_BACKUPS} of each table kept)`);
     }
   }
 

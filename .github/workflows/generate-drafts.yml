@@ -1,10 +1,8 @@
 name: generate-drafts
 
 on:
-  schedule:
-    # Daily at 08:30 UTC (02:00 PT) — 90min after Gemini quota reset (07:00 UTC summer / PT 00:00).
-    # Does not collide with publish-drafts cron times.
-    - cron: '30 8 * * *'
+  # C-N73: no GitHub schedule. The boi-scheduler Worker dispatches this daily at 17:40 UTC (dispatch.ts), after the 07:00 UTC
+  # Gemini quota reset. A schedule here would make a second run on the same day.
   workflow_dispatch:
     inputs:
       limit:
@@ -83,4 +81,13 @@ jobs:
           SMOKE_TEST: ${{ inputs.smoke_test && '1' || '' }}
           GEMINI_API_KEY: ${{ inputs.smoke_test && 'smoke_test_invalid_key_force_400' || secrets.GEMINI_API_KEY }}
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Generate approved drafts" <<'QUIET'
           npx tsx scripts/generate-approved-drafts.ts --limit "$RUN_LIMIT"
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

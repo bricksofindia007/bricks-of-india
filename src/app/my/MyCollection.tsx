@@ -5,9 +5,12 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { SetImage } from '@/components/sets/SetImage';
 import { slugify } from '@/lib/utils';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
+import type { LastSeen } from '@/lib/collection-worth';
+import { lastSeenMap, retiredIdsForLastSeen } from '@/lib/last-seen-page';
 import {
-  CHANGED_EVENT, COLLECTION_KEY, WISHLIST_KEY, VOICE, cleanCollection, cleanWishlist, loadCollection, loadWishlist, pageOf,
-  priceIds, removeWish, setOwnedQty, trackCollectionEvent, updateList, type OwnedItem, type WishItem,
+  CHANGED_EVENT, COLLECTION_KEY, WISHLIST_KEY, VOICE, addOwned, cleanCollection, cleanWishlist, loadCollection, loadWishlist, pageOf,
+  priceIds, removeWish, setOwnedQty, trackCollectionEvent, updateList, type OwnedItem, type SetRef, type WishItem,
 } from '@/lib/my-collection';
 import {
   worthOf, worthTotal, usableRate, formatRs, worthInputFor, WISHLIST_NO_PRICE_LINE, type StoredRate, type WorthItem,
@@ -23,10 +26,14 @@ import { nextTab } from './tab-keys';
 
 type Price = {
   set_number: string;
+  sold_out_in_india?: boolean;
+  mrp_inr?: number | null;
   best_price_inr: number | null;
   best_store_ids: string[] | null;
   us_price_usd: number | null;
   stored_estimate_inr: number | null;
+  list_price_inr: number | null;
+  year: number | null;
   retired: boolean | null;
 };
 type Tab = 'wish' | 'owned';
@@ -65,6 +72,8 @@ export function MyCollection() {
   const [wish, setWish] = useState<WishItem[]>([]);
   const [owned, setOwned] = useState<OwnedItem[]>([]);
   const [tab, setTab] = useState<Tab>('wish');
+  // One line after "I own this now": it moved (the collection line), or the shelf is full (the limit line).
+  const [ownNote, setOwnNote] = useState<string | null>(null);
   const [wishPage, setWishPage] = useState(1);
   const [ownedPage, setOwnedPage] = useState(1);
   const [priceState, setPriceState] = useState<PriceState>('loading');
@@ -107,12 +116,29 @@ export function MyCollection() {
   // Retired status is known only after the price read succeeds. Unknown counts as not retired, so no retired line is guessed.
   const isRetired = (set: string): boolean | null => (priceState === 'ok' ? prices.get(set)?.retired ?? null : null);
 
+  // Retired owned sets show their last seen price on the row. One batched read, only for those sets. A failure keeps the
+  // approved retired line. The total does not change (the last seen price is not added to it).
+  const [lastSeen, setLastSeen] = useState<Map<string, NonNullable<LastSeen>>>(new Map());
+  const retiredIds = useMemo(() => retiredIdsForLastSeen(owned, isRetired), [owned, priceState, prices]);
+  const retiredKey = retiredIds.join(',');
+  useEffect(() => {
+    if (!ready || retiredKey === '') { setLastSeen(new Map()); return; }
+    let live = true;
+    fetch(`/api/last-seen-prices?ids=${encodeURIComponent(retiredKey)}`)
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((j: { prices?: { set_number: string; price_inr: number; observed_at: string }[] }) => {
+        if (live) setLastSeen(lastSeenMap(j.prices ?? []));
+      })
+      .catch(() => { if (live) setLastSeen(new Map()); });
+    return () => { live = false; };
+  }, [ready, retiredKey]);
+
   const rate = usableRate(rateSourceOf(storedRate).getRate(), new Date());
   const worthItems: WorthItem[] = owned.map((o) => worthInputFor(o, prices.get(o.set), priceState === 'ok'));
   // The price read covers the newest sets only; a collection set it leaves out is capped out of the total.
   const pricedIds = new Set(priceIds(wish, owned));
   const capped = owned.some((o) => !pricedIds.has(o.set));
-  const total = worthTotal(worthItems, rate, isRetired, capped);
+  const total = worthTotal(worthItems, rate, isRetired, capped, (s) => lastSeen.get(s) ?? null);
   const pieces = owned.reduce((n, o) => n + (o.pieces ?? 0) * o.qty, 0);
   const piecesMissing = owned.some((o) => o.pieces == null);
 
@@ -124,6 +150,22 @@ export function MyCollection() {
     }));
     if (out.ok) trackCollectionEvent('heart_remove', { page_type: 'sets_list', set_number: set });
   };
+  // "I own this now": the set moves from the wishlist to the collection in one step. If the shelf is full, nothing moves.
+  const ownWishSet = (w: WishItem) => {
+    const ref: SetRef = { set: w.set, name: w.name, image_url: w.image_url ?? null, pieces: w.pieces ?? null, theme: w.theme ?? null, year: w.year ?? null };
+    const now = new Date().toISOString();
+    let status: string | null = null;
+    const added = updateList(COLLECTION_KEY, cleanCollection, (list) => {
+      const r = addOwned(list, ref, now);
+      status = r.status;
+      return { list: r.list, result: r.status, changed: r.status === 'added' };
+    });
+    if (!added.ok) return;
+    if (status === 'limit') { setOwnNote(VOICE.limitReached); return; }
+    removeFromWish(w.set);
+    setOwnNote(VOICE.ownedAdded);
+    trackCollectionEvent('owned_add', { page_type: 'sets_list', set_number: w.set });
+  };
   const changeQty = (set: string, q: number) =>
     updateList(COLLECTION_KEY, cleanCollection, (list) => ({ list: setOwnedQty(list, set, q), result: null, changed: true })).ok;
 
@@ -133,11 +175,14 @@ export function MyCollection() {
   const filterBar = (
     <div role="group" aria-label="Show" className="flex gap-2 mb-6">
       <button type="button" aria-pressed={kind === 'sets'} onClick={() => setKind('sets')} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${kind === 'sets' ? 'bg-primary text-white' : 'border border-border'}`}>Sets</button>
-      <button type="button" aria-pressed={kind === 'figures'} onClick={() => setKind('figures')} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${kind === 'figures' ? 'bg-primary text-white' : 'border border-border'}`}>Minifigures</button>
+      {FEATURE_FLAGS.myCollectionFigures && (
+        <button type="button" aria-pressed={kind === 'figures'} onClick={() => setKind('figures')} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${kind === 'figures' ? 'bg-primary text-white' : 'border border-border'}`}>Minifigures</button>
+      )}
     </div>
   );
 
-  if (kind === 'figures') {
+  // The Minifigures view is reachable only while its flag is on; with the flag off the sets view is always shown.
+  if (kind === 'figures' && FEATURE_FLAGS.myCollectionFigures) {
     return (
       <div>
         {filterBar}
@@ -159,10 +204,10 @@ export function MyCollection() {
         </div>
         <div className="border border-border rounded-lg p-3">
           <dt className="text-gray-500">Total worth</dt>
-          <dd className="font-bold text-dark text-lg"><TotalWorthValue loading={priceState === 'loading'} inr={total.inr} estimates={total.estimate} /></dd>
+          <dd className="font-bold text-dark text-lg"><TotalWorthValue loading={priceState === 'loading'} inr={total.inr} /></dd>
         </div>
         <div className="border border-border rounded-lg p-3">
-          <dt className="text-gray-500">Retired, not valued</dt>
+          <dt className="text-gray-500">Priceless</dt>
           <dd className="font-bold text-dark text-lg">{total.retired}</dd>
         </div>
       </dl>
@@ -186,14 +231,21 @@ export function MyCollection() {
         <button role="tab" id="tab-owned" tabIndex={tab === 'owned' ? 0 : -1} aria-controls="collection-panel" aria-selected={tab === 'owned'} onClick={() => setTab('owned')} className={`px-4 py-2 rounded-lg font-semibold ${tab === 'owned' ? 'bg-primary text-white' : 'border border-border'}`}>My Collection ({owned.length})</button>
       </div>
 
+      {ownNote && <p role="status" className="mb-4 font-semibold text-dark">{ownNote}</p>}
       <div id="collection-panel" role="tabpanel" aria-labelledby={tab === 'wish' ? 'tab-wish' : 'tab-owned'}>
       {!ready && <Skeleton />}
-      {ready && tab === 'wish' && <CollectionShare kind="wishlist" count={wish.length} />}
-      {ready && tab === 'owned' && <CollectionShare kind="collection" count={owned.length} />}
+      {ready && tab === 'wish' && <CollectionShare kind="wishlist" count={wish.length} imageUrls={wish.map((w) => w.image_url ?? null)} />}
+      {ready && tab === 'owned' && <CollectionShare kind="collection" count={owned.length} imageUrls={owned.map((o) => o.image_url ?? null)} />}
 
       {ready && tab === 'wish' && (
         wish.length === 0 ? (
-          <p className="text-gray-600">{VOICE.wishlistEmpty}</p>
+          <div className="text-gray-600">
+            <p>{VOICE.wishlistEmpty}</p>
+            <p className="mt-2 flex gap-4 text-sm font-semibold">
+              <Link href="/deals" className="text-primary underline">Deals</Link>
+              <Link href="/sets" className="text-primary underline">Sets</Link>
+            </p>
+          </div>
         ) : (
           <>
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -209,9 +261,10 @@ export function MyCollection() {
                       <p className="font-bold text-dark leading-tight line-clamp-2">{w.name}</p>
                       {w.pieces != null && <p className="text-xs text-gray-500">{formatRs(w.pieces)} pieces</p>}
                       {priceState === 'loading' && <p className="mt-1 h-3 w-24 bg-surface rounded animate-pulse" />}
-                      <WishPrice priceReady={priceState === 'ok'} price={p?.best_price_inr ?? null} storeIds={p?.best_store_ids ?? null} storeNames={storeNames} />
+                      <WishPrice priceReady={priceState === 'ok'} price={p?.best_price_inr ?? null} storeIds={p?.best_store_ids ?? null} storeNames={storeNames} soldOut={p?.sold_out_in_india === true} mrp={p?.mrp_inr ?? null} />
                       <div className="mt-2 flex gap-3 text-xs">
-                        <button type="button" aria-label={`Remove ${w.name} from your wishlist`} onClick={() => removeFromWish(w.set)} className="underline text-gray-500">Remove</button>
+                        <button type="button" aria-label={`Remove ${w.name} from your wishlist`} onClick={() => removeFromWish(w.set)} className="inline-flex min-h-[44px] items-center underline text-gray-500">Remove</button>
+                        <button type="button" aria-label={`I own ${w.name} now`} onClick={() => ownWishSet(w)} className="inline-flex min-h-[44px] items-center underline text-primary">I own this now</button>
                       </div>
                     </div>
                   </li>
@@ -225,13 +278,20 @@ export function MyCollection() {
 
       {ready && tab === 'owned' && (
         owned.length === 0 ? (
-          <p className="text-gray-600">{VOICE.collectionEmpty}</p>
+          <div className="text-gray-600">
+            <p>{VOICE.collectionEmpty}</p>
+            <form action="/compare" method="get" role="search" className="mt-3 flex gap-2">
+              <label htmlFor="collection-search" className="sr-only">Search sets</label>
+              <input id="collection-search" name="q" type="search" placeholder="Set name or number" className="border border-border rounded-lg px-3 py-2 text-sm" />
+              <button type="submit" className="bg-primary text-white rounded-lg px-4 py-2 text-sm font-semibold">Search</button>
+            </form>
+          </div>
         ) : (
           <>
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {ownedPaged.rows.map((o) => {
                 const p = prices.get(o.set);
-                const w = worthOf(worthInputFor(o, p, priceState === 'ok'), rate, isRetired(o.set));
+                const w = worthOf(worthInputFor(o, p, priceState === 'ok'), rate, isRetired(o.set), lastSeen.get(o.set) ?? null);
                 return (
                   <li key={o.set} className="border border-border rounded-xl p-3 flex gap-3">
                     <Link href={`/sets/${o.set}-${slugify(o.name)}`} className="w-20 h-20 shrink-0 relative bg-surface rounded">

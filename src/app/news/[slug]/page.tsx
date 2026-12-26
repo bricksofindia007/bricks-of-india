@@ -1,3 +1,8 @@
+import { must, mustOne } from '@/lib/read-result';
+import { staticParamsForBuild, storedCache } from '@/lib/no-storage-render';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
+import { visitorPictureSrcs, NEWS_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
+import { canonicalSetSlugFor } from '@/lib/set-slug';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
 import Link from 'next/link';
 import { rebrickableResized } from '@/lib/set-image';
@@ -6,6 +11,7 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { notFound } from 'next/navigation';
 import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
+import { relatedFor, type RelatedCandidate } from '@/lib/related';
 import { supabaseRead as supabase } from '@/lib/supabase';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { formatDate, whatsappShareUrl, twitterShareUrl, socialCardImage } from '@/lib/utils';
@@ -18,6 +24,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { buildArticleSchema, buildFAQSchema, buildReviewSchema, verdictToRating } from '@/lib/schemas';
 import { PriceAsOfNote } from '@/components/content/PriceAsOfNote';
 import { hasTypedStorePrice } from '@/lib/price-as-of';
+import { FootRow } from '@/components/layout/FootRow';
 // Durable-cache guard (2026-07-02): Netlify's Next runtime persists rendered
 // pages ACROSS deploys when no revalidate is set — d25c73b deployed green but
 // served stale for hours. Hourly ISR caps staleness at 60 min, permanently.
@@ -40,34 +47,59 @@ export const revalidate = 86400;
 // `revalidate` seconds after that -- real ISR, not a behavior change for
 // visitors, just for the Function invocation count.
 export async function generateStaticParams() {
-  return [];
+  return staticParamsForBuild<{ slug: string }>([], { slug: 'no-storage-build-probe' });
 }
 
 interface Props { params: Promise<{ slug: string }> }
 
+// The article, its set and its related rows: one copy per address for 24 hours (cleared when the article is published or
+// edited). A missing article is kept in this Worker's memory only.
+const loadNewsPage = storedCache(async (slug: string) => {
+  const article = mustOne(await supabase.from('news_articles').select('*').eq('slug', slug).single());
+  if (!article) return { article: null, reviewSet: null, relatedRows: [] as any[] };
+  const reviewSet = article.set_number
+    ? must(await supabase.from('sets').select('name, set_number').eq('set_number', article.set_number).maybeSingle())
+    : null;
+  // P6 Step 2a (egress): only the columns the three related cards show. `content` was ~3 KB of
+  // every related row and was used only for "N min read"; without it the card omits reading time
+  // (never a made-up value, G14).
+  // Step 4 (D-2026-11-30-03): up to four published items that share a set number or the category, newest first.
+  const orFilter = article.set_number
+    ? `set_number.eq.${article.set_number},category.eq.${article.category}`
+    : `category.eq.${article.category}`;
+  const relatedRows = must(await supabase.from('news_articles')
+    .select('id, slug, title, category, excerpt, hero_image, published_at, set_number')
+    .eq('not_listed', false)
+    .not('published_at', 'is', null)
+    .or(orFilter)
+    .neq('slug', slug)
+    .order('published_at', { ascending: false })
+    .limit(8));
+  return { article, reviewSet, relatedRows: relatedRows ?? [] };
+}, ['news_article_page'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.article ? ARTICLE_COPY_SECONDS : 0));
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
-  const { data: article } = await supabase.from('news_articles').select('*').eq('slug', params.slug).single();
+  const { article } = await loadNewsPage(params.slug);
   if (!article) return { title: 'Article Not Found' };
-  return buildMetadata({
+  const meta = buildMetadata({
     title: article.seo_title || article.title,
     description: article.seo_description || article.excerpt,
     path: `/news/${params.slug}`,
-    image: socialCardImage(article.hero_image),
+    image: socialCardImage(article.hero_image, NEWS_FALLBACK_PICTURE),
     ogTitle: article.title,
     ogDescription: article.excerpt,
     ogType: 'article',
   });
+  // Old news kept at its address: open, but not indexed.
+  return article.not_listed === true ? { ...meta, robots: { index: false, follow: true } } : meta;
 }
 
 export default async function NewsArticlePage(props: Props) {
   const params = await props.params;
-  const { data: article } = await supabase.from('news_articles').select('*').eq('slug', params.slug).single();
+  const { article, reviewSet, relatedRows } = await loadNewsPage(params.slug);
   if (!article) notFound();
 
-  const reviewSet = article.set_number
-    ? (await supabase.from('sets').select('name, set_number').eq('set_number', article.set_number).maybeSingle()).data
-    : null;
   const reviewRating = verdictToRating(article.verdict);
 
   const cleanContent = article.content
@@ -75,12 +107,25 @@ export default async function NewsArticlePage(props: Props) {
     .replace(/^THE [A-Z\s]+$/gm, '')
     .trim();
 
-  // P6 Step 2a (egress): only the columns the three related cards show. `content` was ~3 KB of
-  // every related row and was used only for "N min read"; without it the card omits reading time
-  // (never a made-up value, G14).
-  const { data: related } = await supabase.from('news_articles')
-    .select('id, slug, title, category, excerpt, hero_image, published_at')
-    .eq('category', article.category).neq('slug', params.slug).limit(3);
+  const relatedCandidates: Array<RelatedCandidate & { row: any }> = (relatedRows ?? []).map((r: any) => ({
+    kind: 'news',
+    slug: r.slug,
+    published: true,
+    published_at: r.published_at,
+    set_numbers: r.set_number ? [r.set_number] : [],
+    tags: r.category ? [r.category] : [],
+    row: r,
+  }));
+  const related = relatedFor(
+    {
+      kind: 'news',
+      slug: params.slug,
+      set_numbers: article.set_number ? [article.set_number] : [],
+      tags: article.category ? [article.category] : [],
+    },
+    relatedCandidates,
+    4,
+  ).map((x) => x.row);
 
   const shareUrl = `https://bricksofindia.com/news/${params.slug}`;
   const waText = `${article.title} — via Bricks of India. Use code ABHINAV12 for 12% off full-price sets at Toycra!`;
@@ -107,7 +152,7 @@ export default async function NewsArticlePage(props: Props) {
           <ImageWithFallback
             // LCP (round 2, 2 Oct): Rebrickable's 1000x800 resize first (the Brick Rush hero original is 3.8 MB,
             // 24 s LCP on mobile); the original, then the local fallback, if the resize 404s. Eager + high priority.
-            srcs={[article.hero_image && rebrickableResized(article.hero_image, '1000x800'), article.hero_image, '/fallback-hero.png'].filter(Boolean) as string[]}
+            srcs={visitorPictureSrcs([article.hero_image && rebrickableResized(article.hero_image, '1000x800'), article.hero_image, NEWS_FALLBACK_PICTURE])}
             priority
             alt={article.title}
             fill
@@ -121,10 +166,10 @@ export default async function NewsArticlePage(props: Props) {
           <span className="text-gray-400 text-sm">{formatDate(article.published_at)}</span>
         </div>
 
-        <h1 className="font-heading text-dark text-5xl md:text-6xl mb-3">{article.title}</h1>
+        <h1 className="font-heading text-dark text-5xl mb-3">{article.title}</h1>
         <Byline publishedAt={article.published_at} updatedAt={article.updated_at} />
         {hasTypedStorePrice(cleanContent) && (
-          <PriceAsOfNote date={formatDate(article.published_at)} href={article.set_number ? `/sets/${article.set_number}` : '/deals'} />
+          <PriceAsOfNote date={formatDate(article.published_at)} href={reviewSet ? `/sets/${canonicalSetSlugFor(reviewSet)}` : '/deals'} />
         )}
         <div className="prose prose-gray max-w-none font-body leading-relaxed text-gray-700 mb-8 prose-p:mb-5 prose-p:leading-relaxed prose-headings:mt-8 prose-headings:mb-3 prose-h2:text-2xl prose-h3:text-xl">
           <ArticleMarkdown>{cleanContent}</ArticleMarkdown>
@@ -143,7 +188,7 @@ export default async function NewsArticlePage(props: Props) {
 
         {/* FAQ */}
         <div className="mt-10">
-          <h2 className="font-heading text-dark text-3xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
+          <h2 className="font-heading text-dark text-3xl mb-4">Frequently asked questions</h2>
           <div className="space-y-3">
             {(() => { const faqs = [
               { q: 'Where can I buy the latest LEGO sets in India?', a: 'We check prices daily at Toycra and LEGO.in; Amazon India and Flipkart also sell LEGO. ' + AFFILIATE_NOTE },
@@ -163,13 +208,14 @@ export default async function NewsArticlePage(props: Props) {
         {/* Related */}
         {related && related.length > 0 && (
           <div className="mt-10">
-            <h2 className="font-heading text-dark text-3xl mb-4">MORE NEWS</h2>
+            <h2 className="font-heading text-dark text-3xl mb-4">More news</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {related.map((a: any) => <ArticleCard key={a.id} article={a} type="news" />)}
             </div>
           </div>
         )}
       </div>
+      <FootRow links={[{ href: '/reviews', label: 'Reviews' }, { href: '/guides', label: 'Guides' }]} />
     </div>
   );
 }

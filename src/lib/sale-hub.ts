@@ -25,7 +25,20 @@ export const BRICK_RUSH: Sale = {
   prices: { '10333': 26399, '10341': 16029, '10356': 19700, '10365': 23724, '11370': 18199, '11376': 9799, '11377': 45499, '11378': 14299, '11380': 9099, '11389': 8399, '21063': 18119, '21066': 10499, '21362': 3200, '21363': 15600, '21367': 11049, '31218': 9099, '31220': 11999, '42172': 24719, '42206': 16029, '42207': 16029, '42228': 14999, '42231': 11199, '43014': 6999, '43016': 5949, '43017': 6999, '43018': 12349, '43020': 12349, '43022': 6999, '43023': 6999, '43300': 8000, '71859': 6999, '71860': 9799, '71870': 10499, '71872': 13999, '72037': 10724, '72050': 12349, '75397': 26000, '75419': 68249, '75442': 17549, '75447': 10724, '75639': 8699, '76269': 31849, '76300': 20799, '76344': 9799, '76354': 23999, '76437': 13739, '76457': 26779, '76466': 11899, '77082': 15399, '77984': 15399 },
 };
 
-export function saleActive(sale: Sale, now: Date = new Date()): boolean {
+/** A sale with its own page: the banner line and its page. Off outside its dates. */
+export const BRICKMAS_BASH: Pick<Sale, 'slug' | 'startsAt' | 'endsAt' | 'banner'> = {
+  slug: 'brickmas-bash',
+  startsAt: '2026-12-23T00:00:00+05:30',
+  endsAt: '2026-12-28T00:00:00+05:30', // the sale ends 27 Dec
+  banner: 'Brick-Mas Bash, minus the guesswork →',
+};
+
+/** The sale the banner shows now, or null. */
+export function bannerSale(now: Date = new Date()): Pick<Sale, 'slug' | 'banner'> | null {
+  return [BRICKMAS_BASH, BRICK_RUSH].find((s) => saleActive(s, now)) ?? null;
+}
+
+export function saleActive(sale: Pick<Sale, 'startsAt' | 'endsAt'>, now: Date = new Date()): boolean {
   const t = now.getTime();
   return t >= Date.parse(sale.startsAt) && t < Date.parse(sale.endsAt);
 }

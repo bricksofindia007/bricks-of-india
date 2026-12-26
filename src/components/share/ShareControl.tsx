@@ -7,7 +7,16 @@
 import { useState } from 'react';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { trackEvent } from '@/lib/analytics';
-import { SHARE_TEXT, VISIBLE_CHANNELS, channelLink, shareEnabled, type ShareChannel, type ShareTarget } from '@/lib/share';
+import { SHARE_TEXT, VISIBLE_CHANNELS, channelLink, shareEnabled, shouldUseNativeShare, type ShareChannel, type ShareTarget } from '@/lib/share';
+import { CARD_SIZES, cardCopy, cardFileName, drawShareCard, toolCardCopy, type ListKind } from '@/lib/share-card';
+import { loadCardAssets, loadSetImages } from '@/lib/share-card-assets';
+import { setCardCopy, setCardFileName } from '@/lib/set-share-card';
+
+/** A list card (wishlist or collection) for the Instagram channel. Used only while the card switch is on. */
+export type ListCard = { kind: ListKind; count: number };
+
+/** A set page's card for the Instagram channel: the set's name and number, and its picture when it loads. Used only while the set-card switch is on. */
+export type SetCard = { setNumber: string; name: string; imageUrl: string | null };
 
 const LABELS: Record<ShareChannel, string> = {
   whatsapp: 'WhatsApp',
@@ -19,32 +28,86 @@ const LABELS: Record<ShareChannel, string> = {
 
 const CHANNELS = VISIBLE_CHANNELS;
 
-export function ShareControl({ target }: { target: ShareTarget }) {
+// Decision 21e: draws the story-size card in the visitor's own browser and saves the PNG to their device.
+// Nothing is uploaded or posted. Returns false when the browser cannot draw or save, so the page shows the failure line.
+async function saveInstagramCard(title: string, listCard?: ListCard, setCard?: SetCard): Promise<boolean> {
+  try {
+    const { width, height } = CARD_SIZES.story;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    // With the card switch off, the tool card is drawn exactly as before.
+    const card = FEATURE_FLAGS.shareCardImage ? listCard : undefined;
+    const setName = FEATURE_FLAGS.setShareCard && setCard ? setCardCopy(setCard.setNumber, setCard.name) : null;
+    const copy = setName ?? (card ? cardCopy(card.kind, card.count) : toolCardCopy(title));
+    const assets = await loadCardAssets(copy.mascot);
+    if (setName && setCard) assets.setImages = await loadSetImages(setCard.imageUrl ? [setCard.imageUrl] : []);
+    drawShareCard(ctx, 'story', copy, assets);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) return false;
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = setName && setCard ? (setCardFileName(setCard.setNumber, 'story') ?? 'set-card.png') : cardFileName(card ? card.kind : 'tool', 'story');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function ShareControl({ target, listCard, setCard }: { target: ShareTarget; listCard?: ListCard; setCard?: SetCard }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // Sharing rule 3 (22 Dec 2026): when copy fails, the link is also shown as text the visitor can select.
+  const [copyFailed, setCopyFailed] = useState(false);
 
   if (!shareEnabled(FEATURE_FLAGS)) return null;
 
   // Server render has no window; the sheet only opens on the client, so the path is enough there.
   const url = typeof window === 'undefined' ? target.path : `${window.location.origin}${target.path}`;
 
+  // Decision 21a: on phones the phone's own share sheet is the first option. If it is unavailable or the visitor
+  // cancels, the channel list opens as before. Called straight from the tap, so the browser allows it.
+  async function onPress() {
+    const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+    const coarsePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    if (shouldUseNativeShare({ canShare, coarsePointer })) {
+      try {
+        await navigator.share({ title: target.title, url });
+        return;
+      } catch {
+        // Cancelled or refused: fall through to the channel list.
+      }
+    }
+    setOpen(true);
+  }
+
   async function onChannel(channel: ShareChannel) {
     // One tap, one event. Counts the tap, not a completed share.
     trackEvent('click_share', { page_type: target.pageType, tool: target.id, channel });
     setNote(null);
+    setCopyFailed(false);
 
     if (channel === 'copy') {
       try {
         await navigator.clipboard.writeText(url);
         setNote(SHARE_TEXT.copied);
       } catch {
+        setCopyFailed(true);
         setNote(SHARE_TEXT.failureGeneral);
       }
       return;
     }
     if (channel === 'instagram') {
-      // No image yet, so the phone share sheet is not offered. Show the approved fallback.
-      setNote(SHARE_TEXT.instagramFallback);
+      // Instagram takes the card from the visitor's own device, so the card is saved there and the visitor adds it.
+      const saved = await saveInstagramCard(target.title, listCard, setCard);
+      setNote(saved ? SHARE_TEXT.instagramFallback : SHARE_TEXT.failureGeneral);
       return;
     }
     const link = channelLink(channel, target.title, url);
@@ -64,7 +127,7 @@ export function ShareControl({ target }: { target: ShareTarget }) {
     <div className="mt-8">
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={onPress}
         className="rounded-full border border-neutral-300 px-4 py-2 text-sm font-semibold"
       >
         {SHARE_TEXT.button}
@@ -86,8 +149,17 @@ export function ShareControl({ target }: { target: ShareTarget }) {
           </div>
 
           {note && <p role="status" className="mt-3 text-sm">{note}</p>}
+          {copyFailed && (
+            <input
+              readOnly
+              aria-label={url}
+              value={url}
+              onFocus={(e) => e.currentTarget.select()}
+              className="mt-2 w-full rounded border px-2 py-1 text-xs"
+            />
+          )}
 
-          <button type="button" onClick={() => { setOpen(false); setNote(null); }} className="mt-3 text-sm underline">
+          <button type="button" onClick={() => { setOpen(false); setNote(null); setCopyFailed(false); }} className="mt-3 text-sm underline">
             Close
           </button>
         </div>

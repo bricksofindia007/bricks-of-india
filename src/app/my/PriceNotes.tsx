@@ -18,13 +18,21 @@ export function WishPrice({
   price,
   storeIds,
   storeNames,
+  soldOut = false,
+  mrp = null,
 }: {
   priceReady: boolean;
   price: number | null;
   storeIds: string[] | null;
   storeNames: Record<string, string>;
+  soldOut?: boolean;
+  mrp?: number | null;
 }) {
   if (!priceReady) return null;
+  if (price == null && soldOut) {
+    // The set's own MRP, when it is known; otherwise the line stops after the sold-out sentence.
+    return <p className="mt-1 text-gray-500">{mrp != null ? `Sold out in India right now. MRP ₹${formatRs(mrp)}.` : 'Sold out in India right now.'}</p>;
+  }
   if (price == null) return <p className="mt-1 text-gray-500">{WISHLIST_NO_PRICE_LINE}</p>;
   const ids = storeIds ?? [];
   if (ids.some((id) => !storeNames[id])) return <p className="mt-1 text-gray-500">{VOICE.pricesUnavailable}</p>;
@@ -36,16 +44,11 @@ export function WishPrice({
   );
 }
 
-/** The page's total worth figure. Any estimate in it is labelled, so no rupee figure is shown without its source. */
-export function TotalWorthValue({ loading, inr, estimates }: { loading: boolean; inr: number; estimates: number }) {
+/** The page's total worth figure. Small print is removed (owner, 30 Oct); the estimate line sits on the rows. */
+export function TotalWorthValue({ loading, inr }: { loading: boolean; inr: number }) {
   if (loading) return <>…</>;
   if (inr <= 0) return <>—</>;
-  return (
-    <>
-      ₹{formatRs(inr)}
-      {estimates > 0 && <span className="block text-xs font-normal text-gray-600">includes estimates from US prices</span>}
-    </>
-  );
+  return <>₹{formatRs(inr)}</>;
 }
 
 /**

@@ -1,0 +1,65 @@
+name: Private-content report (report only)
+
+# Report only: never fails a pull request. Looks at the lines and files the pull request adds.
+on:
+  pull_request:
+    # edited: a change to the title or the text of a pull request runs the check again
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  private-content-report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      G19_TERMS: ${{ secrets.G19_TERMS }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+      # Text check: the list holds hashes only (no text), in the private repository, pinned. If the fetch fails the
+      # report still runs and says the text check was not run.
+      - name: Fetch the text fingerprint list (pinned, names only)
+        continue-on-error: true
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch a1cc04aa4b1fd9a8c38e0d8812d562fda86536f0 fingerprints/drafting-windows.txt
+      - name: Report (never fails)
+        env:
+          FINGERPRINTS_PATH: ${{ runner.temp }}/boi-jobs-files/fingerprints/drafting-windows.txt
+        run: node scripts/ci/private-leak-report.mjs
+
+  # Blocking text check: fails the pull request when the lines it adds hold a window of private text, and when the
+  # list cannot be fetched. Check name: private-text-guard.
+  private-text-guard:
+    name: private-text-guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      HEAD_REF: ${{ github.head_ref }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+      - name: Fetch the text fingerprint list (pinned, names only; fails the check when it cannot be fetched)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch a1cc04aa4b1fd9a8c38e0d8812d562fda86536f0 fingerprints/drafting-windows.txt
+      - name: Guard (fails the check on a window of private text)
+        env:
+          FINGERPRINTS_PATH: ${{ runner.temp }}/boi-jobs-files/fingerprints/drafting-windows.txt
+        run: node scripts/ci/private-text-guard.mjs

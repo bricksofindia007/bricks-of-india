@@ -3,10 +3,14 @@
  * Schedule: 01:30 UTC (07:00 IST) via .github/workflows/brief.yml
  */
 
+import { createMailGate } from './lib/mail-day.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { waitingCutoffIso, knownIssueRows, WAITING_DAYS } from './lib/brief-known-issues.mjs';
+import { formatReserveLine } from './lib/reserve-line.mjs';
+import { guardClosedLine } from './lib/guard-line.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -73,11 +77,51 @@ function freshnessColor(days, warn) {
   return GREEN;
 }
 
-// ── Section 1: Health score (hardcoded — TODO: automate from DB) ──────────────
+// ── Section 1: Pipeline output (counted from the database, last 24 h or 7 days) ──
+// Each pipeline row shows its run status and what it produced. The batch generator shows its latest run
+// (published of attempted), read from generator_runs. A PASS with no output is shown as PASS, 0 OUTPUT.
 
-const HEALTH_SCORE = 85; // TODO: automate from DB
+async function fetchReserve() {
+  const count = (table, status) => sb.from(table).select("*", { count: "exact", head: true }).eq("status", status);
+  const [va, vw, qa, qw] = await Promise.all([
+    count("video_posts", "approved"), count("video_posts", "pending_approval"),
+    count("quiet_panic_posts", "approved"), count("quiet_panic_posts", "pending_approval"),
+  ]);
+  const failed = [va, vw, qa, qw].find(r => r.error);
+  if (failed) return { err: failed.error.message };
+  return {
+    vidp4: { approved: va.count ?? 0, waiting: vw.count ?? 0 },
+    vidqp: { approved: qa.count ?? 0, waiting: qw.count ?? 0 },
+  };
+}
 
-// ── Section 2: Pipeline status ───────────────────────────────────────────────
+async function fetchOutputs() {
+  const since24 = new Date(Date.now() - 86_400_000).toISOString();
+  const since7d = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const [radar, social, prices, gen] = await Promise.all([
+    sb.from("raw_signals").select("*", { count: "exact", head: true }).gte("fetched_at", since24),
+    sb.from("posted_sets").select("*", { count: "exact", head: true }).gte("posted_at", since7d),
+    sb.from("store_prices").select("*", { count: "exact", head: true }).gte("scraped_at", since24),
+    sb.from("generator_runs").select("trigger, started_at, drafts_attempted, drafts_succeeded").order("started_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const when = (iso) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "short", timeStyle: "short" });
+  const counted = (res, text) => res.error ? { err: res.error.message } : { text: text(res.count ?? 0), zero: (res.count ?? 0) === 0 };
+  let generator;
+  if (gen.error) generator = { err: gen.error.message };
+  else if (!gen.data) generator = { text: "no generator run recorded", zero: false };
+  else {
+    const d = gen.data;
+    generator = { text: `${d.drafts_succeeded} published of ${d.drafts_attempted} attempted (latest run ${when(d.started_at)}, ${d.trigger})`, zero: d.drafts_attempted > 0 && d.drafts_succeeded === 0 };
+  }
+  return {
+    "radar.yml": counted(radar, (n) => `${n} signals fetched, last 24 h`),
+    "social-automation.yml": counted(social, (n) => `${n} sets posted, last 7 days`),
+    "scrape-prices.yml": counted(prices, (n) => `${n} price rows scraped, last 24 h`),
+    "generate-drafts.yml": generator,
+  };
+}
+
+// ── Section 1 (cont.): Pipeline list ───────────────────────────────────────────────
 
 const PIPELINES = [
   { file: 'radar.yml',             label: 'RADAR pipeline'    },
@@ -112,7 +156,7 @@ async function fetchPipelineStatus() {
 
 const FRESHNESS_SOURCES = [
   { table: 'news_articles', label: 'News',    warnDays: 7  },
-  { table: 'blog_posts',    label: 'Blog',    warnDays: 14 },
+  { table: 'guides',        label: 'Guides',  warnDays: 14 },
   { table: 'reviews',       label: 'Reviews', warnDays: 30 },
 ];
 
@@ -137,33 +181,26 @@ async function fetchFreshness() {
 // ── Section 4: Pending operator actions ──────────────────────────────────────
 
 async function fetchPending() {
-  const [{ count: approved }, { count: draft }] = await Promise.all([
+  const cutoff = waitingCutoffIso(Date.now(), WAITING_DAYS);
+  const [{ count: approved }, { count: draft }, { count: waiting }] = await Promise.all([
     sb.from('pending_drafts').select('*', { count: 'exact', head: true }).eq('status', 'approved'),
     sb.from('pending_drafts').select('*', { count: 'exact', head: true }).eq('status', 'draft'),
+    // Order 1580 (f): drafts waiting more than 14 days (created before the cutoff).
+    sb.from('pending_drafts').select('*', { count: 'exact', head: true }).eq('status', 'draft').lt('created_at', cutoff),
   ]);
-  return { approved: approved ?? 0, draft: draft ?? 0 };
+  return { approved: approved ?? 0, draft: draft ?? 0, waitingOver14: waiting ?? 0 };
 }
 
-// ── Section 5: Next hard deadline ────────────────────────────────────────────
-
-const DEADLINES = [
-  { label: 'CE-01 subjects',   date: '2026-06-01' },
-  { label: 'CE-05 History',    date: '2026-07-01' },
-  { label: 'CE-01 Spotlights', date: '2026-07-15' },
-  { label: 'IG Token',         date: '2026-07-16' },
-  { label: 'CE-02 complete',   date: '2026-07-25' },
-  { label: 'Fan CoLab',        date: '2026-08-01' },
-];
-
-function nextDeadline() {
-  const now = Date.now();
-  return DEADLINES
-    .map(d => ({ ...d, daysLeft: (new Date(d.date).getTime() - now) / 86_400_000 }))
-    .filter(d => d.daysLeft > 0)
-    .sort((a, b) => a.daysLeft - b.daysLeft)[0] ?? null;
+// Order 1580 (c): the known-issues register (config/known-issues.json). A missing file shows a line, never a crash.
+function loadKnownIssues() {
+  try {
+    return { rows: knownIssueRows(JSON.parse(readFileSync(new URL('../config/known-issues.json', import.meta.url), 'utf8')).issues), error: null };
+  } catch (e) {
+    return { rows: [], error: e.message };
+  }
 }
 
-// ── Section 6: Sign-off ───────────────────────────────────────────────────────
+// ── Section 5: Sign-off ───────────────────────────────────────────────────────
 
 const SIGNOFFS = [
   'Chai is ₹20. This LEGO set is ₹49,999. Life is not fair. Build anyway.',
@@ -172,7 +209,6 @@ const SIGNOFFS = [
   'Set prices in India are 40% above MRP and people still buy. That is the audience. Respect them.',
   'Budget ke baad bhi LEGO khareedna — that is the Indian AFOL experience. Capture it.',
   '338 approved drafts sitting. Gemini quota sitting. You sitting. Someone has to move.',
-  'Fan CoLab August 1st. Count the days. Build the content.',
 ];
 
 function todaySignoff() {
@@ -181,34 +217,30 @@ function todaySignoff() {
 
 // ── HTML builder ──────────────────────────────────────────────────────────────
 
-function buildHtml({ pipelines, freshness, pending, deadline, today }) {
-  const scoreColor = HEALTH_SCORE >= 80 ? GREEN : HEALTH_SCORE >= 60 ? AMBER : RED;
-
-  const s1 = card('1 &mdash; Health Score', `
-    <p style="margin:0;font-size:40px;font-weight:bold;color:${scoreColor};line-height:1.1;">
-      ${HEALTH_SCORE}<span style="font-size:18px;color:#888;">/100</span>
-    </p>
-    <p style="margin:4px 0 0;font-size:11px;color:#AAA;"><!-- TODO: automate from DB --></p>
-  `);
-
+function buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues, reserve, guardLine = null }) {
   const pipeRows = pipelines.map(p => {
-    const ok = p.status === 'success';
+    const out = outputs[p.file] ?? {};
+    const ok = p.status === "success";
     const time = p.lastRun
-      ? new Date(p.lastRun).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
-      : '—';
-    const statusLabel = p.status === 'success' ? 'PASS'
-      : p.status === 'failure' ? 'FAIL'
+      ? new Date(p.lastRun).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "short", timeStyle: "short" })
+      : "—";
+    const statusLabel = ok && out.zero ? "PASS, 0 OUTPUT"
+      : ok ? "PASS"
+      : p.status === "failure" ? "FAIL"
       : p.status.toUpperCase();
+    const statusColor = p.status === "failure" ? RED : ok && !out.zero ? GREEN : AMBER;
+    const outLine = out.err ? `output unavailable: ${out.err}` : (out.text ?? "");
     return `<tr>
-      <td style="padding:5px 0;font-size:13px;color:${NAVY};">${dot(ok)}${p.label}</td>
-      <td style="padding:5px 0 5px 16px;font-size:12px;color:#777;text-align:right;">${time}</td>
-      <td style="padding:5px 0 5px 10px;font-size:11px;font-weight:bold;
-                 color:${ok ? GREEN : p.status === 'failure' ? RED : AMBER};
-                 text-align:right;white-space:nowrap;">${statusLabel}</td>
+      <td style="padding:5px 0;font-size:13px;color:${NAVY};">${dot(ok && !out.zero)}${p.label}
+        <div style="font-size:11px;color:#777;margin-top:2px;">${outLine}</div></td>
+      <td style="padding:5px 0 5px 16px;font-size:12px;color:#777;text-align:right;vertical-align:top;">${time}</td>
+      <td style="padding:5px 0 5px 10px;font-size:11px;font-weight:bold;color:${statusColor};text-align:right;white-space:nowrap;vertical-align:top;">${statusLabel}</td>
     </tr>`;
-  }).join('');
-  const s2 = card('2 &mdash; Pipeline Status',
-    `<table width="100%" cellpadding="0" cellspacing="0">${pipeRows}</table>`);
+  }).join("");
+  const reserveText = reserve?.err ? `reserve unavailable: ${reserve.err}` : formatReserveLine(reserve);
+  const s2 = card("1 &mdash; Pipeline Status and Output",
+    `<table width="100%" cellpadding="0" cellspacing="0">${pipeRows}</table>`
+    + `<div style="font-size:12px;color:#777;margin-top:8px;">${reserveText}</div>`);
 
   const freshRows = freshness.map(f => {
     if (f.err || f.days === null) {
@@ -227,46 +259,47 @@ function buildHtml({ pipelines, freshness, pending, deadline, today }) {
                  color:${color};text-align:right;">${d}d ago${flag}</td>
     </tr>`;
   }).join('');
-  const s3 = card('3 &mdash; Content Freshness',
+  const s3 = card('2 &mdash; Content Freshness',
     `<table width="100%" cellpadding="0" cellspacing="0">${freshRows}</table>`);
 
   const approvedColor = pending.approved > 50 ? RED : pending.approved > 20 ? AMBER : GREEN;
   const draftColor    = pending.draft > 20 ? AMBER : GREEN;
-  const s4 = card('4 &mdash; Pending Operator Actions', `
+  const s4 = card('3 &mdash; Pending Operator Actions', `
     <table width="100%" cellpadding="0" cellspacing="0">
       <tr>
-        <td style="padding:5px 0;font-size:13px;color:${NAVY};">Awaiting generation</td>
+        <td style="padding:5px 0;font-size:13px;color:${NAVY};">Approved, awaiting writing</td>
         <td style="padding:5px 0 5px 16px;font-size:20px;font-weight:bold;
                    color:${approvedColor};text-align:right;">${pending.approved}</td>
       </tr>
       <tr>
-        <td style="padding:5px 0;font-size:13px;color:${NAVY};">Ready to review + publish</td>
+        <td style="padding:5px 0;font-size:13px;color:${NAVY};">Topics awaiting approval</td>
         <td style="padding:5px 0 5px 16px;font-size:20px;font-weight:bold;
                    color:${draftColor};text-align:right;">${pending.draft}</td>
+      </tr>
+      <tr>
+        <td style="padding:5px 0;font-size:13px;color:${NAVY};">Waiting more than ${WAITING_DAYS} days</td>
+        <td style="padding:5px 0 5px 16px;font-size:20px;font-weight:bold;
+                   color:${pending.waitingOver14 > 0 ? AMBER : NAVY};text-align:right;">${pending.waitingOver14}</td>
       </tr>
     </table>
   `);
 
-  let s5;
-  if (!deadline) {
-    s5 = card('5 &mdash; Next Hard Deadline',
-      `<p style="margin:0;font-size:13px;color:#888;">No upcoming deadlines.</p>`);
-  } else {
-    const d = Math.ceil(deadline.daysLeft);
-    const dColor = d <= 7 ? RED : d <= 30 ? AMBER : GREEN;
-    s5 = card('5 &mdash; Next Hard Deadline', `
-      <p style="margin:0;font-size:20px;font-weight:bold;color:${dColor};">${deadline.label}</p>
-      <p style="margin:6px 0 0;font-size:13px;color:#666;">
-        ${deadline.date} &mdash; <strong style="color:${dColor};">${d} day${d === 1 ? '' : 's'}</strong> remaining
-      </p>
-    `);
-  }
-
-  const s6 = card('6 &mdash; Daily Dispatch', `
+  const s5 = card('4 &mdash; Daily Dispatch', `
     <p style="margin:0;font-size:14px;color:${NAVY};font-style:italic;line-height:1.5;">
       &ldquo;${todaySignoff()}&rdquo;
     </p>
   `);
+
+  // Order 1580 (c): known issues appear here once, not in email (alert standard section 3).
+  const issueList = knownIssues.error
+    ? `<p style="margin:0;font-size:13px;color:#888;">Register unavailable: ${knownIssues.error}</p>`
+    : knownIssues.rows.length === 0
+      ? '<p style="margin:0;font-size:13px;color:#888;">No open known issues.</p>'
+      : `<table width="100%" cellpadding="0" cellspacing="0">${knownIssues.rows.map(r => `
+          <tr><td style="padding:5px 0;font-size:13px;color:${NAVY};">${r.id}</td>
+              <td style="padding:5px 0 5px 12px;font-size:12px;color:#666;text-align:right;white-space:nowrap;">${r.state}</td></tr>`).join('')}
+        </table>`;
+  const s6 = card('5 &mdash; Known issues', issueList);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -283,10 +316,11 @@ function buildHtml({ pipelines, freshness, pending, deadline, today }) {
         <p style="margin:0;font-size:22px;font-weight:bold;color:${SAFFRON};">&#129521; Bricks of India</p>
         <p style="margin:5px 0 0;font-size:13px;color:#FFFFFF;opacity:0.75;">
           Morning Brief &mdash; ${today}</p>
+        ${guardLine ? `<p style="margin:6px 0 0;font-size:13px;color:#FFFFFF;">${guardLine}</p>` : ''}
       </td></tr>
       <tr><td style="background:#EBEBEB;padding:14px 0 0;">
         <table width="100%" cellpadding="0" cellspacing="0">
-          ${s1}${s2}${s3}${s4}${s5}${s6}
+          ${s2}${s3}${s4}${s5}${s6}
         </table>
       </td></tr>
       <tr><td style="background:#FFFFFF;border-radius:0 0 8px 8px;padding:14px 26px;
@@ -311,22 +345,25 @@ const today = new Date().toLocaleDateString('en-IN', {
 
 console.log('BRIEF-01: collecting data...');
 
-const [pipelines, freshness, pending] = await Promise.all([
+const [pipelines, freshness, pending, outputs, reserve] = await Promise.all([
   fetchPipelineStatus(),
   fetchFreshness(),
   fetchPending(),
+  fetchOutputs(),
+  fetchReserve(),
 ]);
 
-const deadline = nextDeadline();
-
-console.log('Pipelines:', pipelines.map(p => `${p.label}=${p.status}`).join(', '));
+console.log('Pipelines:', pipelines.map(p => `${p.label}=${p.status} [${outputs[p.file]?.text ?? outputs[p.file]?.err ?? '-'}]`).join(', '));
 console.log('Freshness:', freshness.map(f => `${f.label}=${f.days != null ? f.days.toFixed(1) + 'd' : 'err'}`).join(', '));
-console.log(`Pending: approved=${pending.approved} draft=${pending.draft}`);
-console.log('Next deadline:', deadline ? `${deadline.label} in ${Math.ceil(deadline.daysLeft)}d` : 'none');
+console.log(`Pending: approved=${pending.approved} draft=${pending.draft} waiting>${WAITING_DAYS}d=${pending.waitingOver14}`);
 
-const html = buildHtml({ pipelines, freshness, pending, deadline, today });
+const knownIssues = loadKnownIssues();
+let guardState = {};
+try { guardState = JSON.parse(readFileSync(process.env.QUOTA_STATE_FILE || '.quota-state/state.json', 'utf8')); } catch { /* no state: the guard is taken as open */ }
+const html = buildHtml({ pipelines, outputs, freshness, pending, today, knownIssues, reserve, guardLine: guardClosedLine(guardState) });
 
-const res = await fetch('https://api.resend.com/emails', {
+const mailGate = createMailGate({ apiKey: RESEND_API_KEY });
+const res = await mailGate.send({ essential: false, label: 'morning brief' }, () => fetch('https://api.resend.com/emails', {
   method: 'POST',
   headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -335,8 +372,12 @@ const res = await fetch('https://api.resend.com/emails', {
     subject: `BOI Morning Brief — ${today}`,
     html,
   }),
-});
+}));
 
+if (res === null) {
+  console.log('Morning brief waits: the mail quota is near its limit (see the run summary).');
+  process.exit(0);
+}
 if (!res.ok) {
   const text = await res.text();
   console.error(`Resend error (${res.status}): ${text}`);

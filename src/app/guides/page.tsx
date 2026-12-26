@@ -1,8 +1,11 @@
 import Link from 'next/link';
+import { visitorPictureSrcs, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import Image from 'next/image';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
 import { formatDate } from '@/lib/utils';
 import { MASCOTS } from '@/lib/brand';
 
@@ -34,12 +37,19 @@ interface Guide {
   published_at: string;
 }
 
+// The guides list, newest first: one shared copy for an hour (the list is small and changes when a guide is published).
+const loadGuidesList = storedCache(async () => {
+  const { data, error } = await supabase.from('guides').select('id, slug, title, excerpt, category, featured_image_url, read_time_minutes, published_at').order('published_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Guide[];
+}, ['guides_list'], { revalidate: LIST_PAGE_COPY_SECONDS });
+
 export default async function GuidesPage(props: { searchParams: Promise<{ category?: string }> }) {
   const searchParams = await props.searchParams;
   const category = searchParams.category || '';
-  let query = supabase.from('guides').select('id, slug, title, excerpt, category, featured_image_url, read_time_minutes, published_at').order('published_at', { ascending: false });
-  if (category) query = query.eq('category', category);
-  const { data: guides } = await query;
+  // The whole guides list is one shared copy for an hour; the category is applied to it here, so no visitor value makes a copy.
+  const all = await loadGuidesList();
+  const guides = category ? all.filter((g) => g.category === category) : all;
 
   return (
     <div className="bg-white min-h-screen">
@@ -47,7 +57,7 @@ export default async function GuidesPage(props: { searchParams: Promise<{ catego
       <div className="py-12 px-4" style={{ background: 'var(--boi-sky)' }}>
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-6xl mb-2" style={{ color: 'var(--boi-navy)' }}>GUIDES</h1>
+            <h1 className="font-heading text-6xl mb-2" style={{ color: 'var(--boi-navy)' }}>Guides</h1>
             <p className="font-body text-lg" style={{ color: 'var(--boi-navy)', opacity: 0.75 }}>
               Everything you need to buy LEGO smarter in India. From first set to serious collector.
             </p>
@@ -91,7 +101,7 @@ export default async function GuidesPage(props: { searchParams: Promise<{ catego
                 {guide.featured_image_url ? (
                   <div className="relative bg-surface overflow-hidden" style={{ aspectRatio: '16/9' }}>
                     <Image
-                      src={guide.featured_image_url}
+                      src={visitorPictureSrcs([guide.featured_image_url])[0] ?? HERO_FALLBACK_PICTURE}
                       alt={guide.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -140,7 +150,7 @@ export default async function GuidesPage(props: { searchParams: Promise<{ catego
                   </div>
                 )}
                 <div className="p-4">
-                  <h3 className="font-bold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
+                  <h3 className="font-semibold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
                     {guide.title}
                   </h3>
                   {guide.excerpt && (

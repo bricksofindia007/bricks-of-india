@@ -1,16 +1,26 @@
-/**
+﻿/**
  * BOI Health Check — runs nightly at 02:30 UTC (08:00 IST)
  * Sends one email per failed check via Resend. Silence = green.
  */
 
+import { pauseStateOf, newsStaleMail, radarStaleMail, guardMailDue, readGuardState, writeGuardState, lastRunWithJobs, githubJobsOf } from './lib/health-runs.mjs';
+
+const HEALTH_STATE_FILE = process.env.HEALTH_STATE_FILE ?? '.health-state.json';
+const healthState = readGuardState(HEALTH_STATE_FILE);
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { estimateCycleUsage, EGRESS_QUOTA_GB, LOG_INGEST_QUOTA_GB } from './lib/capacity-estimate.mjs';
+import { egressAlertDecision } from './lib/egress-alert.mjs';
 import { sendAlert } from './lib/alert.mjs';
+import { socialCauses, alertDecision, postingOnFromWorkflow, SOCIAL_WORKFLOW, SOCIAL_SUCCESS_MAX_HOURS } from './lib/social-alerts.mjs';
 import { zeroArticleAlert } from './lib/zero-article.mjs';
 import { LIMITS } from './lib/quota-guard.mjs';
+import { causeAlert } from './lib/cause-alert.mjs';
+import { sendAlertChecked } from './lib/alert.mjs';
+import { alertTestRequested, alertTestMessage } from './lib/alert-test.mjs';
+import { freshnessCheck, REVIEW_MAX_DAYS, PRICE_MAX_HOURS, NEWS_MAX_DAYS, GUIDE_MAX_DAYS, NEW_SETS_MAX_DAYS, priceShareVerdict, alarmPlan } from './lib/freshness.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 try {
@@ -39,6 +49,23 @@ const BRIEF_EMAIL       = (process.env.BRIEF_EMAIL ?? '').replace(/^﻿/, '').tr
 // address from local test runs (see BOI_MASTER_TRACKER.md this date).
 const IS_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
 const FORCE_REAL_ALERTS = process.env.FORCE_REAL_ALERTS === 'true';
+// The social switch is the state of the weekly social workflow in GitHub (social-automation.yml): 'active' means posting is on,
+// anything else (disabled_manually, and so on) means posting is on hold. A failed read leaves posting on (scripts/lib/social-alerts.mjs).
+async function readSocialPostingOn() {
+  const repo = process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india';
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) return postingOnFromWorkflow({ ok: false, error: 'GITHUB_TOKEN not set' });
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${SOCIAL_WORKFLOW}`, {
+      headers: { Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' },
+    });
+    if (!res.ok) return postingOnFromWorkflow({ ok: false, error: `HTTP ${res.status}` });
+    const json = await res.json();
+    return postingOnFromWorkflow({ ok: true, state: json.state });
+  } catch (e) {
+    return postingOnFromWorkflow({ ok: false, error: e.message });
+  }
+}
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
@@ -47,39 +74,41 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
 
 const sb = createClient(SUPABASE_URL, SERVICE_KEY);
 
+// alert_test input (manual runs only): one TEST email through the same sender, then exit. No alert state is read or written.
+if (alertTestRequested(process.env)) {
+  const msg = alertTestMessage(new Date());
+  try {
+    const sent = await sendAlertChecked(msg.subject, msg.body);
+    console.log(sent ? '[alert-test] one TEST email sent through the alert sender; no alert state written.' : '[alert-test] test mode: nothing sent; no alert state written.');
+    process.exit(0);
+  } catch (e) {
+    console.error(`[alert-test] ${e.message}`);
+    process.exit(1);
+  }
+}
+
 const failures = [];
 
 // sendAlert moved verbatim to scripts/lib/alert.mjs (FP6.4) so the quota
 // guards reuse this exact sender.
 
-// ── Check 1: /news freshness (> 7 days = alert) ─────────────────────────────
-try {
-  const { data, error } = await sb
-    .from('news_articles')
-    .select('published_at')
-    .order('published_at', { ascending: false })
-    .limit(1)
-    .single();
-  if (error) throw error;
-  const ageDays = (Date.now() - new Date(data.published_at).getTime()) / 86_400_000;
-  console.log(`[1] /news freshness: last article ${ageDays.toFixed(1)} days ago`);
-  if (ageDays > 7) {
-    failures.push('news-stale');
-    await sendAlert(
-      '⚠️ BOI Health Alert — /news stale',
-      `Last news article published ${ageDays.toFixed(1)} days ago.\n\nThreshold: 7 days.\n\nCheck /admin/pending for approved drafts waiting to publish.`
-    );
-  }
-} catch (e) {
-  console.error('[1] news freshness check failed:', e.message);
-  failures.push('news-check-error');
-  await sendAlert(
-    '🔥 [BOI INFRA FAILURE] — /news freshness check crashed',
-    `Check 1 itself failed to run (this is not a normal staleness alert): ${e.message}\n\nThe health check's own query broke — Supabase error, schema drift, or similar. The real /news freshness state is unknown until this is fixed. Investigate scripts/health-check.mjs Check 1 directly.`
-  );
-}
+// ── Check 1: /news freshness (owner target: alarm after 3 days without any) ──
+// Read through the shared helper: one mail per cause, and the cost-guard mail when the job is paused.
+const newsFresh = await freshnessCheck({
+  read: async () => {
+    const { data, error } = await sb.from('news_articles').select('published_at').not('published_at', 'is', null)
+      .order('published_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.published_at ?? null;
+  },
+  maxAge: NEWS_MAX_DAYS, unitMs: 86_400_000,
+});
+await freshnessAlarm('news', newsFresh, {
+  label: '/news', threshold: { text: `${NEWS_MAX_DAYS} days`, unit: 'days' }, subject: 'stale', pausedWorkflow: 'radar.yml',
+  body: (r) => `Newest article is ${r.state === 'empty' ? 'missing (no articles)' : `${r.age.toFixed(1)} days old`}.\n\nThreshold: ${NEWS_MAX_DAYS} days (news daily when there is real news).`,
+});
 
-// ── Check 2: /guides freshness -- the page /blog now serves (> 14 days = alert) ──
+// ── Check 2: /guides freshness -- the page /blog now serves (owner target: alarm after 9 days) ──
 // Issue #180 (2026-09-24): this used to read blog_posts with .single(). /blog
 // has 308-redirected to /guides since the 2026-08-09 Nav & Content Overhaul
 // (next.config.mjs), and blog_posts was hard-deleted to 0 rows on 2026-09-21
@@ -87,7 +116,7 @@ try {
 // single JSON object", so Check 2 crashed daily from 2026-09-22. It now reads
 // the table /guides actually renders from, uses .maybeSingle(), and treats
 // "no rows at all" as an explicit staleness alert rather than a crash.
-// 14 days = two missed runs of the weekly guide pipeline
+// 9 days = one missed weekly guide run plus a margin (owner target, 25 Dec 2026)
 // (generate-guide-weekly.yml, Thursdays).
 try {
   const { data, error } = await sb
@@ -101,20 +130,24 @@ try {
   if (!data) {
     console.log('[2] /guides (/blog) freshness: NO published guides at all');
     failures.push('guides-stale');
-    await sendAlert(
+    await causeAlert(sb, 'guides-stale', true, {
+      onFiring: () => sendAlertChecked(
       '⚠️ BOI Health Alert — /guides has no published guides',
       `The guides table returned zero published rows. /blog redirects to /guides, so both pages are empty.\n\nCheck generate-guide-weekly.yml and the guides table directly.`
-    );
+      ),
+      onCleared: () => sendAlertChecked('✅ BOI Health — /guides has published guides again', 'Published guides are back. The empty-/guides alert is cleared.'),
+    });
   } else {
     const ageDays = (Date.now() - new Date(data.published_at).getTime()) / 86_400_000;
     console.log(`[2] /guides (/blog) freshness: last guide ${ageDays.toFixed(1)} days ago (${data.slug})`);
-    if (ageDays > 14) {
-      failures.push('guides-stale');
-      await sendAlert(
+    await causeAlert(sb, 'guides-stale', ageDays > GUIDE_MAX_DAYS, {
+      onFiring: () => sendAlertChecked(
         '⚠️ BOI Health Alert — /guides stale',
-        `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}).\n\nThreshold: 14 days (two missed weekly guide runs). /blog redirects here.\n\nCheck generate-guide-weekly.yml runs and /admin/pending for guide-format drafts.`
-      );
-    }
+        `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}).\n\nThreshold: ${GUIDE_MAX_DAYS} days (one guide a week). /blog redirects here.\n\nCheck generate-guide-weekly.yml runs and /admin/pending for guide-format drafts.`
+      ),
+      onCleared: () => sendAlertChecked('✅ BOI Health — /guides is current again', `Last guide published ${ageDays.toFixed(1)} days ago (${data.slug}). The ${GUIDE_MAX_DAYS}-day threshold is met again.`),
+    });
+    if (ageDays > GUIDE_MAX_DAYS) failures.push('guides-stale');
   }
 } catch (e) {
   console.error('[2] guides freshness check failed:', e.message);
@@ -123,6 +156,117 @@ try {
     '🔥 [BOI INFRA FAILURE] — /guides freshness check crashed',
     `Check 2 itself failed to run (this is not a normal staleness alert): ${e.message}\n\nThe health check's own query broke — Supabase error, schema drift, or similar. The real /guides freshness state is unknown until this is fixed. Investigate scripts/health-check.mjs Check 2 directly.`
   );
+}
+
+// ── Checks 2a and 2b: reviews (newest published review > 10 days) and store prices (newest scrape > 30 hours) ──
+// One single-row read each per nightly run. A failed read is reported as unknown (infra email, alert state
+// left as it was); it is never reported as fine (G14). Stale or empty fires the cause alert once, then clears once.
+async function freshnessAlarm(name, r, { label, threshold, subject, body, pausedWorkflow }) {
+  if (r.state === 'unknown') {
+    console.error(`[${name}] freshness check failed: ${r.error ?? 'value is not a date'}`);
+    failures.push(`${name}-check-error`);
+    await sendAlert(
+      `🔥 [BOI INFRA FAILURE] — ${label} freshness check crashed`,
+      `The ${label} freshness read failed (this is not a normal staleness alert): ${r.error ?? 'the newest value is not a date'}\n\nThe ${label} freshness state is unknown until this is fixed. Investigate scripts/health-check.mjs.`
+    );
+    return;
+  }
+  const firing = r.state === 'stale' || r.state === 'empty';
+  console.log(`[${name}] ${label} freshness: ${r.state}${r.age == null ? '' : `, newest ${r.age.toFixed(1)} ${threshold.unit} old`}`);
+  // The cost guard's pause is asked only when the value is late and the job has one (then no cause mail goes).
+  const paused = firing && pausedWorkflow
+    ? await pauseStateOf({ workflow: pausedWorkflow, repo: process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india', token: process.env.GITHUB_TOKEN })
+    : null;
+  const plan = alarmPlan({ firing, paused });
+  await causeAlert(sb, `${name}-stale`, firing, {
+    onFiring: () => plan === 'paused'
+      ? sendAlertChecked(`⚠️ BOI Health Alert — ${label}: cost guard paused collection`, `${label} is late because the cost guard has paused collection. This is not a pipeline fault; no cause mail is sent while the pause lasts.`)
+      : sendAlertChecked(`⚠️ BOI Health Alert — ${label} ${subject}`, body(r)),
+    onCleared: () => sendAlertChecked(`✅ BOI Health — ${label} is current again`, `The ${label} freshness limit (${threshold.text}) is met again.`),
+  });
+  if (firing) failures.push(`${name}-stale`);
+}
+
+const reviewsFresh = await freshnessCheck({
+  read: async () => {
+    const { data, error } = await sb.from('reviews').select('published_at').not('published_at', 'is', null)
+      .order('published_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.published_at ?? null;
+  },
+  maxAge: REVIEW_MAX_DAYS, unitMs: 86_400_000,
+});
+await freshnessAlarm('reviews', reviewsFresh, {
+  label: 'reviews', threshold: { text: '10 days', unit: 'days' }, subject: 'reviews stale',
+  body: (r) => `Newest published review is ${r.state === 'empty' ? 'missing (no published reviews)' : `${r.age.toFixed(1)} days old`}.\n\nThreshold: ${REVIEW_MAX_DAYS} days.\n\nCheck the review pipeline and /admin/pending.`,
+});
+
+const pricesFresh = await freshnessCheck({
+  read: async () => {
+    const { data, error } = await sb.from('store_prices').select('scraped_at')
+      .order('scraped_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.scraped_at ?? null;
+  },
+  maxAge: PRICE_MAX_HOURS, unitMs: 3_600_000,
+});
+await freshnessAlarm('prices', pricesFresh, {
+  label: 'store prices', threshold: { text: '30 hours', unit: 'hours' }, subject: 'prices stale',
+  body: (r) => `Newest store price check is ${r.state === 'empty' ? 'missing (no store prices)' : `${r.age.toFixed(1)} hours old`}.\n\nThreshold: ${PRICE_MAX_HOURS} hours (the price job runs daily).\n\nCheck the price job runs.`,
+});
+
+// ── Check 2c: new sets and list prices (owner target: alarm after 9 days) ──
+const newSetsFresh = await freshnessCheck({
+  read: async () => {
+    // sets has created_at (no published_at in any migration): the newest set added.
+    const { data, error } = await sb.from('sets').select('created_at').not('created_at', 'is', null)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.created_at ?? null;
+  },
+  maxAge: NEW_SETS_MAX_DAYS, unitMs: 86_400_000,
+});
+await freshnessAlarm('new-sets', newSetsFresh, {
+  label: 'new sets', threshold: { text: `${NEW_SETS_MAX_DAYS} days`, unit: 'days' }, subject: 'stale',
+  body: (r) => `Newest set added is ${r.state === 'empty' ? 'missing' : `${r.age.toFixed(1)} days old`}.\n\nThreshold: ${NEW_SETS_MAX_DAYS} days.`,
+});
+
+// ── Check 2d: priced rows older than the site's own bound (48 hours, src/lib/price-freshness.ts PRICE_BOUND_HOURS), as a share ──
+// Counted on enabled shops only (a switched-off shop must not keep this alarm on). Owner target: one mail above 10 percent.
+// An unknown count is a failed check: it is reported as an infra failure and the alarm state is left as it was.
+const PRICED_ROW_BOUND_HOURS = 48; // = PRICE_BOUND_HOURS in src/lib/price-freshness.ts (a test checks the two are equal)
+{
+  let share;
+  try {
+    const enabledRes = await sb.from('stores').select('id').eq('display_enabled', true);
+    if (enabledRes.error) throw new Error(enabledRes.error.message);
+    const enabledIds = (enabledRes.data ?? []).map((r) => r.id);
+    if (enabledIds.length === 0) throw new Error('no enabled stores read');
+    const cutoff = new Date(Date.now() - PRICED_ROW_BOUND_HOURS * 3_600_000).toISOString();
+    const base = () => sb.from('store_prices').select('set_id', { count: 'exact', head: true }).not('price_inr', 'is', null).in('store_id', enabledIds);
+    const total = await base();
+    const stale = await base().lt('scraped_at', cutoff);
+    if (total.error || stale.error) throw new Error((total.error ?? stale.error).message);
+    share = priceShareVerdict({ stale: stale.count, total: total.count });
+  } catch (e) {
+    share = { state: 'unknown', share: null, error: e.message };
+  }
+  if (share.state === 'unknown') {
+    console.error(`[2d] priced-row share check failed: ${share.error ?? 'count is not a number'}`);
+    failures.push('priced-share-check-error');
+    await sendAlert(
+      '🔥 [BOI INFRA FAILURE] — priced-row share check crashed',
+      `The priced-row share read failed (this is not a normal staleness alert): ${share.error ?? 'the count is not a number'}\n\nThe state is left as it was until this is fixed.`,
+    );
+  } else {
+    console.log(`[2d] priced rows older than ${PRICED_ROW_BOUND_HOURS} hours (enabled shops): ${share.state} (${(share.share * 100).toFixed(1)} percent)`);
+    await causeAlert(sb, 'priced-share-stale', share.state === 'over', {
+      onFiring: () => sendAlertChecked('⚠️ BOI Health Alert — more than 10 percent of price rows are past the limit',
+        `Share of priced rows older than ${PRICED_ROW_BOUND_HOURS} hours (enabled shops): ${(share.share * 100).toFixed(1)} percent.\n\nThreshold: 10 percent. Check the price job.`),
+      onCleared: () => sendAlertChecked('✅ BOI Health — price rows are current again', 'The share of priced rows past the limit is back under 10 percent.'),
+    });
+    if (share.state === 'over') failures.push('priced-share-stale');
+  }
 }
 
 // ── Check 3: RADAR pipeline (> 25 hours = alert) ────────────────────────────
@@ -138,10 +282,23 @@ try {
   console.log(`[3] RADAR pipeline: last signal ${ageHours.toFixed(1)}h ago`);
   if (ageHours > 25) {
     failures.push('radar-stale');
-    await sendAlert(
-      '⚠️ BOI Health Alert — RADAR pipeline stale',
-      `Last raw_signal fetched ${ageHours.toFixed(1)} hours ago.\n\nThreshold: 25 hours.\n\nCheck GitHub Actions → radar.yml for failures.`
-    );
+    // Same first line about the cost guard; the reason is unknown when GitHub cannot be read.
+    const paused = await pauseStateOf({
+      workflow: 'radar.yml',
+      repo: process.env.GITHUB_REPOSITORY ?? 'bricksofindia007/bricks-of-india',
+      token: process.env.GITHUB_TOKEN,
+    });
+    const mail = radarStaleMail({ ageHours, paused, threshold: 25 });
+    const now = Date.now();
+    if (paused === true && !guardMailDue(healthState, now)) {
+      console.log('[3] RADAR late because of the cost guard: mail already sent within 3 days, not sent again');
+    } else {
+      await sendAlert(mail.subject, mail.body);
+      if (paused === true) {
+        healthState.radarGuardMailAt = new Date(now).toISOString();
+        writeGuardState(HEALTH_STATE_FILE, healthState);
+      }
+    }
   }
 } catch (e) {
   console.error('[3] RADAR pipeline check failed:', e.message);
@@ -222,8 +379,10 @@ try {
   );
 }
 
-// Weekly social run (Mondays 12:00 IST) plus one day of margin, in hours. Used by Checks 6 and 6c.
+// Weekly social run (Mondays 09:10 IST) plus one day of margin, in hours. Used by Checks 6 and 6c.
 const SOCIAL_ATTEMPT_MAX_HOURS = 7 * 24 + 24;
+// Order 1580: facts for the social alerts, filled in by Checks 6, 6c and 9, sent once per cause before Check 10.
+const social = { ig: null, yt: null, workflow: null, postingOn: true };
 
 // ── Check 6: Instagram heartbeat ─────────────────────────────────────────────
 // Replaces the old hardcoded-expiry-date check (removed 2026-07-26 -- it never
@@ -231,9 +390,9 @@ const SOCIAL_ATTEMPT_MAX_HOURS = 7 * 24 + 24;
 // "expiring soon" alert every single day forever, regardless of actual token
 // state). Reads the same social_automation_heartbeat table Check 6c already
 // uses for YouTube -- real success/failure signal instead of a guessed date.
-// Primary alert  (192h): last_attempt_at stale -> workflow itself hasn't run. The workflow runs weekly, Mondays 12:00 IST
+// Primary alert  (192h): last_attempt_at stale -> workflow itself hasn't run. The workflow runs weekly, Mondays 09:10 IST
 // (social-automation.yml), so the limit is one week plus one day.
-// Secondary alert (120h): last_success_at stale -> workflow runs but IG never succeeds.
+// Secondary alert (SOCIAL_SUCCESS_MAX_HOURS, 192h): last_success_at stale -> workflow runs but IG never succeeds.
 // Widened from 72h to 120h 2026-07-26: live posted_sets history showed real,
 // non-failure gaps up to 71.9h between eligible sets (the ~7-of-17-days gate),
 // putting 72h at risk of the same false-positive shape Check 4 had. 120h gives
@@ -256,21 +415,19 @@ try {
   } else {
     const igAttemptAge = (Date.now() - new Date(igHb.last_attempt_at).getTime()) / 3_600_000;
     console.log(`[6] Instagram heartbeat: last attempt ${igAttemptAge.toFixed(1)}h ago`);
+    // Order 1580: the social alerts are recorded here and sent once per cause, after all checks (scripts/lib/social-alerts.mjs).
+    social.ig = {
+      neverRan: false,
+      attemptAgeH: igAttemptAge,
+      successAgeH: igHb.last_success_at ? (Date.now() - new Date(igHb.last_success_at).getTime()) / 3_600_000 : null,
+    };
     if (igAttemptAge > SOCIAL_ATTEMPT_MAX_HOURS) {
       failures.push('ig-heartbeat-stale');
-      await sendAlert(
-        '⚠️ BOI Health Alert — Instagram pipeline not attempting',
-        `social-automation.yml last ran ${igAttemptAge.toFixed(1)} hours ago.\n\nThreshold: 192 hours (runs weekly, Mondays at 12:00 IST, with one day of margin).\n\nCheck GitHub Actions → social-automation.yml for failures or missed triggers.`
-      );
     } else if (igHb.last_success_at) {
-      const igSuccessAge = (Date.now() - new Date(igHb.last_success_at).getTime()) / 3_600_000;
+      const igSuccessAge = social.ig.successAgeH;
       console.log(`[6] Instagram heartbeat: last success ${igSuccessAge.toFixed(1)}h ago`);
-      if (igSuccessAge > 120) {
+      if (igSuccessAge > SOCIAL_SUCCESS_MAX_HOURS) {
         failures.push('ig-heartbeat-no-success');
-        await sendAlert(
-          '⚠️ BOI Health Alert — Instagram not posting',
-          `Pipeline is running (last attempt ${igAttemptAge.toFixed(1)}h ago) but last successful Instagram post was ${igSuccessAge.toFixed(1)} hours ago.\n\nThreshold: 120 hours.\n\nLikely causes: token expiry/invalidation, no eligible sets, or post error. Check social-automation.yml logs.`
-        );
       }
     } else {
       console.log('[6] Instagram heartbeat: pipeline running but no successful post yet');
@@ -339,8 +496,8 @@ try {
 }
 
 // ── Check 6c: YouTube heartbeat ──────────────────────────────────────────────
-// Primary alert  (192h): last_attempt_at stale → workflow itself hasn't run. Weekly run (Mondays 12:00 IST), one week plus one day.
-// Secondary alert (120h): last_success_at stale → workflow runs but YouTube never succeeds.
+// Primary alert  (192h): last_attempt_at stale → workflow itself hasn't run. Weekly run (Mondays 09:10 IST), one week plus one day.
+// Secondary alert (SOCIAL_SUCCESS_MAX_HOURS, 192h): last_success_at stale → workflow runs but YouTube never succeeds.
 // Widened from 72h to 120h 2026-07-26 -- same false-positive shape as Check 4
 // (shared eligibility-gated posting cadence with Instagram), see Check 6 note.
 try {
@@ -360,21 +517,19 @@ try {
   } else {
     const attemptAge = (Date.now() - new Date(hb.last_attempt_at).getTime()) / 3_600_000;
     console.log(`[6c] YouTube heartbeat: last attempt ${attemptAge.toFixed(1)}h ago`);
+    // Order 1580: recorded here, sent once per cause after all checks (scripts/lib/social-alerts.mjs).
+    social.yt = {
+      neverRan: false,
+      attemptAgeH: attemptAge,
+      successAgeH: hb.last_success_at ? (Date.now() - new Date(hb.last_success_at).getTime()) / 3_600_000 : null,
+    };
     if (attemptAge > SOCIAL_ATTEMPT_MAX_HOURS) {
       failures.push('yt-heartbeat-stale');
-      await sendAlert(
-        '⚠️ BOI Health Alert — YouTube pipeline not attempting',
-        `social-automation.yml last ran ${attemptAge.toFixed(1)} hours ago.\n\nThreshold: 192 hours (runs weekly, Mondays at 12:00 IST, with one day of margin).\n\nCheck GitHub Actions → social-automation.yml for failures or missed triggers.`
-      );
     } else if (hb.last_success_at) {
-      const successAge = (Date.now() - new Date(hb.last_success_at).getTime()) / 3_600_000;
+      const successAge = social.yt.successAgeH;
       console.log(`[6c] YouTube heartbeat: last success ${successAge.toFixed(1)}h ago`);
-      if (successAge > 120) {
+      if (successAge > SOCIAL_SUCCESS_MAX_HOURS) {
         failures.push('yt-heartbeat-no-success');
-        await sendAlert(
-          '⚠️ BOI Health Alert — YouTube not uploading',
-          `Pipeline is running (last attempt ${attemptAge.toFixed(1)}h ago) but last successful YouTube upload was ${successAge.toFixed(1)} hours ago.\n\nThreshold: 120 hours.\n\nLikely causes: token expiry, no eligible sets, or upload error. Check social-automation.yml logs.`
-        );
       }
     } else {
       // last_attempt_at fresh but last_success_at NULL — pipeline ran, never succeeded
@@ -456,15 +611,16 @@ try {
   if (error) throw error;
   const verdict = zeroArticleAlert(runRows?.[0] ?? null);
   console.log(`[9b] Latest generation run: ${verdict.reason}`);
-  if (verdict.alert) {
-    failures.push('zero-articles-run');
-    await sendAlert(
+  await causeAlert(sb, 'zero-articles-run', verdict.alert, {
+    onFiring: () => sendAlertChecked(
       '⚠️ BOI Health Alert — Generation run published no articles',
       `${verdict.reason}.
 
 Check GitHub Actions → generate-drafts.yml for the run and its gate results.`
-    );
-  }
+    ),
+    onCleared: () => sendAlertChecked('✅ BOI Health — generation runs publish again', `Latest generation run: ${verdict.reason}.`),
+  });
+  if (verdict.alert) failures.push('zero-articles-run');
 } catch (e) {
   console.error('[9b] zero-article check failed:', e.message);
   failures.push('zero-article-check-error');
@@ -489,7 +645,7 @@ try {
 
   const workflows = [
     { file: 'radar.yml',             label: 'RADAR pipeline',        maxAgeHours: 26 },
-    { file: 'social-automation.yml', label: 'Social automation',     maxAgeHours: 26 },
+    { file: 'social-automation.yml', label: 'Social automation',     maxAgeHours: 192 }, // weekly, Mondays 09:10 IST: one week plus one day (same limit as Checks 6 and 6c)
     { file: 'scrape-prices.yml',     label: 'Price scraper',         maxAgeHours: 26 },
     { file: 'generate-drafts.yml',   label: 'Batch generator',       maxAgeHours: 26 },
     // Added 2026-07-26 -- previously absent despite being two of the more
@@ -504,28 +660,34 @@ try {
   ];
 
   for (const wf of workflows) {
+    // Only runs on main in which a job ran count (a run on another branch, or one where every job was skipped, does not).
     const res = await fetch(
-      `https://api.github.com/repos/${REPO}/actions/workflows/${wf.file}/runs?per_page=1`,
+      `https://api.github.com/repos/${REPO}/actions/workflows/${wf.file}/runs?branch=main&per_page=10`,
       { headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28' } }
     );
     if (!res.ok) { console.warn(`[9] ${wf.file}: API error ${res.status}`); continue; }
     const json = await res.json();
-    const lastRun = json.workflow_runs?.[0];
-    if (!lastRun) { console.log(`[9] ${wf.label}: no runs found`); continue; }
+    const picked = await lastRunWithJobs(json.workflow_runs ?? [], githubJobsOf(REPO, GITHUB_TOKEN));
+    const lastRun = picked?.run;
+    if (!lastRun) { console.log(`[9] ${wf.label}: no run on main with a job that ran`); continue; }
     const ageHours = (Date.now() - new Date(lastRun.created_at).getTime()) / 3_600_000;
     const status   = lastRun.conclusion ?? lastRun.status;
     console.log(`[9] ${wf.label}: last run ${ageHours.toFixed(1)}h ago (${status})`);
 
+    // Order 1580: the weekly social job's facts go to the grouped social alert (one email per cause), not to their own emails.
+    if (wf.file === SOCIAL_WORKFLOW) {
+      social.workflow = { conclusion: lastRun.conclusion, status, ageH: ageHours, createdAt: lastRun.created_at };
+    }
     if (lastRun.conclusion === 'failure') {
       failures.push(`cron-failed-${wf.file}`);
-      await sendAlert(
+      if (wf.file !== SOCIAL_WORKFLOW) await sendAlert(
         `⚠️ BOI Health Alert — ${wf.label} run failed`,
         `Workflow: ${wf.file}\nMost recent run failed ${ageHours.toFixed(1)} hours ago (${lastRun.created_at}).\n\nThis fires regardless of how recently it ran — a workflow running on schedule but failing every time previously produced no alert here. Check the run logs.`
       );
     }
     if (ageHours > wf.maxAgeHours) {
       failures.push(`cron-stale-${wf.file}`);
-      await sendAlert(
+      if (wf.file !== SOCIAL_WORKFLOW) await sendAlert(
         `⚠️ BOI Health Alert — ${wf.label} cron stale`,
         `Workflow: ${wf.file}\nLast run: ${ageHours.toFixed(1)} hours ago (${lastRun.created_at})\nStatus: ${status}\n\nThreshold: ${wf.maxAgeHours} hours.\n\nCheck GitHub Actions for failures.`
       );
@@ -538,6 +700,28 @@ try {
     '🔥 [BOI INFRA FAILURE] — Cron timestamp check crashed',
     `Check 9 itself failed to run (this is not a normal cron-stale alert): ${e.message}\n\nLikely GITHUB_TOKEN missing or the GitHub API call failing — not a workflow being stale, the check itself broke. Investigate scripts/health-check.mjs Check 9 directly.`
   );
+}
+
+// ── Social alerts: one email per cause (order 1580, alert standard rules 6 and 7; order 1600 item 2) ──
+// A real failure always emails. A register row only changes the decision by the state-change rule (alertDecision).
+// The last-sent state is not stored anywhere yet (no alert-state table exists), so it is empty here.
+{
+  let register = [];
+  try {
+    register = JSON.parse(readFileSync(join(__dirname, '../config/known-issues.json'), 'utf-8')).issues ?? [];
+  } catch (e) {
+    console.warn('[social] known-issues register unreadable; sending every social cause:', e.message);
+  }
+  const lastSent = {};
+  social.postingOn = await readSocialPostingOn();
+  console.log(`[social] posting ${social.postingOn ? 'on' : 'on hold (weekly workflow is not active): no social alert is emailed'}`);
+  for (const c of socialCauses(social)) {
+    const d = alertDecision(c, register, lastSent);
+    console.log(`[social] ${c.key}: ${d.emit ? 'EMAIL' : 'not emailed'} (${d.reason})`);
+    if (!d.emit) continue;
+    failures.push(`social-${c.key}`);
+    await sendAlert(c.subject, c.body);
+  }
 }
 
 // ── Check 10: Sets with zero store coverage (log weekly, no alert) ────────────
@@ -638,8 +822,19 @@ try {
     // reading, not a bug.
     const pe = est.projectedEgressGB;
     const egressLevel = pe >= LIMITS.egress.blockGb ? 'critical' : pe >= LIMITS.egress.alertGb ? 'warning' : null;
-    if (egressLevel) {
-      failures.push(`egress-${egressLevel}`);
+    if (egressLevel) failures.push(`egress-${egressLevel}`);
+    // Order 1941 item 4: the email is sent only when the band changes (state in public.alert_state, key 'egress').
+    // A read or write error throws, and the catch below reports it as capacity-estimate-error.
+    const { data: egressRow, error: egressReadErr } = await sb
+      .from('alert_state').select('band').eq('key', 'egress').maybeSingle();
+    if (egressReadErr) throw egressReadErr;
+    const egressDecision = egressAlertDecision(egressLevel, egressRow?.band ?? null);
+    const { error: egressWriteErr } = await sb.from('alert_state').upsert({
+      key: 'egress', band: egressDecision.nextState, updated_at: new Date().toISOString(),
+    });
+    if (egressWriteErr) throw egressWriteErr;
+    console.log(`[11b] egress alert: ${egressDecision.reason}${egressDecision.emit ? ' -- emailing' : ' -- no email'}`);
+    if (egressDecision.emit) {
       await sendAlert(
         `${egressLevel === 'critical' ? '🚨' : '⚠️'} BOI Health Alert — Supabase egress projected ${gb(pe)} GB (${egressLevel === 'critical' ? `>= ${LIMITS.egress.blockGb} GB guard: non-essential readers paused` : `>= ${LIMITS.egress.alertGb} GB alert line`})`,
         `Projected egress at cycle end is ~${gb(pe)} GB of the ${EGRESS_QUOTA_GB} GB Free-plan quota.\n\n${line}\n\nThe grace period is already used: going over stops the project serving. Confirm on the Supabase usage page, then cut API request volume (set-page renders, batch writers, CI builds -- see the 2026-09-26 capacity entry in BOI_MASTER_TRACKER.md).`

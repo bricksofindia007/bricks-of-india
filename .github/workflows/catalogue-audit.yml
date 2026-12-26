@@ -52,39 +52,62 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npx tsx scripts/catalogue-audit.ts
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run catalogue audit" <<'QUIET'
+          npx tsx scripts/catalogue-audit.ts
+          QUIET
 
       - name: Check live search endpoint
         id: search-check
+        env:
+          BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
         run: |
-          RESULT=$(curl -s "https://bricksofindia.com/api/sets/search?q=Concorde")
-          COUNT=$(echo "$RESULT" | node -e "let d=''; process.stdin.on('data',c=>d+=c).on('end',()=>{ try { const j=JSON.parse(d); console.log(j.total??0); } catch(e) { console.log(0); } })")
-          echo "Search for Concorde: $COUNT results"
-          if [ "$COUNT" -eq "0" ]; then
-            echo "FAIL: /api/sets/search?q=Concorde returned 0 results"
-            exit 1
-          fi
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check live search endpoint" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/ci/catalogue-search-check.sh" "https://bricksofindia.com/api/sets/search?q=Concorde"
+          QUIET
 
       - name: Check /compare page renders sets (no 'Nothing found')
         id: compare-check
+        env:
+          BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
         run: |
-          HTML=$(curl -s "https://bricksofindia.com/compare?q=Technic")
-          if echo "$HTML" | grep -qi "NOTHING FOUND\|NO SETS TRACKED"; then
-            echo "FAIL: /compare?q=Technic shows empty state"
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check /compare page renders sets (no 'Nothing found')" <<'QUIET'
+          F=$(mktemp)
+          CODE=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o "$F" -w '%{http_code}' --max-time 30 "https://bricksofindia.com/compare?q=Technic") || true
+          case "$CODE" in
+            200) ;;
+            000|"") echo "UNVERIFIED: /compare?q=Technic could not be reached from the runner"; exit 1 ;;
+            403) echo "UNVERIFIED: /compare?q=Technic returned HTTP 403 to the runner (not an answer from the site)"; exit 1 ;;
+            *) echo "FAIL: /compare?q=Technic returned HTTP $CODE, expected 200"; exit 1 ;;
+          esac
+          if grep -qi "NOTHING FOUND\|NO SETS TRACKED" "$F"; then            echo "FAIL: /compare?q=Technic shows empty state"
             exit 1
           fi
           echo "PASS: /compare?q=Technic renders sets"
+          QUIET
 
       - name: Check Star Wars theme page (>=20 sets)
         id: starwars-check
+        env:
+          BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
         run: |
-          HTML=$(curl -s "https://bricksofindia.com/themes/star-wars")
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check Star Wars theme page (>=20 sets)" <<'QUIET'
+          F=$(mktemp)
+          CODE=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o "$F" -w '%{http_code}' --max-time 30 "https://bricksofindia.com/themes/star-wars") || true
+          case "$CODE" in
+            200) ;;
+            000|"") echo "UNVERIFIED: /themes/star-wars could not be reached from the runner"; exit 1 ;;
+            403) echo "UNVERIFIED: /themes/star-wars returned HTTP 403 to the runner (not an answer from the site)"; exit 1 ;;
+            *) echo "FAIL: /themes/star-wars returned HTTP $CODE, expected 200"; exit 1 ;;
+          esac
+          HTML=$(cat "$F")
           COUNT=$(echo "$HTML" | grep -oE "[0-9]+ sets found" | grep -oE "[0-9]+" | head -1)
           echo "Star Wars theme page: ${COUNT:-unknown} sets"
           if [ -z "$COUNT" ] || [ "$COUNT" -lt "20" ]; then
             echo "FAIL: Star Wars theme page shows fewer than 20 sets (got: ${COUNT:-0})"
             exit 1
           fi
+          QUIET
 
       # mrp_only is set by scripts/catalogue-audit.ts (defaults to 'false', only
       # flips to 'true' if lego_mrp_inr coverage is the *sole* DB-check failure).
@@ -100,6 +123,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Dedupe MRP-coverage-gap issue" <<'QUIET'
           EXISTING=$(gh issue list --state open --search "MRP-coverage gap in:title" --json number --jq '.[0].number')
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "Still failing as of $(date -u +%Y-%m-%dT%H:%M:%SZ)."
@@ -108,6 +132,7 @@ jobs:
               --body "One or more actively-listed sets (Toycra and/or MyBrickHouse, active or not) are missing lego_mrp_inr — rule is 100% coverage, no percentage threshold. See the run log (step: Run catalogue audit) for the exact list of set numbers. Run ${{ github.run_id }}." \
               --label "catalogue-audit-failed"
           fi
+          QUIET
 
       - name: Open issue on failure
         if: >-
@@ -142,3 +167,10 @@ jobs:
               ].join('\n'),
               labels: ['catalogue-audit-failed'],
             });
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

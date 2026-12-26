@@ -1,4 +1,6 @@
+import { must, mustOne } from '@/lib/read-result';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
+import { visitorPictureSrcs, HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import Link from 'next/link';
 import { rebrickableResized } from '@/lib/set-image';
 import { AFFILIATE_NOTE } from '@/lib/affiliate-disclosure';
@@ -6,6 +8,8 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { notFound } from 'next/navigation';
 import { supabaseRead as supabase } from '@/lib/supabase';
+import { storedCache } from '@/lib/no-storage-render';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
 import { formatDate, readingTime, whatsappShareUrl, twitterShareUrl, socialCardImage } from '@/lib/utils';
@@ -26,15 +30,24 @@ export const revalidate = 86400;
 
 interface Props { params: Promise<{ slug: string }> }
 
+// The post and its related posts: one copy per address for 24 hours (cleared when the post is published or edited). A missing
+// post is kept in this Worker's memory only.
+const loadBlogPost = storedCache(async (slug: string) => {
+  const post = mustOne(await supabase.from('blog_posts').select('*').eq('slug', slug).neq('category', 'Opinion').single());
+  if (!post) return { post: null, related: [] as any[] };
+  const related = must(await supabase.from('blog_posts').select('*').eq('category', post.category).neq('slug', slug).limit(3));
+  return { post, related: related ?? [] };
+}, ['blog_post'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v.post ? ARTICLE_COPY_SECONDS : 0));
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
-  const { data: post } = await supabase.from('blog_posts').select('*').eq('slug', params.slug).neq('category', 'Opinion').single();
+  const { post } = await loadBlogPost(params.slug);
   if (!post) return { title: 'Post Not Found' };
   return buildMetadata({
     title: post.seo_title || post.title,
     description: post.seo_description || post.excerpt,
     path: `/blog/${params.slug}`,
-    image: socialCardImage(post.hero_image),
+    image: socialCardImage(post.hero_image, HERO_FALLBACK_PICTURE),
     ogTitle: post.title,
     ogDescription: post.excerpt,
     ogType: 'article',
@@ -43,14 +56,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function BlogPostPage(props: Props) {
   const params = await props.params;
-  const { data: post } = await supabase.from('blog_posts').select('*').eq('slug', params.slug).neq('category', 'Opinion').single();
+  const { post, related } = await loadBlogPost(params.slug);
   if (!post) notFound();
   const cleanContent = post.content
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^THE [A-Z\s]+$/gm, '')
     .trim();
-
-  const { data: related } = await supabase.from('blog_posts').select('*').eq('category', post.category).neq('slug', params.slug).limit(3);
 
   const shareUrl = `https://bricksofindia.com/blog/${params.slug}`;
   const waText = `${post.title} — via Bricks of India. Use code ABHINAV12 for 12% off full-price sets at Toycra!`;
@@ -74,7 +85,7 @@ export default async function BlogPostPage(props: Props) {
           <ImageWithFallback
             // LCP (round 2, 2 Oct): Rebrickable's 1000x800 resize first (the Brick Rush hero original is 3.8 MB,
             // 24 s LCP on mobile); the original, then the local fallback, if the resize 404s. Eager + high priority.
-            srcs={[post.hero_image && rebrickableResized(post.hero_image, '1000x800'), post.hero_image, '/fallback-hero.png'].filter(Boolean) as string[]}
+            srcs={visitorPictureSrcs([post.hero_image && rebrickableResized(post.hero_image, '1000x800'), post.hero_image, HERO_FALLBACK_PICTURE])}
             priority
             alt={post.title}
             fill
@@ -90,7 +101,7 @@ export default async function BlogPostPage(props: Props) {
           <span className="text-gray-400 text-sm">{readingTime(post.content)}</span>
         </div>
 
-        <h1 className="font-heading text-dark text-5xl md:text-6xl mb-3">{post.title}</h1>
+        <h1 className="font-heading text-dark text-5xl mb-3">{post.title}</h1>
         <Byline publishedAt={post.published_at} updatedAt={post.updated_at} />
         <div className="prose prose-gray max-w-none font-body leading-relaxed text-gray-700 mb-8 prose-p:mb-5 prose-p:leading-relaxed prose-headings:mt-8 prose-headings:mb-3 prose-h2:text-2xl prose-h3:text-xl">
           <ArticleMarkdown>{cleanContent}</ArticleMarkdown>
@@ -108,7 +119,7 @@ export default async function BlogPostPage(props: Props) {
 
         {/* FAQ — always minimum 5 */}
         <div className="mt-10">
-          <h2 className="font-heading text-dark text-3xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
+          <h2 className="font-heading text-dark text-3xl mb-4">Frequently asked questions</h2>
           <div className="space-y-3">
             {(() => { const faqs = [
               { q: 'Where is the cheapest place to buy LEGO in India?', a: `It depends on the set — each set page compares prices at Toycra and LEGO.in (we check prices daily). ${AFFILIATE_NOTE} Amazon India and Flipkart also sell LEGO.` },
@@ -127,7 +138,7 @@ export default async function BlogPostPage(props: Props) {
 
         {related && related.length > 0 && (
           <div className="mt-10">
-            <h2 className="font-heading text-dark text-3xl mb-4">MORE GUIDES</h2>
+            <h2 className="font-heading text-dark text-3xl mb-4">More guides</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {related.map((p: any) => <ArticleCard key={p.id} article={p} type="blog" />)}
             </div>

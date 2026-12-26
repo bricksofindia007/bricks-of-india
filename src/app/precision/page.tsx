@@ -28,7 +28,7 @@ const ctaClassName =
 
 export default function PrecisionPage() {
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12 sm:py-16">
+    <div className="mx-auto max-w-2xl px-6 py-12 sm:py-16">
       <div className="flex items-center gap-4">
         <Image
           src={MASCOTS.both.celebrate}
@@ -38,10 +38,10 @@ export default function PrecisionPage() {
           className="shrink-0 rounded-xl"
           priority
         />
-        <p className="font-serif text-2xl font-extrabold leading-snug text-neutral-900 sm:text-3xl">
+        <h1 className="font-serif text-5xl font-semibold leading-snug text-neutral-900">
           Thank you — you've officially taken the first step towards severe
           financial irresponsibility.
-        </p>
+        </h1>
       </div>
       <div className="mt-6 flex items-center gap-4">
         <Image
@@ -51,19 +51,19 @@ export default function PrecisionPage() {
           height={120}
           className="shrink-0"
         />
-        <p className="max-w-lg text-[15px] leading-relaxed text-neutral-700">
+        <p className="max-w-lg text-base leading-relaxed text-neutral-700">
           While you wait, do yourself an enormous favour: <strong className="font-bold">subscribe on
           YouTube and follow on Instagram</strong>.
         </p>
       </div>
-      <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-neutral-700">
+      <p className="mt-4 max-w-lg text-base leading-relaxed text-neutral-700">
         No doctor on earth will tell you this, mostly because we didn't
         ask one. However, our own research which was verified by
         absolutely nobody, conclusively proves it cures boredom, improves
         your credit score besides several other benefits you definitely
         did not need.
       </p>
-      <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-neutral-700">
+      <p className="mt-4 max-w-lg text-base leading-relaxed text-neutral-700">
         Do it now, before your name's called and this moment of clarity
         passes forever.
       </p>
@@ -124,6 +124,6 @@ export default function PrecisionPage() {
         Good luck explaining to your family why you spent ₹30,000 on
         plastic bricks.
       </p>
-    </main>
+    </div>
   );
 }

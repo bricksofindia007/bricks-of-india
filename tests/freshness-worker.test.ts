@@ -159,7 +159,7 @@ describe('runFreshnessWatchdog', () => {
 
 describe('alertBody', () => {
   it('lists stale files and check errors by name and reason', () => {
-    const { subject, text } = alertBody({ checked: 2, stale: [{ file: 'a.yml', kind: 'stale', reason: 'old' }], errors: [{ file: 'b.yml', kind: 'error', reason: 'HTTP 500' }], ok: false }, 'o/r');
+    const { subject, text } = alertBody({ checked: 2, stale: [{ file: 'a.yml', kind: 'stale', reason: 'old' }], errors: [{ file: 'b.yml', kind: 'error', reason: 'HTTP 500' }], off: [], ok: false }, 'o/r');
     expect(subject).toBe('BOI Watchdog: 1 scheduled workflow(s) gone stale');
     expect(text).toContain('- a.yml: old');
     expect(text).toContain('- b.yml: HTTP 500');
@@ -172,8 +172,9 @@ describe('wiring', () => {
     expect(wrangler).toContain(`"${FRESHNESS_CRON}"`);
   });
   it('the watchlist matches the workflow it replaces (same files, same intervals)', () => {
-    const wf = readFileSync(join(root, '.github/workflows/workflow-freshness-watchdog.yml'), 'utf8');
-    const listed = [...wf.matchAll(/"([a-z0-9-]+\.yml)":\s+\[([^\]]+)\]/g)].map((m) => m[1]).sort();
+    // The list now lives in the module the workflow runs (scripts/ci/workflow-freshness.mjs).
+    const wf = readFileSync(join(root, 'scripts/ci/workflow-freshness.mjs'), 'utf8');
+    const listed = [...wf.matchAll(/['"]([a-z0-9-]+\.yml)['"]:\s+\[([^\]]+)\]/g)].map((m) => m[1]).sort();
     expect(Object.keys(WATCHLIST).sort()).toEqual(listed);
   });
   it('the scheduled handler routes the freshness cron to the watchdog', () => {

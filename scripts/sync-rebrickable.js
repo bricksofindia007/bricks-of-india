@@ -47,13 +47,18 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+// Every Rebrickable request (page and theme) waits for this pacer, set up in run(). Bursts of theme lookups
+// between pages were what triggered the 429s (run 42633246866, page 27).
+let pace = async () => {};
+
 /** Fetch with exponential backoff on 429. */
 async function fetchWithRetry(url, options = {}, retries = 3) {
   for (let attempt = 0; attempt <= retries; attempt++) {
+    await pace();
     const res = await fetch(url, options);
     if (res.status === 429) {
       const delay = 2000 * Math.pow(2, attempt); // 2 s, 4 s, 8 s
-      console.warn(`[RB] 429 rate limit — retry in ${delay}ms (attempt ${attempt + 1}/${retries})`);
+      console.warn(`[RB] 429 rate limit — retry in ${delay}ms (attempt ${attempt + 1}/${retries + 1})`);
       await sleep(delay);
       continue;
     }
@@ -115,15 +120,37 @@ async function upsertPage(results) {
       pieces:         set.num_parts,
       image_url:      set.set_img_url,
       rebrickable_id: set.set_num,
-      updated_at:     new Date().toISOString(),
+      updated_at:     new Date().toISOString(), // kept only for new or changed rows (see stampChangedRows below)
     });
   }
 
-  // One Supabase call per group: rows whose theme lookup failed are upserted WITHOUT the theme
-  // column, so an existing theme is never overwritten (a new row gets NULL, never "Unknown").
-  const known = rows.filter((r) => r.theme), unknown = rows.filter((r) => !r.theme).map(({ theme, ...r }) => r);
+  // Only a new or changed row gets updated_at (stampChangedRows). Stored rows are read first, in chunks, so the
+  // comparison is against what the database holds. A failed read ends this page as failed, never as a silent write.
+  const { stampChangedRows, chunkNumbers } = await import('./lib/set-change.mjs');
+  const existingByNumber = new Map();
+  for (const part of chunkNumbers(rows.map((r) => r.set_number))) {
+    const { data, error: readErr } = await supabase.from('sets')
+      .select('set_number, name, theme, year, pieces, image_url, rebrickable_id')
+      .in('set_number', part);
+    if (readErr) {
+      console.error(`  ✗ Could not read stored sets for the change check: ${readErr.message}`);
+      return { synced: 0, failed: results.length, deduped: results.length - rows.length };
+    }
+    for (const row of data ?? []) existingByNumber.set(row.set_number, row);
+  }
+  const stamped = stampChangedRows(rows, existingByNumber, new Date().toISOString());
+
+  // One Supabase call per group. Rows whose theme lookup failed are upserted WITHOUT the theme column, so an
+  // existing theme is never overwritten (a new row gets NULL, never "Unknown"). Rows with and without updated_at
+  // are separate calls, so a missing key in one row cannot reset updated_at on the unchanged rows.
+  const withTheme = stamped.filter((r) => r.theme);
+  const noTheme = stamped.filter((r) => !r.theme).map(({ theme, ...r }) => r);
+  const groups = [
+    withTheme.filter((r) => 'updated_at' in r), withTheme.filter((r) => !('updated_at' in r)),
+    noTheme.filter((r) => 'updated_at' in r), noTheme.filter((r) => !('updated_at' in r)),
+  ];
   let error = null;
-  for (const group of [known, unknown]) {
+  for (const group of groups) {
     if (!group.length) continue;
     const res = await supabase.from('sets').upsert(group, { onConflict: 'set_number', defaultToNull: false });
     if (res.error) { error = res.error; break; }
@@ -205,45 +232,31 @@ async function run() {
   console.log('🧱 Syncing LEGO sets from Rebrickable (full catalogue — no year filter, no page cap)');
   console.log(`   Started: ${new Date().toISOString()}\n`);
 
-  let synced = 0;
-  let failed = 0;
-  let deduped = 0;
-  let pageNum = 1;
-  let nextUrl = `${BASE_URL}/sets/?page_size=1000&ordering=-year`;
+  // Page loop lives in lib/rebrickable-pages.mjs: a page failure or an incomplete run throws (exit 1).
+  const { createPacer, paginateCatalogue } = await import('./lib/rebrickable-pages.mjs');
+  pace = createPacer(1100); // Rebrickable ~1 req/s free-tier limit, applied to every request
 
-  while (nextUrl) {
-    let data;
-    try {
-      const res = await fetchWithRetry(nextUrl, {
+  const totals = await paginateCatalogue({
+    firstUrl: `${BASE_URL}/sets/?page_size=1000&ordering=-year`,
+    fetchPage: async (url) => {
+      const res = await fetchWithRetry(url, {
         headers: { Authorization: `key ${REBRICKABLE_API_KEY}` },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
-    } catch (err) {
-      console.error(`[RB] Page ${pageNum} fetch failed: ${err.message} — stopping pagination`);
-      break;
-    }
-
-    const results = data?.results ?? [];
-    if (results.length === 0) break;
-
-    // Batch upsert entire page in one Supabase call
-    const result = await upsertPage(results);
-    synced  += result.synced;
-    failed  += result.failed;
-    deduped += result.deduped;
-
-    const elapsed = ((Date.now() - startTime) / 1000).toFixed(0);
-    console.log(
-      `  Page ${pageNum}: ${results.length} entries, ${result.synced} unique — ` +
-      `running total: ${synced} synced, ${deduped} deduped, ${failed} failed (${elapsed}s elapsed)`,
-    );
-
-    nextUrl = data.next ?? null;
-    pageNum++;
-
-    if (nextUrl) await sleep(1100); // Respect Rebrickable ~1 req/s free-tier limit
-  }
+      return res.json();
+    },
+    upsertPage, // one Supabase call per page
+    log: (pageNum, entries, result, running) => {
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(0);
+      console.log(
+        `  Page ${pageNum}: ${entries} entries, ${result.synced} unique — ` +
+        `running total: ${running.synced} synced, ${running.deduped} deduped, ${running.failed} failed (${elapsed}s elapsed)`,
+      );
+    },
+  });
+  const synced = totals.synced;
+  const failed = totals.failed;
+  const deduped = totals.deduped;
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
   console.log(`\n[SYNC] Complete — ${synced} unique rows upserted, ${deduped} deduped, ${failed} failed in ${elapsed}s`);

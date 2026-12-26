@@ -28,8 +28,8 @@ import { gate14Check, type Gate14Facts } from '../src/lib/gate14';
 
 dotenv.config({ path: '.env.local', quiet: true });
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, getSecret('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-const CACHE = process.env.GATE14_CACHE_DIR ?? 'C:/Users/bharg/boi-db-backups/gate14-cache';
-const OUT = process.env.GATE14_OUT ?? 'C:/Users/bharg/boi-db-backups/gate14';
+const CACHE = process.env.GATE14_CACHE_DIR ?? 'C:/BOI/40-db-backups/gate14-cache';
+const OUT = process.env.GATE14_OUT ?? 'C:/BOI/40-db-backups/gate14';
 fs.mkdirSync(CACHE, { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
 
 async function all<T>(q: (a: number, b: number) => any): Promise<T[]> {

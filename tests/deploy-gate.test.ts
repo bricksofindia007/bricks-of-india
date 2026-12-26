@@ -119,6 +119,33 @@ describe('evaluateGate: measurement rules', () => {
     code.diffFiles = ['docs/STATUS.md', 'src/app/sets/page.tsx'];
     expect(evaluateGate(code).failures.join(' ')).toMatch(/re-measure/);
   });
+
+  it('files under workflows, video and CI scripts, tests and the scheduler Worker do not ask for a repeat measurement', () => {
+    const t = base();
+    t.evidence = { ...goodEvidence(), measured_sha: MEASURED };
+    t.diffFiles = ['.github/workflows/brief.yml', 'scripts/video/notifier.py', 'scripts/ci/same-day-guard.mjs', 'tests/deploy-gate.test.ts', 'workers/boi-scheduler/src/dispatch.ts'];
+    expect(evaluateGate(t).failures.join(' ')).not.toMatch(/re-measure/);
+  });
+
+  it('files outside those paths still ask for a repeat measurement', () => {
+    const t = base();
+    t.evidence = { ...goodEvidence(), measured_sha: MEASURED };
+    t.diffFiles = ['.github/workflows/brief.yml', 'src/app/sets/page.tsx'];
+    expect(evaluateGate(t).failures.join(' ')).toMatch(/re-measure/);
+  });
+
+  it('exactly the two quota files are exempt; other files in scripts/lib and scripts/ still ask', () => {
+    const ok = base();
+    ok.evidence = { ...goodEvidence(), measured_sha: MEASURED };
+    ok.diffFiles = ['scripts/quota-gate.mjs', 'scripts/lib/quota-unreadable.mjs'];
+    expect(evaluateGate(ok).failures.join(' ')).not.toMatch(/re-measure/);
+    for (const f of ['scripts/lib/other-helper.mjs', 'scripts/quota-gate-old.mjs', 'scripts/release/measure-release.mjs', 'config/feature_flags.py', 'package.json']) {
+      const t = base();
+      t.evidence = { ...goodEvidence(), measured_sha: MEASURED };
+      t.diffFiles = [f];
+      expect(evaluateGate(t).failures.join(' ')).toMatch(/re-measure/);
+    }
+  });
 });
 
 describe('evaluateGate: emergency override', () => {
@@ -247,5 +274,44 @@ describe('counts become per-response records', () => {
   it('no counts gives no responses and no rate', () => {
     expect(responsesFromCounts(null)).toEqual([]);
     expect(errorRateFromResponses([])).toBeNull();
+  });
+});
+
+describe('evaluateGate: owner-approved direct release (D-2026-12-22-10)', () => {
+  it('passes with the checks green and a typed rollback version, with no measurement, and logs the release', () => {
+    const r = evaluateGate({ ...base(), evidence: null, directRelease: true });
+    expect(r.ok).toBe(true);
+    expect(r.overridden).toBe(false);
+    expect(r.log).toMatch(/OWNER-APPROVED DIRECT RELEASE/);
+    expect(r.log).toMatch(/rollback to 34faed19/);
+  });
+
+  it('skips only the measurement: a bad measurement does not block it', () => {
+    const bad = { ...goodEvidence(), cpu_median_ms: 999 };
+    expect(evaluateGate({ ...base(), evidence: bad, directRelease: true }).ok).toBe(true);
+  });
+
+  it('a required check that is not green still blocks it', () => {
+    const runs = green().map((r) => (r.name === 'snapshot-tests' ? { ...r, conclusion: 'failure' } : r));
+    const r = evaluateGate({ ...base(), checkRuns: runs, evidence: null, directRelease: true });
+    expect(r.ok).toBe(false);
+    expect(r.failures.join(' ')).toMatch(/snapshot-tests/);
+  });
+
+  it('a missing check still blocks it', () => {
+    const r = evaluateGate({ ...base(), checkRuns: green().slice(1), evidence: null, directRelease: true });
+    expect(r.ok).toBe(false);
+  });
+
+  it('no rollback version typed at dispatch blocks it', () => {
+    for (const rollbackTarget of ['', '   ']) {
+      const r = evaluateGate({ ...base(), rollbackTarget, evidence: null, directRelease: true });
+      expect(r.ok, JSON.stringify(rollbackTarget)).toBe(false);
+      expect(r.failures.join(' ')).toMatch(/rollback version not typed/);
+    }
+  });
+
+  it('without the reason, the measurement is still required (unchanged)', () => {
+    expect(evaluateGate({ ...base(), evidence: null, directRelease: false }).ok).toBe(false);
   });
 });

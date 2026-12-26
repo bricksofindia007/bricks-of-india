@@ -35,8 +35,8 @@
     },
     {
       "template": "/deals",
-      "requests": 5359,
-      "share": 0.041638
+      "requests": 5446,
+      "share": 0.042314
     },
     {
       "template": "/reviews",
@@ -137,11 +137,6 @@
       "template": "/lab/budget-calculator",
       "requests": 112,
       "share": 0.00087
-    },
-    {
-      "template": "/lab/deals",
-      "requests": 87,
-      "share": 0.000676
     },
     {
       "template": "/lab/price-drops",

@@ -1,0 +1,24 @@
+name: Backup grant check
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/ci/backup-grant-*.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  backup-grant:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+      - name: Check new tables against the backup grant rule
+        run: node scripts/ci/backup-grant-run.mjs "origin/${{ github.base_ref }}"

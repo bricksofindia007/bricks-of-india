@@ -1,5 +1,18 @@
+import { enabledStoreIds } from '@/lib/stores';
+import { keepEnabled } from '@/lib/store-filter';
+import { readPriceIndex } from '@/lib/price-index';
+import { changeCheckedCache, changeKey } from '@/lib/change-list';
+import { must, mustOne } from '@/lib/read-result';
+import { staticParamsForBuild, storedCache } from '@/lib/no-storage-render';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
+import { LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { canonicalSetSlugFor } from '@/lib/set-slug';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ReviewCard } from '@/components/content/ArticleCard';
+import { relatedFor, type RelatedCandidate } from '@/lib/related';
+import { loadReviewPrices } from '@/lib/review-prices';
+import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import { AFFILIATE_NOTE } from '@/lib/affiliate-disclosure';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -8,6 +21,7 @@ import { ArticleMarkdown } from '@/components/content/ArticleMarkdown';
 import { createServerClient, supabaseRead as supabase } from '@/lib/supabase';
 import { READ_REVALIDATE_SECONDS, bestInStock, badgeEligible } from '@/lib/price-freshness';
 import { formatDate, formatPrice, whatsappShareUrl, twitterShareUrl, socialCardImage } from '@/lib/utils';
+import { HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { MASCOTS } from '@/lib/brand';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { Byline } from '@/components/content/Byline';
@@ -16,11 +30,13 @@ import { buildReviewSchema } from '@/lib/schemas';
 import { getStores, storeLabels } from '@/lib/stores';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
 import { computeIndiaStatus, indiaStatusLine, RETIRED_IN_INDIA_DAYS, HUNT_IT_LINE } from '@/lib/india-status';
-import { getReviewDealTiers, type ReviewDealSummary } from '@/lib/price-summary';
+import { type ReviewDealSummary } from '@/lib/price-summary';
 import { waitDiscountLine } from '@/lib/verdict-notes';
+import { verdictBadge } from '@/lib/verdict-badge';
 import { PriceAsOfNote } from '@/components/content/PriceAsOfNote';
 import { hasTypedStorePrice } from '@/lib/price-as-of';
 import { isKnownMissingImage } from '@/lib/missing-images';
+import { FootRow } from '@/components/layout/FootRow';
 // Durable-cache guard (2026-07-02): Netlify's Next runtime persists rendered
 // pages ACROSS deploys when no revalidate is set — d25c73b deployed green but
 // served stale for hours. Hourly ISR caps staleness at 60 min, permanently.
@@ -36,31 +52,66 @@ export const revalidate = 86400;
 // reviews rows, no per-review traffic-ranking data to justify a bounded
 // static list (same reasoning as /sets/[slug]).
 export async function generateStaticParams() {
-  return [];
+  return staticParamsForBuild<{ slug: string }>([], { slug: 'no-storage-build-probe' });
 }
 
 interface Props { params: Promise<{ slug: string }> }
 
 // Stores come from the retailer registry (FP5.1, src/lib/stores.ts).
 
-// Verdict-driven badge — NOT rating-driven. A null rating (IMPORT ONLY: an
-// availability call, not a quality score) still needs a badge that reflects
-// what the review actually says. WAIT is deliberately neutral (no badge) —
-// it's neither a recommendation nor a rejection.
-function verdictBadge(verdict: string | null): { emoji: string; label: string; className: string } | null {
-  switch ((verdict || '').trim().toUpperCase()) {
-    case 'BUY NOW':      return { emoji: '👍', label: 'Recommended', className: 'bg-deal-green text-white' };
-    case 'AVOID':        return { emoji: '👎', label: 'Skip It',     className: 'bg-warning-orange text-white' };
-    case 'IMPORT ONLY':  return { emoji: '🌍', label: 'Import Only', className: 'bg-accent text-dark' };
-    case 'HUNT IT':      return { emoji: '🔎', label: 'Hunt It',     className: 'bg-primary text-white' };
-    case 'SKIP':         return { emoji: '👎', label: 'Skip It',     className: 'bg-warning-orange text-white' };
-    default:              return null; // WAIT, or anything unrecognized — neutral, no badge
+// Review copies (24 hours, one per address; cleared when the review is published or edited). A missing review is kept in this
+// Worker's memory only. The prices are a separate copy per set, on the 4-hour price clock (loadReviewPrices below).
+const loadReviewMeta = changeCheckedCache(async (slug: string) => {
+  const data = mustOne(await supabase.from('reviews').select('*, sets(name)').eq('slug', slug).not('published_at', 'is', null).single());
+  return data ?? null;
+}, ['review_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (slug: string) => changeKey.review(slug), (v) => (v ? ARTICLE_COPY_SECONDS : 0));
+
+const loadReviewPage = changeCheckedCache(async (slug: string) => {
+  const review = mustOne(await supabase
+    .from('reviews')
+    .select('*, sets(*)')
+    .eq('slug', slug)
+    .single());
+  if (!review) return { review: null, relatedReviews: [] as any[] };
+
+  // Step 4 (D-2026-11-30-03): up to four published reviews of the same theme, newest first, never this one.
+  const reviewTheme: string | null = review.sets?.theme ?? null;
+  let relatedReviews: any[] = [];
+  if (reviewTheme) {
+    const themeRows = must(await supabase
+      .from('reviews')
+      .select('id, slug, title, rating, excerpt, published_at, sets!inner(name, set_number, theme, image_url, rebrickable_id)')
+      .eq('sets.theme', reviewTheme)
+      .not('published_at', 'is', null)
+      .neq('slug', slug)
+      .order('published_at', { ascending: false })
+      .limit(8));
+    const reviewCandidates: Array<RelatedCandidate & { row: any }> = (themeRows ?? []).map((r: any) => ({
+      kind: 'review',
+      slug: r.slug,
+      published: true,
+      published_at: r.published_at,
+      set_numbers: [],
+      tags: [reviewTheme],
+      row: { ...r, set: r.sets },
+    }));
+    relatedReviews = relatedFor(
+      { kind: 'review', slug, set_numbers: [], tags: [reviewTheme] },
+      reviewCandidates,
+      4,
+    ).map((x) => x.row);
   }
-}
+  return { review, relatedReviews };
+}, ['review_page'], { revalidate: ARTICLE_COPY_SECONDS }, (slug: string) => changeKey.review(slug), (v) => (v.review ? ARTICLE_COPY_SECONDS : 0));
+
+const loadSetRef = storedCache(async (setNumber: string) => {
+  const data = mustOne(await supabase.from('sets').select('set_number, name').eq('set_number', setNumber).single());
+  return data ?? null;
+}, ['set_ref'], { revalidate: ARTICLE_COPY_SECONDS }, (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
-  const { data: review } = await supabase.from('reviews').select('*, sets(name)').eq('slug', params.slug).single();
+  const review = await loadReviewMeta(params.slug);
   if (!review) return { title: 'Review Not Found' };
   const ratingBlurb = review.rating != null ? `${review.rating}/5 stars. ` : '';
   // issue #109: review.sets is null whenever a review has no matched catalog
@@ -77,7 +128,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title: `${productName} Review — Is It Worth Buying in India?`,
     description: `Our honest verdict on the ${productName}. ${ratingBlurb}Read the full review including price comparison and buying advice for India.`,
     path: `/reviews/${params.slug}`,
-    image: socialCardImage(review.hero_image),
+    image: socialCardImage(review.hero_image, HERO_FALLBACK_PICTURE),
     ogTitle: `${productName} Review — Bricks of India`,
     ogDescription: `${ratingBlurb}Honest verdict with live India price comparison.`,
     ogType: 'article',
@@ -89,12 +140,7 @@ export default async function ReviewPage(props: Props) {
   const TRACKED_STORES = stores.map((st) => ({ id: st.id, name: st.name }));
   const STORE_NAMES = storeLabels(stores);
   const params = await props.params;
-  const { data: review } = await supabase
-    .from('reviews')
-    .select('*, sets(*)')
-    .eq('slug', params.slug)
-    .single();
-
+  const { review, relatedReviews } = await loadReviewPage(params.slug);
   if (!review) notFound();
 
   const set = review.sets;
@@ -108,24 +154,10 @@ export default async function ReviewPage(props: Props) {
   let recentStockEventsAt: string[] = [];
   let priceSummary: ReviewDealSummary | null = null;
   if (set?.set_number) {
-    // Service-role server client (same as the set pages): the price functions are granted to service_role only (20261022180000).
-    const priceClient = createServerClient({ revalidate: READ_REVALIDATE_SECONDS });
-    const since = new Date(Date.now() - RETIRED_IN_INDIA_DAYS * 864e5).toISOString();
-    const [{ data: storePrices }, { data: historyRows }, summaries] = await Promise.all([
-      priceClient.rpc('get_set_prices', { p_set_number: set.set_number }),
-      // Item 0: stock activity in the last 14 days (India status input). The function returns the
-      // newest 200 rows for the set (the function's cap); the window is applied here.
-      priceClient.rpc('get_price_history', { p_set_number: set.set_number, p_limit: 200 }),
-      // Same Deal/Hot tier the price box badges (WAIT discount line).
-      getReviewDealTiers(priceClient, [set.set_number]),
-    ]);
-    const history = ((historyRows ?? []) as { store_id: string; recorded_at: string }[]).filter((h) => h.recorded_at >= since);
-    priceSummary = summaries.get(set.set_number) ?? null;
-    for (const sp of storePrices ?? []) {
-      storePriceMap.set(sp.store_id, sp);
-    }
-    const tracked = new Set(TRACKED_STORES.map((t) => t.id));
-    recentStockEventsAt = (history ?? []).filter((h) => tracked.has(h.store_id)).map((h) => h.recorded_at);
+    const p = await loadReviewPrices(set.set_number, TRACKED_STORES.map((t) => t.id));
+    priceSummary = p.summary;
+    for (const sp of p.storePrices) storePriceMap.set(sp.store_id, sp);
+    recentStockEventsAt = p.recentStockEventsAt;
   }
   const activePrices = TRACKED_STORES
     .map(s => storePriceMap.get(s.id))
@@ -145,12 +177,7 @@ export default async function ReviewPage(props: Props) {
   // fallback explanation, when store_prices genuinely has nothing.
   let gwpParentSet: { set_number: string; name: string } | null = null;
   if (!hasPrices && set?.is_gwp && set?.gwp_parent_set_number) {
-    const { data: parent } = await supabase
-      .from('sets')
-      .select('set_number, name')
-      .eq('set_number', set.gwp_parent_set_number)
-      .single();
-    gwpParentSet = parent ?? null;
+    gwpParentSet = await loadSetRef(set.gwp_parent_set_number);
   }
 
   const stars = review.rating != null ? '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating) : null;
@@ -200,7 +227,7 @@ export default async function ReviewPage(props: Props) {
               </span>
             )}
           </div>
-          <h1 className="font-heading text-white text-5xl md:text-6xl mb-2">{review.title}</h1>
+          <h1 className="font-heading text-white text-5xl mb-2">{review.title}</h1>
           <Byline publishedAt={review.published_at} updatedAt={review.updated_at} onDark />
         </div>
       </div>
@@ -223,7 +250,7 @@ export default async function ReviewPage(props: Props) {
 
             {/* Review content */}
             {hasTypedStorePrice(cleanContent) && (
-              <PriceAsOfNote date={formatDate(review.published_at)} href={set?.set_number ? `/sets/${set.set_number}` : '/deals'} />
+              <PriceAsOfNote date={formatDate(review.published_at)} href={set?.set_number && set.name ? `/sets/${canonicalSetSlugFor(set)}` : '/deals'} />
             )}
             <div className="prose prose-gray max-w-none font-body leading-relaxed text-gray-700 mb-8 prose-p:mb-5 prose-p:leading-relaxed prose-headings:mt-8 prose-headings:mb-3 prose-h2:text-2xl prose-h3:text-xl">
               <ArticleMarkdown>{cleanContent}</ArticleMarkdown>
@@ -244,7 +271,7 @@ export default async function ReviewPage(props: Props) {
                   className="object-contain shrink-0"
                 />
                 <div>
-                  <h3 className="font-heading text-dark text-2xl mb-1">BRICKS OF INDIA SAYS:</h3>
+                  <h3 className="font-heading text-dark text-2xl mb-1">Bricks of India says:</h3>
                   <p className="font-bold text-lg text-dark">{shownVerdict}</p>
                   {discountLine && <p className="text-sm text-dark mt-1">{discountLine}</p>}
                   {stars != null && (
@@ -299,7 +326,7 @@ export default async function ReviewPage(props: Props) {
                       we replace the per-store grid with an explanation instead of
                       a bare "Not listed" for every row. */}
                   <div className="border-t border-border pt-3 mb-3">
-                    <p className="text-xs text-gray-400 uppercase tracking-wide font-bold mb-2">Prices in India</p>
+                    <p className="text-xs text-gray-400 tracking-wide font-bold mb-2">Prices in India</p>
                     {!hasPrices && set.is_gwp ? (
                       <p className="text-sm text-dark">
                         This is a Gift-with-Purchase
@@ -307,7 +334,7 @@ export default async function ReviewPage(props: Props) {
                           <>
                             {' '}— LEGO includes it free with a qualifying purchase of{' '}
                             <Link
-                              href={`/sets/${gwpParentSet.set_number}-${gwpParentSet.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                              href={`/sets/${canonicalSetSlugFor(gwpParentSet)}`}
                               className="text-primary font-bold hover:underline"
                             >
                               {gwpParentSet.name} (#{gwpParentSet.set_number})
@@ -381,7 +408,7 @@ export default async function ReviewPage(props: Props) {
                     )}
                   </div>
 
-                  <Link href={`/sets/${set.set_number}-${set.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                  <Link href={`/sets/${canonicalSetSlugFor({ set_number: set.set_number, name: set.name ?? '' })}`}
                     className="block w-full text-center bg-primary text-white font-bold py-2.5 rounded-lg hover:bg-yellow-400 hover:text-dark transition-colors text-sm">
                     Compare Prices →
                   </Link>
@@ -393,7 +420,7 @@ export default async function ReviewPage(props: Props) {
 
         {/* FAQ */}
         <div className="max-w-2xl mt-8">
-          <h2 className="font-heading text-dark text-3xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
+          <h2 className="font-heading text-dark text-3xl mb-4">Frequently asked questions</h2>
           <div className="space-y-3">
             {[
               {
@@ -445,6 +472,15 @@ export default async function ReviewPage(props: Props) {
           </div>
         </div>
       </div>
+      {relatedReviews.length > 0 && (
+        <section className="max-w-site mx-auto px-4 pb-10">
+          <h2 className="font-heading text-dark text-2xl mb-4">Related reviews</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {relatedReviews.map((r: any) => <ReviewCard key={r.id} review={r} />)}
+          </div>
+        </section>
+      )}
+      <FootRow links={[{ href: '/guides', label: 'Guides' }, { href: '/news', label: 'News' }]} />
     </div>
   );
 }

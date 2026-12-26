@@ -11,6 +11,12 @@
  */
 
 export const FEATURE_FLAGS = {
+  // "Lowest in 90 days" on a shop's price (src/lib/lowest-90.ts). Off: not shown anywhere. Added 25 Dec 2026.
+  lowestIn90Days: false,
+  // Short links /v/<n> and /q/<n> (video captions): on, they go to the set page with the UTM tags. Off (an emergency brake only):
+  // both send the visitor to the home page with the same tags and do no lookup. A click writes no row either way. Added 25 Dec 2026.
+  shortLinksEnabled: true,
+
   // Accounts (wishlist, sign-in, legal pages). Off until the accounts launch; the legal pages
   // and footer links stay hidden while this is false. Mirrors config/feature_flags.py
   // ("accounts_enabled"); keep both in sync by hand. Added 17 Oct 2026.
@@ -101,25 +107,30 @@ export const FEATURE_FLAGS = {
   // "USD x 1.35" estimate that turned spend thresholds into invented import prices.
   // ON 29 Sep 2026 (P11 item 2, Abhinav, Tier 2): this is the cause of invented import prices.
   gwpNoPriceContext: true,
-  // Spend guard pilot (AI daily caps). Off: the Groq provider makes no guard check and writes no counts.
-  aiSpendGuardPilot: false,
+  // Daily AI caps (decided by the owner, 24 Oct; on from the release that carries it). Gemini, Groq and Cerebras calls are
+  // counted per UTC day and refused at the stop line; the warn and stop mails come from the hourly job (ai-day-alert).
+  aiSpendGuardPilot: true,
 
   // My Collection (Bundle 2): hearts on set cards and set pages, and the My Collection page.
   // Both off until launch. Mirrored in config/feature_flags.py; keep in sync.
-  myCollectionHearts: false,
-  myCollectionPage: false,
+  myCollectionHearts: true,
+  myCollectionPage: true,
+  // "Today in LEGO India" homepage strip (release 6, D-2026-12-18-01). Off: shown only when switched on.
+  todayStripHomepage: true,
+  // The Minifigures tab on My Collection. Off at launch (owner decision D-2026-10-29-04: sets only). The code is kept.
+  myCollectionFigures: false,
 
-  // Link tags for YouTube and Instagram links (placements list, 23 Oct 2026). Off: the tags send nothing;
+  // Link tags for YouTube and Instagram links (placements list, 23 Oct 2026). On (release 4, owner 29 Nov 2026): the tags send click_youtube and click_instagram;
   // the links are unchanged. Mirrored in config/feature_flags.py; keep in sync.
-  keyEvents: false,
+  keyEvents: true,
 
   // Sign-in by email code (owner Option A, 23 Oct 2026). Off: no code is issued, counted or sent.
   // Mirrored in config/feature_flags.py; keep in sync.
   signInByEmail: false,
 
-  // Review policy page structure (queue item 14, 22 Oct 2026). Off: the route is a 404. The copy is not written yet;
-  // the page shows placeholders until the owner approves the wording. Mirrored in config/feature_flags.py; keep in sync.
-  reviewPolicyPage: false,
+  // Review policy page (queue item 14; wording approved by the owner, D-2026-12-22-15). On: the page is indexed and in the sitemap.
+  // Mirrored in config/feature_flags.py; keep in sync.
+  reviewPolicyPage: true,
 
   // Data deletion and age-rule page structure (queue item 4, 22 Oct 2026). Off: the routes are 404. Flow, copy and
   // wording wait for the accounts launch (H2), owner review and Chat. Mirrored in config/feature_flags.py; keep in sync.
@@ -131,7 +142,10 @@ export const FEATURE_FLAGS = {
   privacyRequestOption: false,
   // Share control on Lab tools and Minifig HQ (share plan, 23 Oct 2026). Off: no control is shown and nothing is sent.
   // Mirrored in config/feature_flags.py (share_enabled); keep both in sync by hand.
-  shareEnabled: false,
+  shareEnabled: true,
+  // Guest wishlist view at /wishlist (order 1560). Off: the page is not found and the guest view's price read is not served.
+  // Shows the sets the visitor hearted in this browser only; no account, nothing stored on our side. Mirrored in config/feature_flags.py (guest_wishlist_page); keep in sync.
+  guestWishlistPage: true,
 
   // Human check (Turnstile) on the admin sign-in form (owner, 24 Oct 2026). Off: no widget, no check. Mirrored in config/feature_flags.py (admin_turnstile); keep in sync.
   adminTurnstile: false,
@@ -143,4 +157,18 @@ export const FEATURE_FLAGS = {
   // Owner-only daily visit totals (order 0050, issue 822). Off: the owner page is a 404 and nothing is written.
   // Never shown publicly. Mirrored in config/feature_flags.py (visitor_counter); keep in sync.
   visitorCounter: false,
+  // One switch for "unpriced sets hidden from search" (orders 0840, 0870): the sitemap lists only sets with a store price,
+  // and set pages without a price are noindex. Off = the live site. Mirrored in config/feature_flags.py (unpriced_sets_hidden).
+  unpricedSetsHidden: true,
+  // The share card image (wishlist and collection, option A). Off until the owner has seen it on staging. Off = no card.
+  // Mirrored in config/feature_flags.py (share_card_image); keep in sync.
+  shareCardImage: true,
+  // The set card on the set page, through the share control (replaces the single WhatsApp button there when on). Off until the owner says. Added 25 Dec 2026.
+  setShareCard: false,
+  // The Brick-Mas Bash page (/brickmas-bash, lego.in's 23 to 27 Dec sale, real prices only; D-2026-12-20-05). Off = the route
+  // is not found and it is left out of the sitemap. Built behind this switch; the owner approved the copy in staging (D-2026-12-20-10).
+  brickmasBashPage: true,
+  // The Brick Stories section (/brick-stories). Off = not found, no menu or footer link, not in the sitemap.
+  // Mirrored in config/feature_flags.py (brick_stories); keep in sync.
+  brickStories: true,
 } as const;

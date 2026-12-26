@@ -1,10 +1,11 @@
+import { readPageText } from './page-read';
 /**
  * Shared article generation logic — no Next.js imports.
  * Used by: src/app/admin/pending/actions.ts (Server Action context)
  * Mirrored by: scripts/generate-approved-drafts.ts (Node.js / GHA context)
  */
 
-import { resolveSourceSet } from './set-identity';
+import { resolveSourceSet } from './set-identity-read';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   buildSystemPrompt,
@@ -13,6 +14,7 @@ import {
   MODEL_CONFIG,
 } from './prompts/draft-prompt';
 import { storeDisplayName } from './store-display-names';
+import { requireEnabledStoreIdsFrom } from './store-list-read';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -56,7 +58,7 @@ export async function fetchFullBody(url: string): Promise<string | null> {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return null;
-    const html = await res.text();
+    const html = await readPageText(res);
     const $ = load(html);
 
     $('nav, header, footer, aside, script, style, iframe, figure').remove();
@@ -110,10 +112,12 @@ export async function buildIndiaPriceContext(
   const head = setIdentityHeader(setNumber, setName);
   if (!setNumber) return 'INDIA PRICE DATA: set number could not be identified. Acknowledge price uncertainty; do not state a specific figure.';
 
+  const enabledStores = await requireEnabledStoreIdsFrom(supabase);
   const { data: sp } = await supabase
     .from('store_prices')
     .select('store_id, price_inr, in_stock')
-    .eq('set_id', setNumber);
+    .eq('set_id', setNumber)
+    .in('store_id', enabledStores);
 
   const INDIA_STORE_PRIORITY: Record<string, number> = { mybrickhouse: 1, toycra: 2 };
   // Any store in the shared display-name file gets its name; an unknown id shows as itself.

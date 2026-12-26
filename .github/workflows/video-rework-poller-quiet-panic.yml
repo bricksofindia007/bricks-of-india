@@ -28,6 +28,21 @@ on:
         description: 'OPTIONAL: target one specific quiet_panic_posts row id directly (bypasses the escalation-gated queue fetch -- see rework_quiet_panic.py::rework_one_by_id()). Leave blank for the normal poll-and-rework behavior. Scheduled cron runs never set this -- unaffected either way.'
         required: false
         type: string
+      literal_segments_file:
+        description: 'OPTIONAL (with row_id only): repository path of the original segments file for a literal rework (no model call). Leave blank for the normal rework.'
+        required: false
+        type: string
+        default: ''
+      literal_verdict:
+        description: 'OPTIONAL (literal mode only): the verdict line, starting with Verdict:. Required when literal_segments_file is set.'
+        required: false
+        type: string
+        default: ''
+      literal_extra_words:
+        description: 'OPTIONAL (literal mode only): extra spoken words allowed for this run, 0 to 3. Default 0.'
+        required: false
+        type: string
+        default: '0'
       send_review_email_row_id:
         description: 'OPTIONAL (issue #179): (re)send the ready-for-review email for this EXISTING reworked quiet_panic_posts row id and do nothing else -- no rework, no generation. Leave blank for normal behavior. Scheduled cron runs never set this.'
         required: false
@@ -87,7 +102,7 @@ jobs:
         # (tighter than the 40-min generate workflow), so failing fast here
         # matters even more for leaving room to notice and retry.
         timeout-minutes: 8
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=20 && sudo apt-get install -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 ffmpeg
 
       # Issue #179: the ready-for-review email goes through
       # scripts/workflow-failure-notify.mjs (custom mode) -- the same sender,
@@ -102,9 +117,21 @@ jobs:
       - name: Install Node dependencies (for the ready-for-review email)
         run: npm ci
 
+      - name: Fetch the private drafting codex (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting codex (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 2d6c758c6a6165fba31b7973e0185d46de6d1e34 codex/BOI_Codex_v2_qp_condensed.md codex/BOI_Codex_v2_qp_trimmed.md prompts/quiet-panic-system.txt prompts/quiet-panic-persona.txt
+          QUIET
+
       - name: Poll for rejected Quiet Panic rows and rework them
         working-directory: scripts/video
         env:
+          BOI_CODEX_QP_CONDENSED_PATH: ${{ runner.temp }}/boi-jobs-files/codex/BOI_Codex_v2_qp_condensed.md
+          BOI_CODEX_QP_TRIMMED_PATH: ${{ runner.temp }}/boi-jobs-files/codex/BOI_Codex_v2_qp_trimmed.md
+          BOI_QUIET_PANIC_PROMPT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/quiet-panic-system.txt
+          BOI_QUIET_PANIC_PERSONA_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/quiet-panic-persona.txt
           GITHUB_TOKEN: ${{ github.token }}  # C2: escalation issues
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -122,10 +149,17 @@ jobs:
           # this input -- github.event.inputs is empty/absent on schedule
           # triggers, so FORCE_PROVIDER is unset (falsy) on every cron run.
           FORCE_PROVIDER: ${{ github.event.inputs.force_provider }}
+          SEND_REVIEW_EMAIL_ROW_ID: ${{ github.event.inputs.send_review_email_row_id }}
+          ROW_ID: ${{ github.event.inputs.row_id }}
+          LITERAL_SEGMENTS_FILE: ${{ github.event.inputs.literal_segments_file }}
+          LITERAL_EXTRA_WORDS: ${{ github.event.inputs.literal_extra_words }}
+          LITERAL_VERDICT: ${{ github.event.inputs.literal_verdict }}
         run: |
-          if [ -n "${{ github.event.inputs.send_review_email_row_id }}" ]; then
-            python rework_quiet_panic.py --send-review-email "${{ github.event.inputs.send_review_email_row_id }}"
-          elif [ -n "${{ github.event.inputs.row_id }}" ]; then
+          if [ -n "$SEND_REVIEW_EMAIL_ROW_ID" ]; then
+            python rework_quiet_panic.py --send-review-email "$SEND_REVIEW_EMAIL_ROW_ID"
+          elif [ -n "$ROW_ID" ] && [ -n "$LITERAL_SEGMENTS_FILE" ]; then
+            python rework_quiet_panic.py --row-id "$ROW_ID" --literal-segments "$LITERAL_SEGMENTS_FILE" --literal-verdict "$LITERAL_VERDICT" --literal-extra-words "$LITERAL_EXTRA_WORDS"
+          elif [ -n "$ROW_ID" ]; then
             python rework_quiet_panic.py --row-id "${{ github.event.inputs.row_id }}"
           else
             python rework_quiet_panic.py --poll-and-rework

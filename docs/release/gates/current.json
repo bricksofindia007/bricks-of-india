@@ -1,0 +1,27 @@
+{
+  "measured_sha": "c6f34966eb602c5e47bd03b3ebb8e3b783290106",
+  "cpu_median_ms": 0.829,
+  "warmup_hours": 1,
+  "sample_hours": 24,
+  "requests_measured": 88819,
+  "worker_requests": 85261,
+  "error_rate": 0.000146,
+  "response_summary": {
+    "total": 88819,
+    "failed": 13
+  },
+  "load_profile_sha256": "ac01dbb4091ed0b0203ef319b0e301d2182cc66133820f4904666ef411eb38ea",
+  "staging_rows": {
+    "sets": 26123,
+    "store_prices": 1964,
+    "price_history": 8116
+  },
+  "production_rows": {
+    "sets": 26385,
+    "store_prices": 1987,
+    "price_history": 8480
+  },
+  "page_diff_ok": true,
+  "rollback_target": "a0a75538-1c7d-486d-8b07-2e45ec8775e0",
+  "approved_by": "Abhinav Bhargav (owner)"
+}

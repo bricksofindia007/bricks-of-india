@@ -1,3 +1,4 @@
+import { staticParamsForBuild, memoryWindow } from '@/lib/no-storage-render';
 import Image from 'next/image';
 import Link from 'next/link';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
@@ -6,29 +7,41 @@ import { AFFILIATE_NOTE } from '@/lib/affiliate-disclosure';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { buildMetadata } from '@/lib/metadata';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase';
-import { SET_PAGE_REVALIDATE_SECONDS, UNPRICED_SET_REVALIDATE_SECONDS, bestInStock, isPriceFresh, formatIst } from '@/lib/price-freshness';
-import { unstable_cache } from 'next/cache';
+import { SET_PAGE_REVALIDATE_SECONDS, UNPRICED_SET_REVALIDATE_SECONDS, NO_STORAGE_BUILD, bestInStock, isPriceFresh, formatIst } from '@/lib/price-freshness';
+import { storedCache } from '@/lib/no-storage-render';
 import { getSet } from '@/lib/rebrickable';
 import { formatPrice, whatsappShareUrl, socialCardImage, setMetaDescription } from '@/lib/utils';
+import { HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { MASCOTS } from '@/lib/brand';
 import { resolveThemeSlug } from '@/lib/themeMapping';
-import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge } from '@/components/ui/Badge';
+import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge, LowestIn90Badge } from '@/components/ui/Badge';
+import { lowestTagsFor, HISTORY_ROW_LIMIT } from '@/lib/lowest-90';
 import { priceLabel, normalise, type SetPriceSummary } from '@/lib/price-summary';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
+import { setRobotsNoindex } from '@/lib/indexing-price';
 import { HeartSlot, CollectionSlot } from '@/components/saved/CollectionSlots';
 import { SetCard } from '@/components/sets/SetCard';
 import { SetImage } from '@/components/sets/SetImage';
 import { JsonLd } from '@/components/JsonLd';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { buildProductSchema, buildFAQSchema } from '@/lib/schemas';
-import { getStores, storeLabels } from '@/lib/stores';
-import { setNumberCandidates, pickSetNumber, slugMatchesSet } from '@/lib/set-slug';
+import { answerFaqsSafe, loadAnswerList } from '@/lib/set-answers-copy';
+import { getStores, requireEnabledStoreIds, storeLabels } from '@/lib/stores';
+import { keepEnabled } from '@/lib/store-filter';
+import { assembleSetPagePrices, type SetPagePrices } from '@/lib/set-page-prices';
+import { readPriceIndex } from '@/lib/price-index';
+import { readChangeList } from '@/lib/change-list';
+import { readSetFacts } from '@/lib/set-facts-copy';
+import { setNumberCandidates, pickSetNumber, slugMatchesSet, canonicalSetSlugFor, setAddress } from '@/lib/set-slug';
 import { SaleSetLine } from '@/components/sales/SaleSetLine';
 import { shownTheme } from '@/lib/theme-display';
 import { hasIndianPrice } from '@/lib/indexing-price';
+import { FootRow } from '@/components/layout/FootRow';
+import { ShareControl } from '@/components/share/ShareControl';
+import { SET_PAGE_TARGET, shareEnabled } from '@/lib/share';
 // Durable-cache guard (2026-07-02): a revalidate must always be set, or
 // rendered pages persist across deploys. 14 days = UNPRICED_SET_REVALIDATE_SECONDS
 // (approved 10 Oct 2026; segment config must be a literal). A priced
@@ -41,7 +54,7 @@ export const revalidate = 1209600;
 // Tagged set:<n> for FP1.6's revalidateTag.
 
 export async function generateStaticParams() {
-  return [];
+  return staticParamsForBuild<{ slug: string }>([], { slug: 'no-storage-build-probe' });
 }
 
 interface Props {
@@ -61,64 +74,85 @@ interface Props {
 type SetPageData = {
   set: any | null;
   store_prices: any[];
+  // Lowest in 90 days (flag on only): the store ids that carry the tag.
+  lowest90?: string[];
   related: any[];
   related_prices: { set_id: string; price_inr: number; store_id: string; product_url: string | null; in_stock: boolean; scraped_at: string }[];
   coverage: { news: any[]; guides: any[]; reviews: any[] };
   // PR-B: public.set_price_summary rows (R2-R6), folded into the same call.
   summary: SetPriceSummary | null;
   related_summaries: SetPriceSummary[];
-  // When this data was read (ISO). Shown as "as of {time}" (FP1.6 §2 wording).
-  as_of: string;
 };
 
-const readRpc = (setNumber: string, slug: string) =>
-  unstable_cache(async () => {
+// ---- The storing build: the windows this page has always had (the audit measures them). ----
+
+const readRpcStored = (setNumber: string, slug: string) =>
+  storedCache(async () => {
     const { data, error } = await createServerClient().rpc('set_page_data', { p_set_number: setNumber, p_slug: slug });
     if (error) throw error;  // thrown results are never cached
-    return { d: data as Omit<SetPageData, 'as_of'>, at: new Date().toISOString() };
+    return { d: data as SetPageData };
   }, ['set_page_data', setNumber, slug], { revalidate: UNPRICED_SET_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
 
 // Priced page: the offers and summary on the 6 h clock, under their own key.
-const readPriceSide = (setNumber: string) =>
-  unstable_cache(async () => {
+const readPriceSideStored = (setNumber: string) =>
+  storedCache(async () => {
     const sb = createServerClient();
-    const [sp, sum] = await Promise.all([
+    const enabled = await requireEnabledStoreIds();
+    // Lowest in 90 days: one history read per set on this same six-hour clock, only while the flag is on.
+    const [sp, sum, hist] = await Promise.all([
       sb.from('store_prices').select('*').eq('set_id', setNumber).order('store_id'),
       sb.from('set_price_summary').select('*').eq('set_id', setNumber).maybeSingle(),
+      FEATURE_FLAGS.lowestIn90Days
+        ? sb.from('price_history').select('store_id, price_inr, in_stock, recorded_at').eq('set_id', setNumber)
+            .order('recorded_at', { ascending: false }).limit(HISTORY_ROW_LIMIT)
+        : Promise.resolve({ data: [] as any[], error: null }),
     ]);
     if (sp.error) throw sp.error;
     if (sum.error) throw sum.error;
-    return { store_prices: sp.data ?? [], summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null, at: new Date().toISOString() };
-  }, ['set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
+    if (hist.error) throw hist.error;
+    const storePricesKept = keepEnabled(sp.data ?? [], enabled);
+    const lowest90 = FEATURE_FLAGS.lowestIn90Days ? lowestTagsFor(hist.data ?? [], storePricesKept, Date.now(), enabled) : [];
+    return { store_prices: storePricesKept, summary: (sum.data ? normalise(sum.data) : null) as SetPriceSummary | null, lowest90 };
+  }, FEATURE_FLAGS.lowestIn90Days ? ['set_price_side', 'lowest-90', setNumber] : ['set_price_side', setNumber], { revalidate: SET_PAGE_REVALIDATE_SECONDS, tags: [`set:${setNumber}`] })();
 
 // A1: which catalogue set a slug names, when its first "-" segment isn't it (set numbers that
 // contain "-"). One extra read, only on that path; the normal page costs nothing more.
-const resolveSetNumber = (slug: string) =>
-  unstable_cache(async () => {
+const resolveSetNumberStored = (slug: string) =>
+  storedCache(async () => {
     const { data, error } = await createServerClient().from('sets').select('set_number, name').in('set_number', setNumberCandidates(slug));
     if (error) throw error;
     return pickSetNumber(slug, data ?? []);
   }, ['set_slug_resolve', slug], { revalidate: UNPRICED_SET_REVALIDATE_SECONDS })();
 
-const getSetPageData = cache(async (slug: string): Promise<SetPageData | null> => {
-  let setNumber = slug.split('-')[0];
-  let { d: rpc, at } = await readRpc(setNumber, slug);
-  if (!(rpc.set && slugMatchesSet(slug, rpc.set)) && slug.includes('-', setNumber.length + 1)) {
-    const resolved = await resolveSetNumber(slug);
-    if (resolved && resolved !== setNumber) {
-      setNumber = resolved;
-      ({ d: rpc, at } = await readRpc(setNumber, slug));
-    }
-  }
-  const d: SetPageData = { ...rpc, as_of: at };
-  if (d.set && d.store_prices?.length) {
-    const p = await readPriceSide(setNumber);
-    d.store_prices = p.store_prices; d.summary = p.summary; d.as_of = p.at;
-  }
-  if (d.set) return d;
+// ---- The no-storage build (24 Dec 2026). ----
 
-  // Fallback: Rebrickable (runtime only — never called at build time since
-  // this route has no generateStaticParams)
+// The facts copy (src/lib/set-facts-copy.ts): one per set number for 7 days, no prices. Kept in this Worker's memory for
+// up to an hour as well, so a page does not read the store on each request.
+const memoFacts = memoryWindow(
+  async (setNumber: string, slug: string) => readSetFacts(createServerClient(), setNumber, slug, await readChangeList()),
+  ['set_facts_memory'],
+  3600,
+);
+
+const readFacts = (setNumber: string, slug: string) => memoFacts(setNumber, slug);
+
+// Which set a slug names, when its first segment is not it. Kept in memory only: an address is not a stored copy.
+const memoResolve = memoryWindow(async (slug: string) => {
+  const { data, error } = await createServerClient().from('sets').select('set_number, name').in('set_number', setNumberCandidates(slug));
+  if (error) throw error;
+  return pickSetNumber(slug, data ?? []);
+}, ['set_slug_resolve_memory'], 3600);
+
+// Every price for this set and its related sets, from the shared price index, filtered to the enabled stores on every read.
+// Never stored with the facts.
+async function readSetPrices(setNumber: string, relatedNumbers: string[]): Promise<SetPagePrices> {
+  const enabled = await requireEnabledStoreIds();
+  const index = await readPriceIndex();
+  return assembleSetPagePrices(setNumber, relatedNumbers, index, enabled);
+}
+
+// Fallback: Rebrickable (runtime only — never called at build time since this route has no generateStaticParams).
+async function withRebrickable(setNumber: string, d: SetPageData): Promise<SetPageData | null> {
   const rbSet = await getSet(`${setNumber}-1`);
   if (!rbSet) return null;
 
@@ -143,7 +177,47 @@ const getSetPageData = cache(async (slug: string): Promise<SetPageData | null> =
       reviews: [],
     },
   };
-});
+}
+
+async function getSetPageDataStored(slug: string): Promise<SetPageData | null> {
+  let setNumber = slug.split('-')[0];
+  let { d: rpc } = await readRpcStored(setNumber, slug);
+  if (!(rpc.set && slugMatchesSet(slug, rpc.set)) && slug.includes('-', setNumber.length + 1)) {
+    const resolved = await resolveSetNumberStored(slug);
+    if (resolved && resolved !== setNumber) {
+      setNumber = resolved;
+      ({ d: rpc } = await readRpcStored(setNumber, slug));
+    }
+  }
+  const d: SetPageData = { ...rpc };
+  if (d.set && d.store_prices?.length) {
+    const p = await readPriceSideStored(setNumber);
+    d.store_prices = p.store_prices; d.summary = p.summary; d.lowest90 = p.lowest90;
+  }
+  if (d.set) return d;
+  return withRebrickable(setNumber, d);
+}
+
+async function getSetPageDataNoStorage(slug: string): Promise<SetPageData | null> {
+  let setNumber = slug.split('-')[0];
+  let rpc = await readFacts(setNumber, slug);
+  if (!(rpc.set && slugMatchesSet(slug, rpc.set)) && slug.includes('-', setNumber.length + 1)) {
+    const resolved = await memoResolve(slug);
+    if (resolved && resolved !== setNumber) {
+      setNumber = resolved;
+      rpc = await readFacts(setNumber, slug);
+    }
+  }
+  if (rpc.set) {
+    const relatedNumbers = ((rpc.related ?? []) as { set_number?: string }[]).map((s) => s.set_number).filter((n): n is string => Boolean(n));
+    const p = await readSetPrices(setNumber, relatedNumbers);
+    return { ...rpc, store_prices: p.store_prices, summary: p.summary, related_prices: p.related_prices, related_summaries: p.related_summaries };
+  }
+  return withRebrickable(setNumber, { ...rpc, store_prices: [], summary: null, related_prices: [], related_summaries: [] });
+}
+
+const getSetPageData = cache(async (slug: string): Promise<SetPageData | null> =>
+  NO_STORAGE_BUILD ? getSetPageDataNoStorage(slug) : getSetPageDataStored(slug));
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
@@ -156,8 +230,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     ...buildMetadata({
       title: `${set.name} (${set.set_number}) Price in India 2026`,
       description: setMetaDescription(set.name),
-      path: `/sets/${params.slug}`,
-      image: socialCardImage(set.image_url),
+      path: `/sets/${canonicalSetSlugFor(set)}`,
+      image: socialCardImage(set.image_url, HERO_FALLBACK_PICTURE),
       ogTitle: `${set.name} (${set.set_number}) — Best Price in India`,
       ogDescription: `Compare ${set.name} prices across Indian stores.`,
     }),
@@ -175,15 +249,21 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     // maintained and would silently get recomputed away from a manual
     // 'tier3' override on the next Rebrickable metadata resync -- see the
     // migration's own comment). Same follow:true treatment as tier3.
-    ...((set.index_tier === 'tier3' || set.noindex_override || !priced) && { robots: { index: false, follow: true } }),
+    ...(setRobotsNoindex(set, priced, FEATURE_FLAGS.unpricedSetsHidden) && { robots: { index: false, follow: true } }),
   };
 }
 
 export default async function SetPage(props: Props) {
+  // Order 0650 item 3: no unstable_noStore here. This route is ISR (revalidate 1209600, no static params), and noStore
+  // throws DYNAMIC_SERVER_USAGE in that render (500 on the no-storage build). The price reads are not cached on that
+  // build (storedCache), and the dummy incremental cache keeps nothing, so each miss reads the source again.
   const params = await props.params;
   const pageData = await getSetPageData(params.slug);
   if (!pageData?.set) notFound();
   const set = pageData.set;
+  // One address per set: any other slug (wrong name, bare number, other case) is a permanent redirect to the canonical one.
+  const address = setAddress(params.slug, set);
+  if (address.kind === 'redirect') permanentRedirect(address.location);
   // Same clock as the page: 6 h when priced, 14 days when not (see getStores).
   const stores = await getStores(pageData.store_prices?.length ? SET_PAGE_REVALIDATE_SECONDS : UNPRICED_SET_REVALIDATE_SECONDS);
   const TRACKED_STORES = stores.map((st) => ({ id: st.id, name: st.name, url: st.site_url }));
@@ -215,8 +295,12 @@ export default async function SetPage(props: Props) {
   // and its source, the deal tier, and which store(s) hold the fresh
   // in-stock best price. Badges come only from here.
   const summary = pageData.summary ?? null;
+  // The first two questions: their words and rules are in set-answers.ts.
+  // Only a set with a price reads the answer list, so an unpriced page keeps its own cadence.
+  const answerItems = summary?.best_price_inr != null ? await answerFaqsSafe(set, summary, storePrices ?? [], loadAnswerList) : [];
   const label = priceLabel(summary);
   const bestStoreIds = new Set(summary?.best_store_ids ?? []);
+  const lowest90Ids = new Set(pageData.lowest90 ?? []);
   // R5: stores at the lowest price first (alphabetical), then the rest.
   const orderedStores = [...TRACKED_STORES].sort((a, b) =>
     Number(bestStoreIds.has(b.id)) - Number(bestStoreIds.has(a.id)) || a.name.localeCompare(b.name));
@@ -269,14 +353,14 @@ export default async function SetPage(props: Props) {
   ].sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
 
   const review = set.reviews?.[0] || null;
-  const shareUrl = `https://bricksofindia.com/sets/${params.slug}`;
+  const shareUrl = `https://bricksofindia.com/sets/${canonicalSetSlugFor(set)}`;
   const waText   = `Check out ${set.name} price comparison on Bricks of India — use code ABHINAV12 for 12% off full-price sets at Toycra!`;
 
 
 
   return (
     <div className="bg-white min-h-screen">
-      <JsonLd data={buildProductSchema(set, activePrices, params.slug, STORE_NAMES, setMetaDescription(set.name), review)} />
+      <JsonLd data={buildProductSchema(set, activePrices, canonicalSetSlugFor(set), STORE_NAMES, setMetaDescription(set.name), review)} />
 
       {/* Breadcrumb */}
       <div className="max-w-site mx-auto px-4 py-3">
@@ -326,7 +410,13 @@ export default async function SetPage(props: Props) {
                   />
                 </div>
               </div>
-              {/* Share */}
+              {/* Share: the set card through the share control (switch on), otherwise the WhatsApp button as before */}
+              {FEATURE_FLAGS.setShareCard && shareEnabled(FEATURE_FLAGS) ? (
+                <ShareControl
+                  target={{ ...SET_PAGE_TARGET, title: set.name, path: `/sets/${canonicalSetSlugFor(set)}` }}
+                  setCard={{ setNumber: set.set_number, name: set.name, imageUrl: set.image_url ?? null }}
+                />
+              ) : (
               <div className="mt-4 flex gap-3">
                 <a
                   href={whatsappShareUrl(waText, shareUrl)}
@@ -340,6 +430,7 @@ export default async function SetPage(props: Props) {
                   Share on WhatsApp
                 </a>
               </div>
+              )}
             </div>
           </div>
 
@@ -352,7 +443,7 @@ export default async function SetPage(props: Props) {
               {set.age_range && <Badge variant="grey">Ages {set.age_range}</Badge>}
               {set.pieces != null && set.pieces > 0 ? <Badge variant="grey">{set.pieces.toLocaleString()} pcs</Badge> : null}
             </div>
-            <h1 className="font-heading text-dark text-4xl md:text-5xl leading-tight mb-2">{set.name}</h1>
+            <h1 className="font-heading text-dark text-5xl leading-tight mb-2">{set.name}</h1>
             <p className="text-gray-600 font-price text-sm mb-4">Set #{set.set_number}</p>
             {FEATURE_FLAGS.myCollectionHearts && (
               <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -367,7 +458,7 @@ export default async function SetPage(props: Props) {
             {(anchorMrp || (set.lego_mrp_inr && set.mrp_verified)) && (
               <div className="bg-light-grey rounded-xl p-4 mb-6 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs text-gray-400 uppercase tracking-wide font-bold">
+                  <p className="text-xs text-gray-400 tracking-wide font-bold">
                     MRP
                   </p>
                   <p className="font-price text-2xl font-bold text-dark">{formatPrice(anchorMrp ?? set.lego_mrp_inr!)}</p>
@@ -383,7 +474,7 @@ export default async function SetPage(props: Props) {
             {/* ── PRICE COMPARISON TABLE ────────────────────────────────────── */}
             <div className="border-2 border-dark rounded-2xl overflow-hidden mb-2">
               <div className="bg-dark px-5 py-3 flex items-center justify-between">
-                <h2 className="font-heading text-primary text-xl">COMPARE PRICES IN INDIA</h2>
+                <h2 className="font-heading text-primary text-xl">Compare prices in India</h2>
               </div>
 
               <div className="divide-y divide-border">
@@ -415,6 +506,7 @@ export default async function SetPage(props: Props) {
                           <FreshOnly scrapedAt={summary?.best_scraped_at}>
                             {atBest && label?.kind === 'best' && <BestPriceBadge />}
                             {atBest && label?.kind === 'only' && <OnlyAtBadge store={store.name} />}
+                            {lowest90Ids.has(store.id) && <LowestIn90Badge />}
                           </FreshOnly>
                           <span className="font-bold text-dark">{store.name}</span>
                           {!sp.in_stock && (
@@ -504,7 +596,7 @@ export default async function SetPage(props: Props) {
             {/* Set Description */}
             {set.description && (
               <div className="mb-6">
-                <h2 className="font-heading text-dark text-2xl mb-3">SET DETAILS</h2>
+                <h2 className="font-heading text-dark text-2xl mb-3">Set details</h2>
                 <p className="text-gray-600 font-body leading-relaxed">{set.description}</p>
               </div>
             )}
@@ -515,7 +607,7 @@ export default async function SetPage(props: Props) {
                 <div className="flex items-start gap-4">
                   <Image src={MASCOTS.red.judging} alt="Verdict" width={80} height={80} className="object-contain shrink-0" />
                   <div>
-                    <h2 className="font-heading text-dark text-2xl mb-1">BRICKS OF INDIA VERDICT</h2>
+                    <h2 className="font-heading text-dark text-2xl mb-1">Bricks of India verdict</h2>
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-primary text-lg">{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span>
                       <span className="text-sm text-gray-400">{`(${review.rating}/5)`}</span>
@@ -542,9 +634,10 @@ export default async function SetPage(props: Props) {
 
             {/* FAQ */}
             <div className="mb-6">
-              <h2 className="font-heading text-dark text-2xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
+              <h2 className="font-heading text-dark text-2xl mb-4">Frequently asked questions</h2>
               <div className="space-y-3">
                 {(() => { const faqs = [
+                  ...answerItems,
                   {
                     q: `Where is ${set.name} cheapest in India?`,
                     // R5: every store at the lowest price is named, alphabetically.
@@ -612,7 +705,7 @@ export default async function SetPage(props: Props) {
         {/* Related Coverage (GEO-05b Phase 3) */}
         {relatedCoverage.length > 0 && (
           <div className="mt-12">
-            <h2 className="font-heading text-dark text-3xl mb-6">RELATED COVERAGE</h2>
+            <h2 className="font-heading text-dark text-3xl mb-6">Related coverage</h2>
             <div className="flex flex-col gap-3">
               {relatedCoverage.map((a) => (
                 <Link
@@ -628,6 +721,7 @@ export default async function SetPage(props: Props) {
           </div>
         )}
       </div>
+      <FootRow links={[{ href: '/compare', label: 'Compare prices' }]} />
     </div>
   );
 }

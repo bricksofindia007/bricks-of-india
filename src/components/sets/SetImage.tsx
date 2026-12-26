@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { isBricksetUrl } from '@/lib/visitor-pictures';
 import Image from 'next/image';
 import { rebrickableResized, type RebrickableSize } from '@/lib/set-image';
 import { isKnownMissingImage } from '@/lib/missing-images';
@@ -23,13 +24,10 @@ function buildSrcChain(set: {
   const chain: string[] = [];
   // PR-E: Rebrickable's resized copy first, the original only as a fallback
   // (if the resized path ever 404s the card still gets an image).
-  if (set.image_url) chain.push(rebrickableResized(set.image_url, size), set.image_url);
+  if (set.image_url && !isBricksetUrl(set.image_url)) chain.push(rebrickableResized(set.image_url, size), set.image_url);
   if (set.rebrickable_id) {
     const rb = `https://cdn.rebrickable.com/media/sets/${set.rebrickable_id}.jpg`;
     chain.push(rebrickableResized(rb, size), rb);
-  }
-  if (set.set_number) {
-    chain.push(`https://images.brickset.com/sets/images/${set.set_number}-1.jpg`);
   }
   chain.push(PLACEHOLDER);
   // Deduplicate while preserving order; skip outside images known not to exist (3 Oct 2026)
@@ -45,13 +43,13 @@ interface SetImageProps {
   };
   className?: string;
   sizes?: string;
-  /** 'card' (default): 250x250 resized image, lazy-loaded. 'hero': 1000x800, loaded eagerly at high priority. */
-  variant?: 'card' | 'hero';
+  /** 'card' (default): 250x250 resized image, lazy-loaded. 'large': 1000x800, lazy-loaded. 'hero': 1000x800, loaded eagerly at high priority. */
+  variant?: 'card' | 'large' | 'hero';
 }
 
 export function SetImage({ set, className, sizes, variant = 'card' }: SetImageProps) {
   const hero = variant === 'hero';
-  const chain = buildSrcChain(set, hero ? '1000x800' : '250x250');
+  const chain = buildSrcChain(set, variant === 'card' ? '250x250' : '1000x800');
   const [idx, setIdx] = useState(0);
 
   const handleError = () => {

@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '30 2 * * *'  # 02:30 UTC = 08:00 IST
   workflow_dispatch:
+    inputs:
+      alert_test:
+        description: 'Send one TEST email through the alert sender and exit (writes no alert state)'
+        type: boolean
+        default: false
 
 jobs:
   health-check:
@@ -26,6 +31,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Small state file for the RADAR mail throttle restored from the most recent run's cache.
+      # A miss only means no last-sent time, so the mail may go once more.
+      - uses: actions/cache@v4
+        with:
+          path: .health-state.json
+          key: health-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            health-state-
+
       - name: Run health checks
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -35,4 +49,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           YOUTUBE_CLIENT_SECRETS: ${{ secrets.YOUTUBE_CLIENT_SECRETS }}
-        run: node scripts/health-check.mjs
+          ALERT_TEST: ${{ inputs.alert_test }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run health checks" <<'QUIET'
+          node scripts/health-check.mjs
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

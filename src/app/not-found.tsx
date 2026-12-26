@@ -14,7 +14,7 @@ export default function NotFound() {
           height={200}
           className="mx-auto mb-6 object-contain"
         />
-        <h1 className="font-heading text-dark text-6xl md:text-7xl mb-4">WELL. THIS IS AWKWARD.</h1>
+        <h1 className="font-heading text-dark text-6xl mb-4">Well. This is awkward.</h1>
         <p className="text-gray-500 font-body text-lg mb-3">
           Even LEGO can&apos;t build what you&apos;re looking for.
           The page you want either doesn&apos;t exist or has wandered off somewhere.

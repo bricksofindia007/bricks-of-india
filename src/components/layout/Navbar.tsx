@@ -1,353 +1,214 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Menu, X, Search, ChevronDown } from 'lucide-react';
 import { TricolourStripe } from '@/components/ui/TricolourStripe';
+import { YouTubeIcon, InstagramIcon } from '@/components/ui/SocialIcons';
+import { WishlistButton } from '@/components/layout/WishlistButton';
 import { LAB_TOOLS } from '@/lib/lab-tools';
 import { BRAND } from '@/lib/brand';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 
-const NAV_LINKS = [
-  { href: '/sets',       label: 'Sets'       },
-  { href: '/themes',     label: 'Themes'     },
-  { href: '/deals',      label: 'Deals'      },
-  { href: '/reviews',    label: 'Reviews'    },
-  { href: '/news',       label: 'News'       },
-  { href: '/guides',     label: 'Guides'     },
+type NavLink = { href: string; label: string };
+
+const NAV_LINKS: NavLink[] = [
+  { href: '/deals', label: 'Deals' },
+  { href: '/sets', label: 'Sets' },
+  { href: '/themes', label: 'Themes' },
+  { href: '/upcoming-sets', label: 'Upcoming' },
   { href: '/minifig-hq', label: 'Minifig HQ' },
   // '/shareables' temporarily removed (2026-08-08) -- page content isn't
   // ready yet (see src/app/shareables/page.tsx's SHAREABLES_LIVE flag).
   // Re-add this entry when that flag flips back to true.
 ];
 
-/** Wordmark lockup — shared by desktop header and mobile drawer */
-function Wordmark({ size = 'md' }: { size?: 'sm' | 'md' }) {
-  const bricksSize  = size === 'sm' ? '18px' : '22px';
-  const indiaSize   = size === 'sm' ? '13px' : '16px';
-  const outlineShadow =
-    '2px 2px 0 var(--boi-navy), -1px -1px 0 var(--boi-navy), 1px -1px 0 var(--boi-navy), -1px 1px 0 var(--boi-navy)';
+const READ_LINKS: (NavLink & { sub: string })[] = [
+  { href: '/reviews', label: 'Reviews', sub: 'Honest. Opinionated. Wallet-aware.' },
+  ...(FEATURE_FLAGS.brickStories ? [{ href: '/brick-stories', label: 'Brick Stories' }] : []).map((l) => ({ ...l, sub: 'Where every brick tells a story.' })),
+  { href: '/guides', label: 'Guides', sub: 'Buying guides, how-tos, and LEGO wisdom.' },
+  { href: '/news', label: 'News', sub: 'Everything happening in the LEGO world.' },
+  { href: '/news?category=Opinion', label: 'Opinion', sub: 'No PR fluff. Just straight talk.' },
+];
 
+const LAB_LINKS = LAB_TOOLS.flatMap((t) => (t.status === 'live' && t.href ? [{ href: t.href, label: t.name, emoji: t.emoji }] : []));
+
+const SIGN_IN = FEATURE_FLAGS.accountsEnabled && FEATURE_FLAGS.signInByEmail;
+
+const isAt = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+/** Wordmark with the tagline under it, at every width. */
+function Wordmark() {
+  const outline = '2px 2px 0 var(--boi-navy), -1px -1px 0 var(--boi-navy), 1px -1px 0 var(--boi-navy), -1px 1px 0 var(--boi-navy)';
+  const line = { fontFamily: 'var(--font-fredoka)', fontWeight: 700, textShadow: outline, lineHeight: 1 } as const;
   return (
-    <Link href="/" className="shrink-0 block" style={{ lineHeight: 0.9 }}>
-      <div
-        style={{
-          fontFamily: 'var(--font-fredoka)',
-          fontWeight: 700,
-          fontSize: bricksSize,
-          color: 'var(--boi-yellow)',
-          textShadow: outlineShadow,
-          lineHeight: 1,
-        }}
-      >
-        BRICKS
-      </div>
-      <div
-        style={{
-          fontFamily: 'var(--font-fredoka)',
-          fontWeight: 700,
-          fontSize: indiaSize,
-          color: '#fff',
-          textShadow: outlineShadow,
-          lineHeight: 1,
-        }}
-      >
-        OF INDIA
-      </div>
-      {size === 'md' && (
-        <div
-          className="hidden md:block"
-          style={{
-            fontFamily: 'var(--font-fredoka)',
-            fontWeight: 500,
-            fontSize: '9px',
-            letterSpacing: '0.3px',
-            color: 'var(--boi-blue)',
-            marginTop: '4px',
-            whiteSpace: 'nowrap',
-            lineHeight: 1,
-          }}
-        >
-          {BRAND.tagline}
-        </div>
-      )}
+    <Link href="/" className="shrink-0 block" aria-label={`Bricks of India. ${BRAND.tagline}`}>
+      <span className="block" style={{ ...line, fontSize: '1.5rem', color: 'var(--boi-yellow)' }}>BRICKS</span>
+      <span className="block" style={{ ...line, fontSize: '1rem', color: '#fff' }}>OF INDIA</span>
+      <span className="block whitespace-nowrap" style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 500, fontSize: '0.875rem', color: '#005a99', lineHeight: 1, marginTop: '4px' }}>
+        {BRAND.tagline}
+      </span>
     </Link>
   );
 }
 
-const navLinkStyle = {
-  fontFamily: 'var(--font-inter)',
-  fontWeight: 600,
-  fontSize: '14px',
-  color: 'var(--boi-navy)',
-};
+const ITEM = 'inline-flex items-center gap-1 min-h-[44px] px-[clamp(6px,0.85vw,13px)] whitespace-nowrap font-inter font-semibold text-boi-navy text-base hover:underline decoration-2 underline-offset-4 decoration-[var(--boi-red)]';
 
-export function Navbar() {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [labDesktopOpen, setLabDesktopOpen] = useState(false);
-  const [labMobileOpen, setLabMobileOpen] = useState(false);
+/** A menu entry that opens a list. The list is always in the page, closed; it opens by pointer, click, touch or keyboard. */
+function Drop({ label, active, children, wide }: { label: string; active: boolean; children: React.ReactNode; wide?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
   const pathname = usePathname();
 
-  const isLabActive = pathname.startsWith('/lab');
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus(); } };
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key); };
+  }, [open]);
 
   return (
-    <header
-      className="sticky top-0 z-50 shadow-sm"
-      style={{ background: '#fff' }}
+    <div
+      ref={box}
+      className="relative"
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOpen(true); }}
+      onPointerLeave={(e) => { if (e.pointerType === 'mouse') setOpen(false); }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null) && e.relatedTarget) setOpen(false); }}
     >
-      {/* Main nav row — ~60px desktop */}
-      <div className="max-w-site mx-auto px-4">
-        <div className="flex items-center gap-4" style={{ height: '60px' }}>
-          {/* Left — wordmark */}
-          <Wordmark size="md" />
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        // With a mouse the list is already open when the click comes; the click keeps it open. Touch and keyboard toggle.
+        onClick={(e) => setOpen((v) => ((e.nativeEvent as PointerEvent).pointerType === 'mouse' ? true : !v))}
+        className={`${ITEM} ${active ? 'underline' : ''}`}
+      >
+        {label}
+        <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
+      <div id={id} hidden={!open} onClick={() => setOpen(false)} className="absolute top-full left-0 z-50 pt-1.5">
+        <div className={`bg-white rounded-2xl p-2 ${wide ? 'w-[330px]' : 'w-[270px]'}`} style={{ boxShadow: '0 14px 40px rgba(26,35,50,0.22)' }}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
 
-          {/* Centre — horizontal nav (desktop only) */}
-          <nav className="hidden md:flex items-center gap-1 flex-1 justify-center">
-            {/* Regular links (Sets → News) */}
-            {NAV_LINKS.map(({ href, label }) => {
-              const active = pathname === href || (href !== '/' && pathname.startsWith(href));
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  style={{
-                    ...navLinkStyle,
-                    textDecoration: active ? `underline 2px var(--boi-red)` : 'none',
-                    textUnderlineOffset: '3px',
-                  }}
-                  className="px-3 py-1.5 rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4"
-                >
-                  {label}
+const CHANNELS = [
+  { href: BRAND.youtube, label: 'Bricks of India on YouTube', short: 'YouTube', Icon: YouTubeIcon, color: 'var(--boi-red)' },
+  { href: BRAND.instagram, label: 'Bricks of India on Instagram', short: 'Instagram', Icon: InstagramIcon, color: 'var(--boi-navy)' },
+];
+
+export function Navbar() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const home = pathname === '/';
+
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [open]);
+
+  // Every page but the home page also has the search button, so the full menu and the written-out heart start a little later there.
+  const bar = home ? 'hidden min-[1170px]:flex' : 'hidden min-[1260px]:flex';
+  const burger = home ? 'min-[1170px]:hidden' : 'min-[1260px]:hidden';
+  const wide = home ? 'hidden min-[1320px]:inline' : 'hidden min-[1420px]:inline';
+  const icon = 'w-11 h-11 items-center justify-center';
+  const drawerLink = 'flex items-center min-h-[44px] font-heading text-xl text-boi-navy hover:underline';
+
+  return (
+    <header className="sticky top-0 z-50 bg-white">
+      <div className="max-w-[1360px] mx-auto pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] min-[1170px]:px-7">
+        <div className="flex items-center gap-3.5 h-[72px]">
+          <Wordmark />
+
+          <nav aria-label="Main" className={`${bar} mx-auto`}>
+            {NAV_LINKS.map(({ href, label }) => (
+              <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined} className={`${ITEM} ${isAt(pathname, href) ? 'underline' : ''}`}>{label}</Link>
+            ))}
+            <Drop label="Reviews &amp; Stories" active={READ_LINKS.some((l) => isAt(pathname, l.href))} wide>
+              {READ_LINKS.map(({ href, label, sub }) => (
+                <Link key={href} href={href} className="block rounded-[10px] px-4 py-2.5 hover:bg-[#eaf3fa] text-boi-navy">
+                  <span className="block font-heading text-lg leading-tight">{label}</span>
+                  <span className="block font-inter text-base text-[#4a5568]">{sub}</span>
                 </Link>
-              );
-            })}
-
-            {/* The Lab dropdown */}
-            <div
-              className="relative"
-              onMouseEnter={() => setLabDesktopOpen(true)}
-              onMouseLeave={() => setLabDesktopOpen(false)}
-            >
-              <button
-                aria-haspopup="true"
-                aria-expanded={labDesktopOpen}
-                onClick={() => setLabDesktopOpen((v) => !v)}
-                style={{
-                  ...navLinkStyle,
-                  textDecoration: isLabActive ? `underline 2px var(--boi-red)` : 'none',
-                  textUnderlineOffset: '3px',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                }}
-                className="px-3 py-1.5 rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4 flex items-center gap-1"
-              >
-                The Lab
-                <ChevronDown
-                  className="w-3 h-3 transition-transform"
-                  style={{ transform: labDesktopOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
-                />
-              </button>
-
-              {labDesktopOpen && (
-                <div
-                  className="absolute top-full left-0 mt-1 bg-white border border-border rounded-xl shadow-lg py-2 z-50"
-                  style={{ minWidth: '220px' }}
-                  role="menu"
-                >
-                  {LAB_TOOLS.map((tool) => {
-                    const isLive = tool.status === 'live';
-                    if (isLive && tool.href) {
-                      return (
-                        <Link
-                          key={tool.id}
-                          href={tool.href}
-                          role="menuitem"
-                          onClick={() => setLabDesktopOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2 hover:bg-surface transition-colors text-sm"
-                          style={{ color: 'var(--boi-navy)', fontFamily: 'var(--font-inter)', fontWeight: 500 }}
-                        >
-                          <span aria-hidden="true">{tool.emoji}</span>
-                          {tool.name}
-                        </Link>
-                      );
-                    }
-                    return (
-                      <div
-                        key={tool.id}
-                        role="menuitem"
-                        aria-disabled="true"
-                        className="flex items-center gap-2 px-4 py-2 text-sm cursor-default"
-                        style={{ color: '#999', fontFamily: 'var(--font-inter)' }}
-                      >
-                        <span aria-hidden="true">{tool.emoji}</span>
-                        {tool.name}
-                        <span className="ml-auto text-xs" style={{ color: '#bbb' }}>(soon)</span>
-                      </div>
-                    );
-                  })}
-                  <div className="border-t border-border mt-2 pt-2 px-4">
-                    <Link
-                      href="/lab"
-                      role="menuitem"
-                      onClick={() => setLabDesktopOpen(false)}
-                      className="text-xs font-bold hover:underline"
-                      style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-fredoka)' }}
-                    >
-                      See all Lab tools →
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* About */}
-            {(() => {
-              const active = pathname === '/about';
-              return (
-                <Link
-                  href="/about"
-                  style={{
-                    ...navLinkStyle,
-                    textDecoration: active ? `underline 2px var(--boi-red)` : 'none',
-                    textUnderlineOffset: '3px',
-                  }}
-                  className="px-3 py-1.5 rounded-lg transition-all hover:underline hover:decoration-[var(--boi-red)] hover:decoration-2 hover:underline-offset-4"
-                >
-                  About
+              ))}
+            </Drop>
+            <Drop label="The Lab" active={isAt(pathname, '/lab')}>
+              {LAB_LINKS.map(({ href, label, emoji }) => (
+                <Link key={href} href={href} className="flex items-center gap-2.5 rounded-[10px] px-4 min-h-[44px] hover:bg-[#eaf3fa] font-inter font-medium text-base text-boi-navy">
+                  <span aria-hidden="true">{emoji}</span>{label}
                 </Link>
-              );
-            })()}
+              ))}
+              <Link href="/lab" className="flex items-center rounded-[10px] px-4 min-h-[44px] hover:bg-[#eaf3fa] font-inter font-semibold text-base text-[#005a99]">See all Lab tools →</Link>
+            </Drop>
+            <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`${ITEM} ${pathname === '/about' ? 'underline' : ''}`}>About</Link>
           </nav>
 
-          {/* Right — CTA (desktop: text button, mobile: magnifying glass icon) */}
-          <div className="ml-auto flex items-center gap-2">
-            {/* Desktop CTA */}
-            <Link
-              href="/search"
-              className="hidden md:inline-flex items-center gap-1.5 text-white font-bold text-sm px-4 py-2 rounded-xl transition-opacity hover:opacity-90"
-              style={{
-                background: 'var(--boi-red)',
-                boxShadow: '0 2px 0 var(--boi-red-dark)',
-                fontFamily: 'var(--font-fredoka)',
-                fontWeight: 700,
-              }}
-            >
-              Search sets →
-            </Link>
-
-            {/* Mobile: search icon CTA */}
-            <Link
-              href="/search"
-              aria-label="Search sets"
-              className="md:hidden p-2 rounded-lg"
-              style={{ color: 'var(--boi-navy)' }}
-            >
-              <Search className="w-5 h-5" />
-            </Link>
-
-            {/* Mobile: hamburger */}
+          <div className={`ml-auto ${home ? 'min-[1170px]:ml-0' : 'min-[1260px]:ml-0'} shrink-0 flex items-center gap-1`}>
+            {!home && (
+              <Link href="/search" aria-label="Search sets" className={`inline-flex ${icon} text-boi-navy`}><Search className="w-[23px] h-[23px]" strokeWidth={2.3} /></Link>
+            )}
+            {CHANNELS.map(({ href, label, Icon, color }) => (
+              <a key={href} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className={`hidden min-[481px]:inline-flex ${icon}`} style={{ color }}><Icon className="w-[25px] h-[25px]" /></a>
+            ))}
+            <WishlistButton wideClass={wide} />
+            {SIGN_IN && (
+              <Link href="/auth" className="hidden min-[481px]:inline-flex items-center min-h-[44px] pl-3 font-inter font-semibold text-base text-boi-navy whitespace-nowrap hover:underline">Sign in</Link>
+            )}
             <button
-              className="md:hidden p-2 rounded-lg"
-              style={{ color: 'var(--boi-navy)' }}
-              onClick={() => setMobileOpen(!mobileOpen)}
-              aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+              type="button"
+              className={`inline-flex ${burger} ${icon} text-boi-navy`}
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-controls="site-menu"
+              aria-label={open ? 'Close menu' : 'Open menu'}
             >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {open ? <X className="w-[26px] h-[26px]" /> : <Menu className="w-[26px] h-[26px]" />}
             </button>
           </div>
         </div>
       </div>
 
-      {/* TricolourStripe — 4px on inner pages */}
-      <TricolourStripe height={4} />
+      <TricolourStripe height={5} />
 
-      {/* Mobile menu drawer */}
-      {mobileOpen && (
-        <div className="md:hidden bg-white border-t border-border shadow-lg">
-          <nav className="max-w-site mx-auto px-4 py-4 flex flex-col gap-1">
-            {/* Regular links (Sets → News) */}
-            {NAV_LINKS.map(({ href, label }) => (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setMobileOpen(false)}
-                style={{ fontFamily: 'var(--font-inter)', fontWeight: 600, color: 'var(--boi-navy)' }}
-                className="px-4 py-3 rounded-lg hover:bg-surface transition-colors text-sm"
-              >
-                {label}
-              </Link>
+      <nav id="site-menu" aria-label="Menu" hidden={!open} className={`${burger} absolute inset-x-0 top-full bg-white border-b border-border shadow-lg max-h-[calc(100dvh-77px)] overflow-y-auto`}>
+        <div className="max-w-site mx-auto px-4 pt-3 pb-6 grid grid-cols-2 min-[700px]:grid-cols-4 gap-x-5 gap-y-4">
+          <div>
+            {NAV_LINKS.map(({ href, label }) => <Link key={href} href={href} className={drawerLink}>{label}</Link>)}
+          </div>
+          <div>
+            {READ_LINKS.map(({ href, label }) => <Link key={href} href={href} className={drawerLink}>{label}</Link>)}
+          </div>
+          <div>
+            <Link href="/lab" className={drawerLink}>The Lab</Link>
+            {LAB_LINKS.map(({ href, label }) => (
+              <Link key={href} href={href} className="flex items-center min-h-[44px] font-inter font-medium text-base text-boi-navy hover:underline">{label}</Link>
             ))}
-
-            {/* The Lab — expandable section */}
-            <div>
-              <button
-                onClick={() => setLabMobileOpen((v) => !v)}
-                style={{ fontFamily: 'var(--font-inter)', fontWeight: 600, color: 'var(--boi-navy)' }}
-                className="w-full text-left px-4 py-3 rounded-lg hover:bg-surface transition-colors text-sm flex items-center justify-between"
-                aria-expanded={labMobileOpen}
-              >
-                The Lab
-                <ChevronDown
-                  className="w-4 h-4 transition-transform"
-                  style={{ transform: labMobileOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
-                />
-              </button>
-
-              {labMobileOpen && (
-                <div className="pl-4 pb-1 flex flex-col gap-0.5">
-                  {LAB_TOOLS.map((tool) => {
-                    const isLive = tool.status === 'live';
-                    if (isLive && tool.href) {
-                      return (
-                        <Link
-                          key={tool.id}
-                          href={tool.href}
-                          onClick={() => { setMobileOpen(false); setLabMobileOpen(false); }}
-                          className="flex items-center gap-2 px-4 py-2.5 rounded-lg hover:bg-surface transition-colors text-sm"
-                          style={{ color: 'var(--boi-navy)', fontFamily: 'var(--font-inter)' }}
-                        >
-                          <span aria-hidden="true">{tool.emoji}</span>
-                          {tool.name}
-                        </Link>
-                      );
-                    }
-                    return (
-                      <div
-                        key={tool.id}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm"
-                        style={{ color: '#aaa', fontFamily: 'var(--font-inter)' }}
-                      >
-                        <span aria-hidden="true">{tool.emoji}</span>
-                        {tool.name}
-                        <span className="ml-auto text-xs">(soon)</span>
-                      </div>
-                    );
-                  })}
-                  <Link
-                    href="/lab"
-                    onClick={() => { setMobileOpen(false); setLabMobileOpen(false); }}
-                    className="px-4 py-2.5 text-xs font-bold hover:underline"
-                    style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-fredoka)' }}
-                  >
-                    See all Lab tools →
-                  </Link>
-                </div>
-              )}
-            </div>
-
-            {/* About */}
-            <Link
-              href="/about"
-              onClick={() => setMobileOpen(false)}
-              style={{ fontFamily: 'var(--font-inter)', fontWeight: 600, color: 'var(--boi-navy)' }}
-              className="px-4 py-3 rounded-lg hover:bg-surface transition-colors text-sm"
-            >
-              About
-            </Link>
-          </nav>
+          </div>
+          <div>
+            <Link href="/wishlist" className={drawerLink}>My Wishlist</Link>
+            {FEATURE_FLAGS.myCollectionPage && <Link href="/my" className={drawerLink}>My Collection</Link>}
+            {SIGN_IN && <Link href="/auth" className={drawerLink}>Sign in</Link>}
+            <Link href="/about" className={drawerLink}>About</Link>
+            <Link href="/contact" className={drawerLink}>Contact</Link>
+            {CHANNELS.map(({ href, short, Icon }) => (
+              <a key={href} href={href} target="_blank" rel="noopener noreferrer" className={`${drawerLink} gap-2.5`}><Icon className="w-5 h-5" />{short}</a>
+            ))}
+          </div>
         </div>
-      )}
+      </nav>
     </header>
   );
 }

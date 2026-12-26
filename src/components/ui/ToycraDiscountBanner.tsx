@@ -82,7 +82,7 @@ export function ToycraDiscountBanner({ variant = 'full' }: ToycraDiscountBannerP
         </div>
         <button
           onClick={copyCode}
-          className="shrink-0 bg-dark text-white font-bold px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors text-sm uppercase tracking-wide"
+          className="shrink-0 bg-dark text-white font-bold px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors text-sm tracking-wide"
         >
           {copied ? '✓ Code Copied!' : 'Copy ABHINAV12'}
         </button>

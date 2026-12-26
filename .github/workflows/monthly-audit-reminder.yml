@@ -29,7 +29,7 @@ jobs:
                   from: 'Bricks of India <abhinav@bricksofindia.com>',
                   to: [process.env.BRIEF_EMAIL],
                   subject: 'BOI Monthly 360° Audit due',
-                  html: '<p>The monthly BOI 360° evidence audit is due.</p><p>Run the standing procedure in <code>docs/AUDIT_RUNBOOK.md</code>.</p>',
+                  html: '<p>The monthly BOI 360° evidence audit is due.</p><p>Run the standing procedure. It is kept in the private operations repository.</p>',
                 }),
               });
               if (!res.ok) { console.error(\`Resend failed (\${res.status}): \${await res.text()}\`); process.exit(1); }

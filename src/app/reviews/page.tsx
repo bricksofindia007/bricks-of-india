@@ -4,6 +4,9 @@ import { buildMetadata } from '@/lib/metadata';
 import { supabase } from '@/lib/supabase';
 import { ReviewCard } from '@/components/content/ArticleCard';
 import { REVIEW_CARD_COLS } from '@/lib/article-cards';
+import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
+
+type ReviewRow = Parameters<typeof ReviewCard>[0]['review'];
 import { MASCOTS } from '@/lib/brand';
 
 // P10 revalidate audit (29 Sep): this route had no revalidate of its own and was either built
@@ -17,18 +20,30 @@ export const metadata: Metadata = buildMetadata({
   path: '/reviews',
 });
 
+// CF-28: the list is one shared KV copy, refreshed every 60 min (LIST_CLOCKS.reviews). Read in full, a page at a time.
+// A database error shows the "loading" state, as before (reviews stays null), and nothing is stored.
 export default async function ReviewsPage() {
-  const { data: reviews } = await supabase
-    .from('reviews')
-    .select(REVIEW_CARD_COLS)
-    .order('published_at', { ascending: false });
+  let reviews: ReviewRow[] | null = null;
+  try {
+    const readReviewsPage = (from: number, to: number) =>
+      supabase
+        .from('reviews')
+        .select(REVIEW_CARD_COLS)
+        .not('published_at', 'is', null)
+        .order('published_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to);
+    reviews = await cachedList('reviews-list', LIST_CLOCKS.reviews, () => readAllRows<ReviewRow>(readReviewsPage));
+  } catch (e) {
+    console.error('[reviews] list read failed:', (e as Error).message);
+  }
 
   return (
     <div className="bg-white min-h-screen">
       <div className="py-12 px-4" style={{ background: "var(--boi-sky)" }}>
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-6xl mb-2" style={{ color: "var(--boi-navy)" }}>LEGO REVIEWS</h1>
+            <h1 className="font-heading text-6xl mb-2" style={{ color: "var(--boi-navy)" }}>LEGO reviews</h1>
             <p className="font-body text-lg" style={{ color: "var(--boi-navy)", opacity: 0.75 }}>
               Honest. Opinionated. Wallet-aware. We tell you exactly what&apos;s worth buying in India — and what isn&apos;t.
               No corporate speak. No fence-sitting. On that note, let&apos;s begin.
@@ -42,12 +57,12 @@ export default async function ReviewsPage() {
         {!reviews || reviews.length === 0 ? (
           <div className="text-center py-20">
             <Image src={MASCOTS.blue.phone} alt="Coming soon" width={150} height={150} className="mx-auto mb-4 object-contain" />
-            <h2 className="font-heading text-dark text-3xl mb-2">REVIEWS LOADING</h2>
+            <h2 className="font-heading text-dark text-3xl mb-2">Reviews loading</h2>
             <p className="text-gray-400 font-body">We&apos;re building sets as fast as our wallets allow. Reviews coming soon.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {reviews.map((review: any) => <ReviewCard key={review.id} review={review} />)}
+            {reviews.map((review) => <ReviewCard key={review.id} review={review} />)}
           </div>
         )}
       </div>

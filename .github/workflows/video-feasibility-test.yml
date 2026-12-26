@@ -28,7 +28,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install system dependencies
-        run: sudo apt-get update -y && sudo apt-get install -y ffmpeg
+        run: sudo apt-get update -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 && sudo apt-get install -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 ffmpeg
 
       - name: Install Python dependencies
         run: pip install -r scripts/video/requirements.txt
@@ -39,9 +39,18 @@ jobs:
           echo "Memory:"; free -h
           echo "Disk:"; df -h /
 
+      - name: Fetch the private drafting prompts (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting prompts (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 2d6c758c6a6165fba31b7973e0185d46de6d1e34 prompts/video-system.txt
+          QUIET
+
       - name: Run full Stage 1-6 pipeline with resource monitoring
         working-directory: scripts/video
         env:
+          BOI_VIDEO_PROMPT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/video-system.txt
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GEMINI_SOCIAL_API_KEY: ${{ secrets.GEMINI_SOCIAL_API_KEY }}

@@ -1,0 +1,47 @@
+name: Weekly catalogue update (started by hand)
+
+# Started by hand. A dry run prints counts and writes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: print counts only, write nothing'
+        type: boolean
+        default: true
+      allow_large:
+        description: 'Allow a run that adds or changes more than the row limit'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalogue-weekly
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Weekly update (counts, then writes only when dry_run is off)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+          ALLOW_LARGE: ${{ inputs.allow_large && 'true' || 'false' }}
+        run: node scripts/sync-weekly-catalogue.mjs
+      # Last step: list prices against the current full price. Dry run only: prints counts and
+      # writes nothing to the database. A stop (too few matches, or an empty store list) makes the run red.
+      - name: Check saved list prices (dry run, counts only)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/sync-list-prices.mjs

@@ -123,10 +123,16 @@ def sanitize_script(raw: str) -> str:
 _RUPEE_AMOUNT_RE = re.compile(r"₹\s*(\d{1,3}(?:,\d{2,3})*)(?:\.(\d+))?")
 
 
+def spoken_whole_rupees(whole: int) -> str:
+    """The spoken form of a whole-rupee amount, shortened. num2words writes a comma after
+    'thousand' and an 'and' before the last group, and the voice says both as extra words. The budget's price phrase
+    ('one thousand three hundred forty nine rupees') has neither. Same words, same figures, one word shorter."""
+    return num2words(whole, lang="en").replace(", ", " ").replace(" and ", " ")
+
 def normalize_currency_for_tts(script: str) -> str:
     def replace(m: re.Match) -> str:
         whole = int(m.group(1).replace(",", ""))
-        words = num2words(whole, lang="en")
+        words = spoken_whole_rupees(whole)
         if m.group(2):
             paise_words = num2words(int(m.group(2)), lang="en")
             return f"{words} rupees and {paise_words} paise"
@@ -172,7 +178,10 @@ CTA_OR_SIGNOFF_RE = re.compile(
     re.IGNORECASE,
 )
 
-OPENER_SIMILARITY_THRESHOLD = 0.85
+import sys as _sys_gt
+_sys_gt.path.insert(0, str(_Path(__file__).resolve().parent))
+from private_values import load_number as _load_number_gt  # noqa: E402
+OPENER_SIMILARITY_THRESHOLD = _load_number_gt('BOI_OPENER_THRESHOLD_PATH', 0.85, 0.0, 1.0)
 
 # Set-number extraction: a direct port of the web pipeline's
 # extractSetNumberCandidates() (src/lib/lint.ts:75), not a bare digit regex.
@@ -343,33 +352,65 @@ def gate_no_cta_ending(script: str) -> GateResult:
     return GateResult("G4_no_cta_ending", True)
 
 
-_PIECE_COUNT_RE = re.compile(r"\b(\d[\d,]*)\s*(?:-|\s)?piece", re.IGNORECASE)
+# A stated piece count: "4,287 piece", "4287-piece", "4,287 pieces", "4,287 pcs", "4,287 parts", "4,287 bricks".
+_PIECE_COUNT_RE = re.compile(r"\b(\d[\d,]*)\s*(?:-|\s)?(?:pieces?|pcs|parts|bricks)\b", re.IGNORECASE)
+# Any 4 to 7 digit token that is not part of a larger number (commas and digits around it are excluded).
+_DIGIT_TOKEN_RE = re.compile(r"(?<!\d)(?<!\d,)(\d{4,7})(?!\d)(?!,\d)")
 
 
 def gate_factuality(script: str, pieces: int | None, sets_lookup) -> GateResult:
     """sets_lookup(set_number: str) -> dict|None with at least a 'pieces' key.
 
-    Per spec: any set number extracted via structural context (see
-    extract_set_number_candidates) must exist in the catalog -- hard fail if
-    not. Any piece count explicitly stated in the script text must match the
-    catalog exactly (+-0), not just the task's supplied `pieces` value --
-    the script could restate a piece count Gemini invented despite the
-    system prompt's "invent nothing" instruction, and that's exactly the
-    class of error this gate exists to catch.
+    Checks (story 99, 17 Dec: a 4,287-piece count passed for a 3,745-piece set):
+    1. A set number found by structural context must exist in the catalogue (unchanged).
+    2. Every 4 to 7 digit token is looked up in the catalogue, whatever its context. A token that is itself a
+       stated piece count is not a set number.
+    3. A stated piece count (pieces, piece, pcs, parts, bricks) must belong to an identified set. A count with no
+       identified set fails.
+    4. Every stated count must equal the catalogue count of every structural set (unchanged) and of some identified set.
+    A script with no set number and no piece count passes.
     """
     numbers = extract_set_number_candidates(script)
     for num in numbers:
-        row = sets_lookup(num)
-        if row is None:
+        if sets_lookup(num) is None:
             return GateResult("G5_factuality", False, f"set number {num} mentioned in script does not exist in catalog")
-        catalog_pieces = row.get("pieces")
+
+    counts = [int(m.group(1).replace(",", "")) for m in _PIECE_COUNT_RE.finditer(script)]
+    count_spans = {m.start(1) for m in _PIECE_COUNT_RE.finditer(script)}
+    identified: dict[str, int | None] = {}
+    for m in _DIGIT_TOKEN_RE.finditer(script):
+        tok = m.group(1)
+        if m.start(1) in count_spans or re.search(r"[₹$£€]\s*$", script[max(0, m.start(1) - 4):m.start(1)]):
+            continue  # a piece count or a price, not a set number
+        row = sets_lookup(tok)
+        if row is not None:
+            identified[tok] = row.get("pieces")
+    for num in numbers:
+        row = sets_lookup(num)
+        identified[num] = row.get("pieces")
+
+    # The video's own set (the task's `pieces`) is identified even when the script names no set number.
+    known = {c for c in identified.values() if c is not None}
+    if pieces is not None:
+        known.add(pieces)
+    if counts and not identified and pieces is None:
+        return GateResult("G5_factuality", False,
+                          f"script states {counts[0]} pieces but names no catalogue set (cannot verify)")
+    for stated in counts:
+        if (identified or pieces is not None) and known and stated not in known:
+            return GateResult(
+                "G5_factuality", False,
+                f"script states {stated} pieces; catalogue says {sorted(known)} for sets {sorted(identified)}"
+                + (f" and this video's set {pieces}" if pieces is not None else ""),
+            )
+    for num in numbers:
+        catalog_pieces = (sets_lookup(num) or {}).get("pieces")
         if catalog_pieces is not None:
-            for stated in _PIECE_COUNT_RE.findall(script):
-                stated_int = int(stated.replace(",", ""))
-                if stated_int != catalog_pieces:
+            for stated in counts:
+                if stated != catalog_pieces:
                     return GateResult(
                         "G5_factuality", False,
-                        f"set {num}: script states {stated_int} pieces, catalog says {catalog_pieces}",
+                        f"set {num}: script states {stated} pieces, catalog says {catalog_pieces}",
                     )
     return GateResult("G5_factuality", True)
 

@@ -98,7 +98,7 @@ def send_success(set_data: dict, platforms: dict, row_id: int = None) -> None:
     html = f"""
 <h2>Social Post Confirmed</h2>
 <p><strong>Set:</strong> {set_name} ({set_num})</p>
-<p><strong>Piece count:</strong> {set_data.get('num_parts', 'unknown')}</p>
+<p><strong>Piece count:</strong> {set_data.get('num_parts') or 'unknown'}</p>
 {row_line}
 <h3>Platform Status</h3>
 <table border="1" cellpadding="8" style="border-collapse:collapse;">

@@ -7,7 +7,7 @@
 // — if the upstream CDN blocks, rate-limits, or restructures, every share
 // card on WhatsApp/X/LinkedIn goes blank silently. This route puts our origin
 // (behind Cloudflare's Mumbai edge, so cache HITs after first fetch) between
-// crawlers and the CDNs, and falls back to /fallback-hero.png on any upstream
+// crawlers and the CDNs, and falls back to /no-picture-yet.jpg on any upstream
 // failure so a share card is never image-less.
 //
 // Strict host allowlist — this is a proxy, and an open proxy is an SSRF hole.
@@ -20,7 +20,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { proxyImage } from '@/lib/img-proxy';
 
-const FALLBACK_PATH = '/fallback-hero.png';
+const FALLBACK_PATH = '/no-picture-yet.jpg';
 
 export async function GET(req: NextRequest) {
   const fallback = () => NextResponse.redirect(new URL(FALLBACK_PATH, req.nextUrl.origin), 302);

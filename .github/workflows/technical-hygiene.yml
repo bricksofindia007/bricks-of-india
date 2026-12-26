@@ -39,7 +39,10 @@ jobs:
           cache: 'npm'
 
       - name: Install Chromium
-        run: sudo apt-get install -y chromium-browser
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Install Chromium" <<'QUIET'
+          sudo apt-get install -y chromium-browser
+          QUIET
 
       - name: Install dependencies
         run: npm ci
@@ -62,4 +65,15 @@ jobs:
           CHROME_PATH: /usr/bin/chromium-browser
           BRICKSET_API_KEY: ${{ secrets.BRICKSET_API_KEY }}
           REBRICKABLE_API_KEY: ${{ secrets.REBRICKABLE_API_KEY }}
-        run: npx tsx scripts/technical-hygiene.mjs
+          BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Run technical hygiene checks" <<'QUIET'
+          npx tsx scripts/technical-hygiene.mjs
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

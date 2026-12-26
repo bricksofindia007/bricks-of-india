@@ -1,0 +1,37 @@
+name: Content checks (weekly, full)
+
+# The two content checks run on every pull request and push to main against a saved sample
+# (ci.yml). This workflow runs the same scripts in full, against production, once a week and by hand.
+# It reads production only here. It mails the owner only when a run fails (GitHub's failed-run notice).
+
+on:
+  schedule:
+    - cron: '20 6 * * 0'  # Sunday 06:20 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-content-checks:
+    name: Full content checks against production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Review/aggregateRating schema integrity check (full, production)
+        run: npx tsx scripts/check-review-schema-integrity.ts
+
+      - name: Set-mention link integrity check (full, production)
+        run: npx tsx scripts/check-set-mention-links.ts

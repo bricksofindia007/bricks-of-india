@@ -25,7 +25,7 @@ FEATURE_FLAGS = {
     # src/lib/feature-flags.ts (accountsEnabled); keep both in sync by hand. Added 17 Oct 2026.
     "accounts_enabled": False,
     # Review policy page structure (queue item 14, 22 Oct 2026). Mirrors src/lib/feature-flags.ts (reviewPolicyPage).
-    "review_policy_page": False,
+    "review_policy_page": True,
     # Data deletion and age-rule page structure (queue item 4, 22 Oct 2026). Mirrors src/lib/feature-flags.ts.
     "data_deletion_page": False,
     "age_rule_page": False,
@@ -129,21 +129,25 @@ FEATURE_FLAGS = {
     "p4_groq_fallback_enabled": False,
     "p4_groq_fallback_model": "openai/gpt-oss-120b",
 
-    # Spend guard pilot (AI daily caps). Off: the Groq provider makes no guard check and writes no counts.
-    "ai_spend_guard_pilot": False,
+    # Daily AI caps (owner decision, 24 Oct). On: Gemini, Groq and Cerebras calls are counted per UTC day and refused at the
+    # stop line; warn and stop mails come from the job that runs every three hours. Mirrored in src/lib/feature-flags.ts; keep in sync.
+    "ai_spend_guard_pilot": True,
     # My Collection (Bundle 2). Hearts on set cards and set pages; the My Collection page
     # itself. Both off until the launch. Mirrored in src/lib/feature-flags.ts; keep in sync.
-    "my_collection_hearts": False,
-    "my_collection_page": False,
+    "my_collection_hearts": True,
+    "my_collection_page": True,
+    "my_collection_figures": False,
     # Link tags for YouTube and Instagram links (placements list, 23 Oct 2026). Off: the tags send
     # nothing; the links are unchanged. Mirrored in src/lib/feature-flags.ts; keep in sync.
-    "key_events": False,
+    "key_events": True,
     # Sign-in by email code (owner Option A, 23 Oct 2026). Off: no code is issued, counted or sent.
     # Mirrored in src/lib/feature-flags.ts; keep in sync.
     "sign_in_by_email": False,
     # Share control on Lab tools and Minifig HQ (share plan, 23 Oct 2026). Off: no control, nothing sent.
     # Mirrored in src/lib/feature-flags.ts (shareEnabled); keep both in sync by hand.
-    "share_enabled": False,
+    "share_enabled": True,
+    # Guest wishlist view at /wishlist (order 1560). Off: not found. Mirrored in src/lib/feature-flags.ts (guestWishlistPage); keep in sync.
+    "guest_wishlist_page": True,
     # Human check (Turnstile) on the admin sign-in form. Off. Mirrored in src/lib/feature-flags.ts (adminTurnstile); keep in sync.
     "admin_turnstile": False,
     # Theme pages with no priced set: noindex, follow, left out of the sitemap (25 Oct 2026). Off: unchanged.
@@ -152,4 +156,19 @@ FEATURE_FLAGS = {
     # Owner-only daily visit totals (order 0050, issue 822). Off: owner page is 404 and nothing is written.
     # Never shown publicly. Mirrored in src/lib/feature-flags.ts (visitorCounter); keep in sync.
     "visitor_counter": False,
+    # One switch for "unpriced sets hidden from search" (orders 0840, 0870): the sitemap lists only sets with a store price,
+    # and set pages without a price are noindex. Off = the live site. Mirrored in src/lib/feature-flags.ts (unpricedSetsHidden).
+    "unpriced_sets_hidden": True,
+    # The share card image (wishlist and collection, option A). Off until the owner has seen it on staging. Off = no card.
+    # Mirrored in src/lib/feature-flags.ts (shareCardImage); keep in sync.
+    "share_card_image": True,
+    # Brick-Mas Bash page (D-2026-12-20-05): /brickmas-bash is live and listed in the sitemap while on; not found and left out when off.
+    # Mirrored in src/lib/feature-flags.ts (brickmasBashPage); keep in sync.
+    "brickmas_bash_page": True,
+    # The Brick Stories section (/brick-stories). Off = not found, no menu or footer link, not in the sitemap.
+    # Mirrored in src/lib/feature-flags.ts (brickStories); keep in sync.
+    "brick_stories": True,
+    # "Today in LEGO India" homepage strip (release 6, D-2026-12-18-01). Off: no strip. Mirrored in src/lib/feature-flags.ts (todayStripHomepage); keep in sync.
+    "today_strip_homepage": True,
+    # The two duplicate-review redirects are switched in config/review-redirect-switch.json (next.config.mjs reads it).
 }

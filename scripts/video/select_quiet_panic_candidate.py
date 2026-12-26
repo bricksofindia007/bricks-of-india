@@ -37,7 +37,9 @@ two independent videos for the same set concurrently.
 import argparse
 import json
 import os
+import re
 import sys
+import urllib.parse
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -60,6 +62,11 @@ SUPABASE_SERVICE_ROLE_KEY = get_secret('SUPABASE_SERVICE_ROLE_KEY')
 ELIGIBLE_STORE_IDS = ('mybrickhouse', 'toycra')
 CLAIMED_STATUSES = ('pending_approval', 'approved', 'posted_ig', 'posted_yt', 'posted_both', 'rejected')
 PAGE = 1000  # PostgREST caps at 1000 rows/request regardless of .limit()/.range()
+
+# Selection rules, owner decision 24 Nov 2026 (after the Puss in Boots case):
+MIN_PIECES = 100                       # (a) only sets with 100 pieces or more
+EXCLUDED_LISTING_PHRASES = ('pack of', 'combo', 'set of')   # (b) listing names with these are skipped
+PREFERRED_STORE = 'mybrickhouse'      # (c) LEGO.in price when LEGO.in has the set in stock; Toycra only when it does not
 
 
 def get_supabase():
@@ -103,7 +110,7 @@ def in_stock_priced_listings(sb) -> list:
     null-price filter is applied."""
     return _paginate(lambda offset, page: (
         sb.table('store_prices')
-        .select('set_id,store_id,price_inr,in_stock')
+        .select('set_id,store_id,price_inr,in_stock,product_url')
         .in_('store_id', ELIGIBLE_STORE_IDS)
         .eq('in_stock', True)
         .range(offset, offset + page - 1)
@@ -122,27 +129,64 @@ def all_sets_by_set_number(sb) -> dict:
     return {row['set_number']: row for row in rows}
 
 
+def listing_name_text(product_url) -> str:
+    """The listing's name as it appears in its product URL (store_prices has no name column):
+    lower case, separators as spaces. An approximation of the listing title; see the 2b PR."""
+    s = urllib.parse.unquote(product_url or '').lower()
+    return re.sub(r'[-_/+.]', ' ', s)
+
+
+def listing_is_excluded(row: dict) -> bool:
+    """Rule (b): a listing whose name says 'pack of', 'combo' or 'set of' is not a single set."""
+    text = listing_name_text(row.get('product_url'))
+    return any(phrase in text for phrase in EXCLUDED_LISTING_PHRASES)
+
+
+def set_is_eligible(set_row: dict | None) -> bool:
+    """Rule (a): at least MIN_PIECES pieces. A missing piece count is not eligible."""
+    pieces = set_row.get('pieces') if set_row else None
+    return isinstance(pieces, int) and pieces >= MIN_PIECES
+
+
+def choose_listing(listings_for_set: list) -> dict | None:
+    """Rule (c): the LEGO.in (mybrickhouse) listing when it is in stock; Toycra only when LEGO.in has no
+    usable in-stock listing. Listings excluded by rule (b) are never chosen."""
+    usable = [r for r in listings_for_set if r.get('in_stock') and not listing_is_excluded(r)]
+    for row in usable:
+        if row.get('store_id') == PREFERRED_STORE:
+            return row
+    for row in usable:
+        if row.get('store_id') == 'toycra':
+            return row
+    return None
+
+
+def group_listings(listings: list) -> dict:
+    """set_number -> its listing rows, in first-seen order."""
+    groups: dict = {}
+    for row in listings:
+        groups.setdefault(row['set_id'], []).append(row)  # misleadingly named column, see module docstring
+    return groups
+
+
 def select_candidates(limit: int = 1) -> list:
-    """Up to `limit` eligible candidates: in-stock + priced at MyBrickHouse
-    or Toycra, set_number not already claimed. First-eligible-match order
-    (by store_prices row order) -- no ranking logic beyond that, per
-    operator instruction to keep this simple for now."""
+    """Up to `limit` eligible candidates, in first-seen set order: set not already claimed, at least
+    MIN_PIECES pieces, and a usable listing chosen by choose_listing()."""
     sb = get_supabase()
     claimed = claimed_set_numbers(sb)
     listings = in_stock_priced_listings(sb)
     sets_by_number = all_sets_by_set_number(sb)
 
     candidates = []
-    seen_set_numbers = set()
-    for row in listings:
-        set_number = row['set_id']  # misleadingly named column, see module docstring
+    for set_number, rows in group_listings(listings).items():
+        if set_number in claimed:
+            continue
         set_row = sets_by_number.get(set_number)
-        if not set_row:
+        if not set_is_eligible(set_row):
             continue
-        if set_number in claimed or set_number in seen_set_numbers:
+        row = choose_listing(rows)
+        if row is None:
             continue
-        seen_set_numbers.add(set_number)
-
         candidates.append({
             'set_number': set_number,
             'set_title': set_row['name'],
@@ -158,8 +202,7 @@ def select_candidates(limit: int = 1) -> list:
 
 
 def check_set_number(set_number: str) -> dict:
-    """Test/diagnostic mode: report whether a specific set_number is
-    currently eligible, and why not if it isn't."""
+    """Test/diagnostic mode: report whether a specific set_number is currently eligible, and why not if it isn't."""
     sb = get_supabase()
     claimed = claimed_set_numbers(sb)
     if set_number in claimed:
@@ -169,20 +212,20 @@ def check_set_number(set_number: str) -> dict:
     if not set_row.data:
         return {'eligible': False, 'reason': 'set_number not found in sets table', 'set_number': set_number}
     s = set_row.data[0]
+    if not set_is_eligible(s):
+        return {'eligible': False, 'reason': f'fewer than {MIN_PIECES} pieces (rule a)', 'set_number': set_number}
 
     listing = (
         sb.table('store_prices')
-        .select('set_id,store_id,price_inr,in_stock')
+        .select('set_id,store_id,price_inr,in_stock,product_url')
         .eq('set_id', set_number)  # misleadingly named column, see module docstring
         .in_('store_id', ELIGIBLE_STORE_IDS)
-        .eq('in_stock', True)
-        .limit(1)
         .execute()
     )
-    if not listing.data:
-        return {'eligible': False, 'reason': 'no in-stock MyBrickHouse/Toycra store_prices row for this set', 'set_number': set_number}
+    row = choose_listing(listing.data or [])
+    if row is None:
+        return {'eligible': False, 'reason': 'no usable in-stock listing (pack/combo/set-of names excluded, rule b)', 'set_number': set_number}
 
-    row = listing.data[0]
     return {
         'eligible': True,
         'set_number': set_number,
@@ -193,7 +236,6 @@ def check_set_number(set_number: str) -> dict:
         'price_inr': row['price_inr'],
         'store_id': row['store_id'],
     }
-
 
 def main():
     parser = argparse.ArgumentParser(description='Select Quiet Panic candidate(s) from store_prices (MyBrickHouse/Toycra), excluding already-claimed set_numbers.')

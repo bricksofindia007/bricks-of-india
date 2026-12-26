@@ -67,6 +67,7 @@ from moviepy.editor import (  # noqa: E402
 from supabase import create_client  # noqa: E402
 
 import gates  # noqa: E402
+import script_captions  # noqa: E402  (subtitles from the script text; F-N36)
 import prompts  # noqa: E402
 from price_baseline import pick_baselines  # noqa: E402  (#383)
 
@@ -970,9 +971,10 @@ def generate_script(title: str, price_inr: float, pieces: int | None, theme: str
             _gemini_pace()
             from google import genai
             from google.genai import types
-            client = genai.Client(api_key=gemini_key)
+            # The system instruction is rejected on the SDK's default API version (order 0760): use v1beta.
+            client = genai.Client(api_key=gemini_key, http_options=types.HttpOptions(api_version='v1beta'))
             res = gemini_generate(
-                client, site="video", model="gemini-2.5-flash", system=prompts.SYSTEM_PROMPT, user=task_prompt,
+                client, site="video", model="gemini-3.5-flash-lite", system=prompts.SYSTEM_PROMPT, user=task_prompt,
                 config=types.GenerateContentConfig(system_instruction=prompts.SYSTEM_PROMPT),
                 budget=run_budget(),
             )
@@ -1066,6 +1068,8 @@ def get_recent_scripts_excluding(sb, exclude_id: str, n: int = 30) -> list[str]:
 # tightened to 90-110 on 2026-07-06 but this budget was never revisited.
 # Extra margin while the fixed retry note proves itself in production.
 MAX_GENERATION_ATTEMPTS = 6
+# A provider outage stops the run. Only gate exhaustion (exit 1) moves on to another set.
+EXIT_PROVIDER_OUTAGE = 3
 
 # Root-cause fix, 2026-07-09 (Abhinav, explicit): this used to be a single
 # static RETRY_NOTE -- "must be under 125 words" -- written 2026-07-05 for
@@ -1146,6 +1150,8 @@ def _build_retry_note(report: "gates.GateReport") -> str:
             if r.gate == "G1_word_count":
                 n = len(report.sanitized_script.split())
                 lines.append(f"- {_word_count_retry_note(n)}")
+            elif r.gate == "G3_contains_rupee":
+                lines.append("- Write every price with the rupee sign, for example ₹12,999. Never write \"Rs\" or the word \"rupees\".")
             else:
                 lines.append(f"- {r.gate}: {r.reason}")
     lines.append("Fix ALL of the above in this attempt -- do not regenerate blind and risk introducing a new problem elsewhere in the script.")
@@ -1207,7 +1213,7 @@ def build_escalation_note(report: gates.GateReport, remediation_attempted: str) 
     }
 
 
-def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport, str, int | None, int | None]:
+def run_gates_with_one_retry(sb, candidate: dict, max_attempts: int = MAX_GENERATION_ATTEMPTS, send_skip_email: bool = True) -> tuple[str, gates.GateReport, str, int | None, int | None]:
     """Returns (sanitized_script, gate_report, provider, input_tokens,
     output_tokens) -- provider/token fields added 2026-08-19, see
     ScriptGenResult's docstring."""
@@ -1220,7 +1226,7 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
     retry_note = None
     report = None
     provider_error: BothProvidersFailedError | None = None
-    for attempt in range(1, MAX_GENERATION_ATTEMPTS + 1):
+    for attempt in range(1, max_attempts + 1):
         try:
             raw_script = generate_script(candidate["title"], candidate["price_inr"], candidate.get("pieces"), candidate.get("theme"), retry_note=retry_note, set_number=candidate.get("set_number"))
         except BothProvidersFailedError as e:
@@ -1233,10 +1239,10 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
             # outage) and retry, same as any other gate failure, still
             # bounded by MAX_GENERATION_ATTEMPTS.
             provider_error = e
-            print(f"Both providers failed on attempt {attempt}/{MAX_GENERATION_ATTEMPTS}: {e}", file=sys.stderr)
-            if attempt < MAX_GENERATION_ATTEMPTS:
+            print(f"Both providers failed on attempt {attempt}/{max_attempts}: {e}", file=sys.stderr)
+            if attempt < max_attempts:
                 _retry_backoff_sleep(attempt, provider_failure=True)
-                print(f"Regenerating (attempt {attempt + 1}/{MAX_GENERATION_ATTEMPTS})...", file=sys.stderr)
+                print(f"Regenerating (attempt {attempt + 1}/{max_attempts})...", file=sys.stderr)
                 continue
             # Final attempt, still a provider outage: break instead of the
             # old sys.exit(1) here (issue #97) -- that used to skip the
@@ -1271,10 +1277,10 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
         for r in report.results:
             if not r.passed:
                 print(f"  {r.gate}: {r.reason}", file=sys.stderr)
-        if attempt < MAX_GENERATION_ATTEMPTS:
+        if attempt < max_attempts:
             retry_note = _build_retry_note(report)
             _retry_backoff_sleep(attempt)
-            print(f"Regenerating (attempt {attempt + 1}/{MAX_GENERATION_ATTEMPTS})...", file=sys.stderr)
+            print(f"Regenerating (attempt {attempt + 1}/{max_attempts})...", file=sys.stderr)
 
     if provider_error is not None:
         # Issue #97 fix (2026-08-30): the loop ended via break on a final-
@@ -1290,15 +1296,15 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
             candidate_title = candidate.get("title") or "today's candidate"
             notifier_mod.send_skip_notification(
                 reason=f"Script for {candidate_title!r} could not be generated -- both providers "
-                       f"(Gemini and Groq/Cerebras) were unavailable on attempt {MAX_GENERATION_ATTEMPTS}/{MAX_GENERATION_ATTEMPTS}: {provider_error}",
+                       f"(Gemini and Groq/Cerebras) were unavailable on attempt {max_attempts}/{max_attempts}: {provider_error}",
                 candidate_title=candidate.get("title"),
                 gate_failures=None,
             )
         except Exception as exc:
             print(f"WARN: failed to send skip notification for provider outage: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(EXIT_PROVIDER_OUTAGE)
 
-    print(f"ERROR: script failed gates {MAX_GENERATION_ATTEMPTS} times. Aborting, not publishing.", file=sys.stderr)
+    print(f"ERROR: script failed gates {max_attempts} times. Aborting, not publishing.", file=sys.stderr)
     for r in report.results:
         status = "PASS" if r.passed else "FAIL"
         print(f"  [{status}] {r.gate}: {r.reason}", file=sys.stderr)
@@ -1321,7 +1327,8 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
         )
         gate_failures = [f"{g['gate']}: {g['what_it_caught']} ({g['technical_reason']})" for g in note["gates"]]
         candidate_title = candidate.get("title") or "today's candidate"
-        notifier_mod.send_skip_notification(
+        if send_skip_email:
+            notifier_mod.send_skip_notification(
             reason=f"Script for {candidate_title!r} failed quality gates {MAX_GENERATION_ATTEMPTS} times in a row -- no video produced today.",
             candidate_title=candidate.get("title"),
             gate_failures=gate_failures,
@@ -1329,7 +1336,10 @@ def run_gates_with_one_retry(sb, candidate: dict) -> tuple[str, gates.GateReport
     except Exception as exc:
         print(f"WARN: failed to send skip notification for exhausted gate retries: {exc}", file=sys.stderr)
 
-    sys.exit(1)
+    # The failed gates travel with the exit, so the next-set loop can name them in its one summary email.
+    _exhausted = SystemExit(1)
+    _exhausted.gate_report = report
+    raise _exhausted
 
 
 # ── STEP 6: TTS ─────────────────────────────────────────────────────────────────
@@ -1702,7 +1712,9 @@ def resolve_candidate_images(candidate: dict) -> list[Path]:
 
     print(f"  [Brickset images for {candidate['title']} (set {set_number})]", file=sys.stderr)
     brickset_urls = brickset_gallery_images(set_number)
-    downloaded = download_images(brickset_urls, prefix="brickset", max_images=12)
+    # Every official photo Brickset returns (9 to 28 in practice), bounded at 40, is downloaded before
+    # the studio and composite tests pick the clean ones; the tests themselves are unchanged.
+    downloaded = download_images(brickset_urls, prefix="brickset", max_images=40)
     studio = filter_studio_images(downloaded)
     if len(studio) >= MIN_STUDIO_IMAGES:
         _log_image_diag(set_number, len(brickset_urls), len(downloaded), len(studio), False, len(studio))
@@ -1919,6 +1931,18 @@ def transcribe_for_captions(audio_path: Path, initial_prompt: str | None = None)
     return _cap_caption_segment_duration(segments)
 
 
+def transcribe_words(audio_path: Path, initial_prompt: str | None = None) -> list[dict]:
+    """Word timestamps of the rendered audio. Used for TIMING only: the on-screen words come from the script
+    (script_captions.caption_segments), so a mis-heard word can no longer reach the screen (F-N36)."""
+    import whisper
+    model = whisper.load_model("base")
+    result = model.transcribe(str(audio_path), initial_prompt=initial_prompt, word_timestamps=True)
+    words = []
+    for s in result["segments"]:
+        words.extend(s.get("words") or [])
+    return script_captions.timing_words(words)
+
+
 def _wrap_caption_text(draw, text: str, font, max_width: int) -> list[str]:
     words = text.split()
     lines, line = [], ""
@@ -2049,16 +2073,26 @@ def render_with_caption_gate(
         if total_duration > 90:
             print("WARNING: video exceeds 90s — IG Reels/YT Shorts may reject or truncate.")
 
-        print("Transcribing rendered audio for captions (Whisper, catches real TTS pronunciation)...")
-        segments = transcribe_for_captions(output_path, initial_prompt=caption_initial_prompt)
+        print("Transcribing rendered audio for timing only (Whisper word times; the on-screen words are the script's)...")
+        timing = transcribe_words(output_path, initial_prompt=caption_initial_prompt)
         if phase_mark:
             phase_mark(f"whisper_attempt{attempt}")
+        try:
+            segments = script_captions.caption_segments(script, timing)
+            timing_problem = None
+        except ValueError as e:
+            # No speech timing (e.g. a silent dry run): nothing can be timed, so the gate fails below.
+            segments, timing_problem = [], str(e)
         captioned_path = output_path.with_name(output_path.stem + "_captioned.mp4")
         burn_captions(output_path, segments, captioned_path)
         if phase_mark:
             phase_mark(f"burn_captions_attempt{attempt}")
 
-        g11_result = gates.gate_caption_fidelity(caption_glossary, segments, numerals=caption_numerals)
+        # F-N36: the on-screen text must equal the approved script word for word. An exact check; a mismatch
+        # fails the video and it is never approved, not even as an exception.
+        gate = script_captions.gate_script_caption(script, segments)
+        reason = gate.reason if timing_problem is None else f"{gate.reason}; {timing_problem}"
+        g11_result = gates.GateResult(gate.gate, gate.passed, reason)
         print(f"  [{'PASS' if g11_result.passed else 'FAIL'}] {g11_result.gate}: {g11_result.reason}")
 
         # Bug found 2026-07-06, confirmed via SHA256 (not just file size):
@@ -2780,6 +2814,14 @@ def main() -> None:
         # incidental correlation, not a guarantee for every future insert
         # path -- publish order must be pinned to the field that actually
         # defines "Story #N" ordering.
+        # Order 1941 item 6: rows held for a price reason go back to 'approved' once their check passes.
+        # A failure here leaves the held rows as they are; it never blocks the normal queue.
+        try:
+            requeued = price_check.requeue_passing(sb)
+            if requeued:
+                print(f"PRICE CHECK: requeued {len(requeued)} held row(s) whose price check now passes: {requeued}")
+        except Exception as exc:
+            print(f"PRICE CHECK: requeue skipped, held rows unchanged: {exc}", file=sys.stderr)
         approved_res = sb.table("video_posts").select("*").eq("status", "approved").order("story_number").execute()
         approved_rows = approved_res.data
         head = approved_rows[0] if approved_rows else None
@@ -2819,11 +2861,13 @@ def main() -> None:
             vid = video_post["id"]
             print(f"\n--- Publishing {vid} (story #{video_post.get('story_number')}, {video_post['set_title']}) ---")
 
-            # P23: the stored price must match the current in-stock price for
-            # this store. A mismatch, an out-of-stock item or no listing holds
-            # the row (publish_blocked + a plain note giving both prices).
-            # Nothing else is changed, and nothing is posted.
-            verdict = price_check.check_row(sb, video_post)
+            # P23 (order 0960): the stored price must match the price at its store
+            # OR the set's MRP. Stock status never blocks a post. The row is held
+            # only when the stored price matches neither, or nothing can be compared
+            # (publish_blocked + a plain note naming the stored, store and MRP
+            # prices). Nothing else is changed, and nothing is posted.
+            mrp = price_check.fetch_mrp(sb, video_post.get("set_number"))
+            verdict = price_check.check_row(sb, video_post, mrp)
             if verdict["decision"] == "block":
                 print(f"PRICE CHECK: {vid} not posted: {verdict['note']}")
                 price_check.hold(sb, video_post, verdict)
@@ -2963,8 +3007,11 @@ def main() -> None:
             preflight_or_exit(sb, 'VID-P4')
             # P23b: the bank of approved, unposted videos is full -> skip generation.
             import generation_bank
-            generate_ok, bank_line = generation_bank.bank_decision(sb, datetime.now(timezone.utc))
+            _now = datetime.now(timezone.utc)
+            generate_ok, bank_line = generation_bank.bank_decision(sb, _now)
             print(bank_line)
+            for _line in generation_bank.housekeeping(sb, 'vidp4', _now):
+                print(_line)
             if not generate_ok:
                 return
         if args.cloud_generate and not args.pick:
@@ -3028,7 +3075,26 @@ def main() -> None:
         print(f"Selected: {candidate['title']} ({candidate['product_url']})")
         print(f"Using {len(image_paths)} studio image(s) for this render.")
 
-        script, report, script_provider, script_input_tokens, script_output_tokens = run_gates_with_one_retry(sb, candidate)
+        if args.url:
+            script, report, script_provider, script_input_tokens, script_output_tokens = run_gates_with_one_retry(sb, candidate)
+        else:
+            # A set that fails its gates rests for 30 minutes and the run tries the next set, within the run's AI call limit.
+            # A provider outage stops the run.
+            import next_set
+            import notifier as notifier_mod
+            _budget = run_budget()
+            first = candidate
+            candidate, image_paths, (script, report, script_provider, script_input_tokens, script_output_tokens) = next_set.run_with_next_set(
+                candidates, idx,
+                lambda c, max_attempts, send_skip_email: run_gates_with_one_retry(sb, c, max_attempts=max_attempts, send_skip_email=send_skip_email),
+                lambda c: image_paths if c is first else resolve_candidate_images(c),
+                MIN_STUDIO_IMAGES,
+                lambda: datetime.now(timezone.utc),
+                print,
+                calls_left=lambda: _budget["maxCalls"] - _budget["calls"],
+                notify=lambda reason, gate_failures: notifier_mod.send_skip_notification(reason=reason, candidate_title=None, gate_failures=gate_failures),
+                max_attempts=MAX_GENERATION_ATTEMPTS,
+            )
         _mark("script_generation_and_gates")
         print("\n--- SCRIPT ---")
         print(script)
@@ -3116,7 +3182,7 @@ def main() -> None:
         file_stem = f"story{story_number:04d}_{video_id}"
         print("Stage 2: uploading captioned video + QC frames to storage...")
         storage_url = publish_mod.upload_video_to_storage(sb, str(output_path), f"{file_stem}.mp4")
-        qc_urls = publish_mod.extract_and_upload_qc_frames(sb, str(output_path), file_stem)
+        qc_urls = publish_mod.qc_frames_or_none(sb, str(output_path), file_stem)  # A7: a QC failure no longer stops the row
         _mark("upload_video_and_qc_frames")
 
         # Generation-to-ready timing: real measurement, stored under the

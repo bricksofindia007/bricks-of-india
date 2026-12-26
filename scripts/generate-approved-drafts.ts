@@ -1,3 +1,4 @@
+import { readPageText, readPageJson } from '../src/lib/page-read';
 /**
  * RADAR-04 (batch) — Generate article bodies for all approved pending_drafts
  * that have no draft_body yet.
@@ -15,7 +16,7 @@
  * like a burst/QPS spike server-side. Pacing applies at any billing tier.
  */
 
-import { resolveSourceSet } from '../src/lib/set-identity';
+import { resolveSourceSet } from '../src/lib/set-identity-read';
 import { sendAlert } from './lib/alert.mjs';
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
@@ -37,6 +38,8 @@ const REJECTED_BY_GATES = 'rejected_by_gates: ';
 import { FEATURE_FLAGS } from '../src/lib/feature-flags';
 import { formatHardRuleFailures } from '../src/lib/hard-rules';
 import { AiLimitError } from './lib/ai-guard.mjs';
+import { sendAlertChecked } from './lib/alert.mjs';
+import { guideOpenerAlert } from './lib/guide-opener-alert';
 
 // ── CLI flags ─────────────────────────────────────────────────────────────────
 
@@ -144,7 +147,7 @@ async function fetchFullBody(url: string): Promise<string | null> {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return null;
-    const html = await res.text();
+    const html = await readPageText(res);
     const $ = load(html);
 
     $('nav, header, footer, aside, script, style, iframe, figure').remove();
@@ -197,7 +200,7 @@ async function bricksetIsGwp(setNumber: string): Promise<boolean> {
   try {
     const params = JSON.stringify({ setNumber: `${setNumber}-1`, pageSize: 1 });
     const r = await fetch(`https://brickset.com/api/v3.asmx/getSets?apiKey=${encodeURIComponent(key)}&userHash=&params=${encodeURIComponent(params)}`, { signal: AbortSignal.timeout(8000) });
-    const j = r.ok ? await r.json() as { status?: string; sets?: { availability?: string }[] } : null;
+    const j = r.ok ? await readPageJson(r) as { status?: string; sets?: { availability?: string }[] } : null;
     return j?.status === 'success' && j.sets?.[0]?.availability === 'LEGO Gift with Purchase';
   } catch { return false; }
 }
@@ -605,6 +608,12 @@ if (IS_MAIN) (async () => {
         if (outcome.failoverUsed) { fallbackAttempted++; fallbackLintFailed++; } else { geminiLintFailed++; }
         const failoverNote = outcome.failoverUsed ? ` [${outcome.provider.toUpperCase()} FAILOVER]` : '';
         console.log(`REJECTED, kept 30 days (${outcome.wordCount}w, format=${outcome.format}, provider=${outcome.provider}${failoverNote}) — ${failureReasons || 'gate failure'}`);
+        // A guide rejected at the opener gate (after its one regeneration) sends one alert naming the draft.
+        const openerAlert = guideOpenerAlert({ format: draft.draft_format, title: draft.draft_title ?? draft.source_title, draftId: draft.id, reasons: failureReasons });
+        if (openerAlert) {
+          try { await sendAlertChecked(openerAlert.subject, openerAlert.body); }
+          catch (alertErr) { console.error(`[guide-opener-alert] not sent: ${(alertErr as Error).message}`); }
+        }
       }
     } catch (err: unknown) {
       // A safety-limit refusal stops the whole run (fail loudly); it is not counted as one failed draft.

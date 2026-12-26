@@ -31,8 +31,9 @@ jobs:
       cancel-in-progress: false
     # 10 most recent runs: 1m49s-3m29s (gh run list
     # --workflow=video-publish-poller.yml --limit 10, 2026-08-18). ~2.5x
-    # observed max.
-    timeout-minutes: 10
+    # observed max. 40 minutes covers the package step's worst case: two
+    # attempts of (120 s update + 900 s install), plus the other steps.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 
@@ -41,14 +42,39 @@ jobs:
           python-version: '3.11'
 
       - name: Install system dependencies
-        run: sudo apt-get update -y && sudo apt-get install -y ffmpeg tesseract-ocr
+        run: |
+          missing=""
+          command -v ffmpeg >/dev/null || missing="$missing ffmpeg"
+          command -v tesseract >/dev/null || missing="$missing tesseract-ocr"
+          if [ -z "$missing" ]; then
+            echo "ffmpeg and tesseract are already installed; skipping the package update"
+            exit 0
+          fi
+          for attempt in 1 2; do
+            if timeout 120 sudo apt-get update -y -o DPkg::Lock::Timeout=60 -o Acquire::Retries=3 -o Acquire::http::Timeout=20 \
+               && timeout 900 sudo apt-get install -y -o DPkg::Lock::Timeout=60 -o Acquire::Retries=3 -o Acquire::http::Timeout=20 $missing; then
+              exit 0
+            fi
+            echo "package step attempt $attempt failed"
+          done
+          echo "package step failed on both attempts; stopping"
+          exit 1
 
       - name: Install Python dependencies
         run: pip install -r scripts/video/requirements.txt
 
+      - name: Fetch the private drafting prompts (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting prompts (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 2d6c758c6a6165fba31b7973e0185d46de6d1e34 prompts/video-system.txt
+          QUIET
+
       - name: Poll for approved videos and publish
         working-directory: scripts/video
         env:
+          BOI_VIDEO_PROMPT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/video-system.txt
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}

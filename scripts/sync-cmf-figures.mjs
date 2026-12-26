@@ -7,6 +7,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { protectCorrected } from './lib/cmf-corrected.mjs';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -56,8 +57,11 @@ const CMF_SERIES = [
   { base: '71045', name: 'Series 25 Minifigures', year: 2024 },
   { base: '71047', name: 'Series 26 Minifigures', year: 2024 },
   { base: '71048', name: 'Series 27 Minifigures', year: 2024 },
-  { base: '71051', name: 'Series 28 Minifigures', year: 2026 },
-  { base: '71052', name: 'Series 29 Minifigures', year: 2026 },
+  // The four official names, as the product pages give them (25 Dec 2026).
+  { base: '71051', name: 'Animals Series 28', year: 2026 },
+  { base: '71052', name: 'Series 29', year: 2026 },
+  { base: '71053', name: 'Shrek Series', year: 2026 },
+  { base: '71054', name: 'Series 30', year: 2027 },
 ];
 
 async function fetchFigures(series) {
@@ -87,7 +91,7 @@ async function main() {
   for (const series of CMF_SERIES) {
     try {
       const figures = await fetchFigures(series);
-      const { error } = await sb.from('cmf_figures').upsert(figures, { onConflict: 'figure_number' });
+      const { error } = await sb.from('cmf_figures').upsert(protectCorrected(figures), { onConflict: 'figure_number' });
       if (error) throw error;
       console.log(`✓ ${series.name}: ${figures.length} figures`);
       total += figures.length;

@@ -4,9 +4,8 @@
 // hand-written map. Replaces 9 copies (TRACKED_STORES x2, STORE_NAMES,
 // STORE_LABELS x6, which-set STORES).
 //
-// Cost (G2): one tiny PostgREST read, cached in the Next data cache for
-// READ_REVALIDATE_SECONDS and shared by every route that calls it (same URL,
-// same cache key), plus React cache() dedupe within a render.
+// Cost (G2): one tiny PostgREST read per 24 h, kept as one shared copy in KV
+// (kv-list-cache.ts, CF-28), plus React cache() dedupe within a render.
 //
 // Failure (G14): a read error returns [] -- pages then show no store rows or
 // labels fall back to the raw store id. Never a stale hardcoded list.
@@ -14,6 +13,7 @@
 import { cache } from 'react';
 import { createServerClient } from './supabase';
 import { READ_REVALIDATE_SECONDS } from './price-freshness';
+import { cachedList, LIST_CLOCKS } from './kv-list-cache';
 
 export type Store = {
   id: string;
@@ -29,18 +29,23 @@ export type Store = {
 // set page regenerate hourly whatever its segment said (found 29 Sep, FP1.6).
 // The registry changes rarely; a store turned off shows as "No listing found
 // at {store}" until the page's own TTL, which is true, never wrong.
+// CF-28: one shared copy in KV for LIST_CLOCKS.stores (24 h). A read error is not stored, and returns [] as before.
 export const getStores = cache(async (revalidate: number = READ_REVALIDATE_SECONDS): Promise<Store[]> => {
-  const sb = createServerClient({ revalidate });
-  const { data, error } = await sb
-    .from('stores')
-    .select('id, name, site_url, display_order, affiliate_note, price_precision')
-    .eq('display_enabled', true)
-    .order('display_order', { ascending: true });
-  if (error) {
-    console.error('[stores] registry read failed:', error.message);
+  try {
+    return await cachedList('stores', LIST_CLOCKS.stores, async () => {
+      const sb = createServerClient({ revalidate });
+      const { data, error } = await sb
+        .from('stores')
+        .select('id, name, site_url, display_order, affiliate_note, price_precision')
+        .eq('display_enabled', true)
+        .order('display_order', { ascending: true });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as Store[];
+    });
+  } catch (e) {
+    console.error('[stores] registry read failed:', (e as Error).message);
     return [];
   }
-  return (data ?? []) as Store[];
 });
 
 /** id -> display name, for labelling rows that carry a store_id. */
@@ -51,4 +56,19 @@ export function storeLabels(stores: Store[]): Record<string, string> {
 /** Label for a store id; unknown ids show as-is (never a guessed name). */
 export function storeLabel(labels: Record<string, string>, id: string): string {
   return labels[id] ?? id;
+}
+
+/** Ids of the stores with display_enabled = true, for filtering price rows (see keepEnabled in ./store-filter). Empty when the registry read fails, so nothing is shown (fails closed). */
+export async function enabledStoreIds(revalidate?: number): Promise<Set<string>> {
+  return new Set((await getStores(revalidate)).map((s) => s.id));
+}
+
+/**
+ * Same ids, for the pages that build a cached list. A failed or empty store list is an error here, so
+ * the list is never stored as "no prices" or as an empty sitemap; the last good copy keeps serving.
+ */
+export async function requireEnabledStoreIds(revalidate?: number): Promise<Set<string>> {
+  const ids = await enabledStoreIds(revalidate);
+  if (ids.size === 0) throw new Error('store list unavailable: no enabled stores read');
+  return ids;
 }

@@ -5,16 +5,31 @@
 // image or passes it to their own share sheet. The preview shows the card's own words and no rupee value.
 // Failure behaviour: a failed draw or share shows a line and never blocks the page; it never claims a share was sent.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { SHARE_TEXT, shareEnabled } from '@/lib/share';
-import { cardCopy, cardFileName, drawShareCard, CARD_SIZES, type CardFormat, type CardKind } from '@/lib/share-card';
+import { cardCopy, cardFileName, drawShareCard, CARD_SIZES, type CardFormat, type ListKind } from '@/lib/share-card';
+import { loadCardAssets, loadSetImages } from '@/lib/share-card-assets';
 
-export function CollectionShare({ kind, count }: { kind: CardKind; count: number }) {
+// imageUrls: the set pictures the page already holds, in list order. Up to four are drawn; any that fail to load are left out.
+export function CollectionShare({ kind, count, imageUrls = [] }: { kind: ListKind; count: number; imageUrls?: (string | null)[] }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // The set pictures are loaded when the visitor opens the share box, not on the page. The request itself is kept, so the box
+  // and the button share one load, however fast they are used.
+  const picturesRef = useRef<Promise<HTMLImageElement[]> | null>(null);
 
-  if (!shareEnabled(FEATURE_FLAGS)) return null;
+  function setPictures(): Promise<HTMLImageElement[]> {
+    if (picturesRef.current === null) picturesRef.current = loadSetImages(imageUrls.filter((u): u is string => !!u));
+    return picturesRef.current;
+  }
+
+  async function openBox() {
+    setOpen(true);
+    void setPictures();
+  }
+
+  if (!shareEnabled(FEATURE_FLAGS) || !FEATURE_FLAGS.shareCardImage) return null;
 
   async function buildCard(format: CardFormat): Promise<Blob | null> {
     const canvas = document.createElement('canvas');
@@ -23,7 +38,10 @@ export function CollectionShare({ kind, count }: { kind: CardKind; count: number
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    drawShareCard(ctx, format, cardCopy(kind, count));
+    const copy = cardCopy(kind, count);
+    const assets = await loadCardAssets(copy.mascot);
+    const pictures = await setPictures();
+    drawShareCard(ctx, format, copy, { ...assets, setImages: pictures });
     return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
   }
 
@@ -84,10 +102,10 @@ export function CollectionShare({ kind, count }: { kind: CardKind; count: number
   }
 
   return (
-    <div className="mt-6">
+    <div className="mt-6 mb-6">
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openBox}
         className="rounded-full border border-neutral-300 px-4 py-2 text-sm font-semibold"
       >
         {SHARE_TEXT.button}

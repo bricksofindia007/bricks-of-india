@@ -1,12 +1,26 @@
+import fs from 'node:fs';
+
 /** @type {import('next').NextConfig} */
+// Switch for the two duplicate-review redirects (order 0870). Off until the owner signs them off (G16). Read here because
+// this file cannot import the TypeScript flags.
+const REVIEW_DUPLICATE_REDIRECTS =
+  JSON.parse(fs.readFileSync(new URL('./config/review-redirect-switch.json', import.meta.url), 'utf8')).review_duplicate_redirects === true;
 // 2026-08-23: no-op comment, diagnostic commit testing whether Netlify's
 // native git integration deploys independently of deploy.yml's netlify-cli
 // step.
 const nextConfig = {
   // No X-Powered-By header (3 Oct 2026): it only advertises the framework.
   poweredByHeader: false,
+  // J-N1 (20 Dec 2026): on the no-storage build every route renders per request (layout.tsx calls unstable_noStore). Next then
+  // streams the page's <title> and meta tags into the body after </head> for any browser-like user agent. Matching every user
+  // agent here makes Next send the metadata inside the head, as it does on the static build. Page text is not changed.
+  htmlLimitedBots: '.*',
   async redirects() {
     return [
+      // The release calendar is now the upcoming sets page. Permanent: 308.
+      { source: '/calendar', destination: '/upcoming-sets', permanent: true },
+      // One Deals page (25 Dec 2026): the Lab deals address leads to /deals for good. The query stays.
+      { source: '/lab/deals', destination: '/deals', permanent: true },
       // Old query-string theme addresses (?page=, ?sort=) redirect in src/middleware.ts, which drops the query.
       // #213 (Wave 1 PR-H, 2026-09-26): the heat map is hidden pending a
       // rebuild -- its figures were hardcoded, not live Trends data.
@@ -16,6 +30,18 @@ const nextConfig = {
         source: '/lab/heat-map',
         destination: '/lab',
         permanent: false,
+      },
+      // Decision (c), order 1846 (later than decision 7): /shareables and every path under it redirect permanently to /lab
+      // (308). The page file stays at src/app/shareables/page.tsx and is unreachable while this redirect is in place.
+      {
+        source: '/shareables',
+        destination: '/lab',
+        permanent: true,
+      },
+      {
+        source: '/shareables/:path*',
+        destination: '/lab',
+        permanent: true,
       },
       {
         source: '/search',
@@ -33,14 +59,48 @@ const nextConfig = {
       },
       // 24 Oct 2026: a duplicate review of the same set. The page with the stronger content is the one kept (owner's
       // provisional choice). Shipped only after the impressions check (owner).
+      ...(REVIEW_DUPLICATE_REDIRECTS ? [
       {
         source: '/reviews/lego-sagrada-famlia-21065-worth-76400-2',
         destination: '/reviews/lego-sagrada-famlia-21065-worth-76400',
         permanent: true,
       },
       {
-        source: '/reviews/lego-ideas-21373-downton-abbey-worth-the-wait',
-        destination: '/reviews/lego-ideas-21373-downton-abbey-worth-33600',
+        source: '/reviews/lego-ideas-21373-downton-abbey-worth-33600',
+        destination: '/reviews/lego-ideas-21373-downton-abbey-worth-the-wait',
+        permanent: true,
+      },
+      ] : []),
+      // The duplicate John Deere 42157 review of 14 Oct is unpublished; its address goes to the kept review.
+      {
+        source: '/reviews/lego-john-deere-948l-ii-skidder-42157-worth-19999-2',
+        destination: '/reviews/lego-john-deere-948l-ii-skidder-42157-worth-19999',
+        permanent: true,
+      },
+      // Five duplicate review pairs. Each copy below is unpublished and forwards to the kept review.
+      {
+        source: '/reviews/lego-tower-bridge-21067-worth-10300',
+        destination: '/reviews/lego-architecture-tower-bridge-21067-worth-29999',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-don-donkey-kong-arcade-72051-worth-25700',
+        destination: '/reviews/lego-donkey-kong-arcade-72051-worth-17999',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-bmw-m3-e30-77263-worth-2900',
+        destination: '/reviews/lego-bmw-m3-e30-77263-worth-2999',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-77264-jaguar-f-type-project-7-land-rover-defender-class',
+        destination: '/reviews/lego-77264-jaguar-project-7-land-rover-defender-worth-5999',
+        permanent: true,
+      },
+      {
+        source: '/reviews/lego-heartlake-city-grand-hotel-42704-worth-15999-2',
+        destination: '/reviews/lego-heartlake-city-grand-hotel-42704-worth-15999',
         permanent: true,
       },
       // 24 Oct 2026: /themes/series-16-minifigures is a collectible minifig series, so it goes to Minifig HQ.
@@ -321,8 +381,6 @@ const nextConfig = {
       { protocol: 'https', hostname: 'cdn.rebrickable.com' },
       { protocol: 'https', hostname: 'rebrickable.com' },
       { protocol: 'https', hostname: 'www.lego.com' },
-      { protocol: 'https', hostname: 'images.brickset.com' },
-      { protocol: 'https', hostname: 'brickset.com' },
       { protocol: 'https', hostname: 'm.media-amazon.com' },
       { protocol: 'https', hostname: '*.supabase.co' },
       { protocol: 'https', hostname: 'img.youtube.com' },
@@ -418,13 +476,6 @@ const nextConfig = {
       // Lab tool pages — 24h fresh, 1d stale
       {
         source: '/lab/:path+',
-        headers: [
-          { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
-        ],
-      },
-      // /lab/deals — 24h ISR — overrides the rule above (last match wins)
-      {
-        source: '/lab/deals',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=86400' },
         ],

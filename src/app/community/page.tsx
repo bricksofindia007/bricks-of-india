@@ -1,3 +1,4 @@
+import { must } from '@/lib/read-result';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -28,11 +29,11 @@ interface Spotlight {
 }
 
 export default async function CommunityPage() {
-  const { data: spotlights } = await supabase
+  const spotlights = must(await supabase
     .from('community_spotlights')
     .select('id, slug, builder_name, location, bio, photos, published_at')
     .eq('published', true)
-    .order('published_at', { ascending: false });
+    .order('published_at', { ascending: false }));
 
   return (
     <div className="bg-white min-h-screen">
@@ -40,10 +41,10 @@ export default async function CommunityPage() {
       <div className="py-12 px-4" style={{ background: 'var(--boi-navy)' }}>
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <p className="font-body text-sm font-bold mb-2 uppercase tracking-widest" style={{ color: 'var(--boi-yellow)' }}>
+            <p className="font-body text-sm font-bold mb-2 tracking-widest" style={{ color: 'var(--boi-yellow)' }}>
               Builder Spotlights
             </p>
-            <h1 className="font-heading text-6xl mb-3 text-white">COMMUNITY</h1>
+            <h1 className="font-heading text-6xl mb-3 text-white">Community</h1>
             <p className="font-body text-lg max-w-xl" style={{ color: 'rgba(255,255,255,0.75)' }}>
               India&apos;s most remarkable LEGO builders — profiled, celebrated, and mildly interrogated about their set storage solutions.
             </p>
@@ -68,10 +69,13 @@ export default async function CommunityPage() {
               height={150}
               className="mx-auto mb-6 object-contain"
             />
-            <h2 className="font-heading text-dark text-3xl mb-3">SPOTLIGHTS INCOMING</h2>
+            <h2 className="font-heading text-dark text-3xl mb-3">Spotlights incoming</h2>
             <p className="text-gray-500 font-body text-lg max-w-md mx-auto mb-8">
               We&apos;re in the field, identifying and mildly interrogating India&apos;s most remarkable LEGO builders.
-              First spotlights landing June 2026.
+              Spotlights land the moment the first builder says yes. Could be you.
+            </p>
+            <p className="text-gray-500 font-body text-sm max-w-md mx-auto mb-8">
+              Updated 19 December 2026: we removed our old June date. No spotlight is live yet.
             </p>
             <Link
               href="/contact?subject=Builder+Spotlight+Feature"

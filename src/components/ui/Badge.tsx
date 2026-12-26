@@ -10,7 +10,7 @@ export function Badge({ children, variant = 'primary', className }: BadgeProps) 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide',
+        'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide',
         {
           'bg-primary text-white': variant === 'primary',
           'bg-secondary text-white': variant === 'secondary',
@@ -23,6 +23,15 @@ export function Badge({ children, variant = 'primary', className }: BadgeProps) 
       )}
     >
       {children}
+    </span>
+  );
+}
+
+// The words are the same as LOWEST_IN_90_DAYS in src/lib/lowest-90.ts (the tag only shows when the flag is on).
+export function LowestIn90Badge() {
+  return (
+    <span className="inline-flex items-center gap-1 px-3 py-1 bg-deal-green text-white text-xs font-bold rounded-full whitespace-nowrap">
+      Lowest in 90 days
     </span>
   );
 }

@@ -13,9 +13,13 @@ name: VID-P4 Daily Cloud Generation
 
 on:
   schedule:
-    - cron: '30 0 * * 0,3,5'   # VID-P4 posting days: Wed/Fri/Sun, 06:00 IST
+    - cron: '30 0 * * *'   # VID-P4 generation: daily, 06:00 IST (reserve rule)
   workflow_dispatch:  # manual trigger for testing
     inputs:
+      source:
+        description: 'Set by the scheduler Worker; leave empty for a manual run (the same-day guard applies only to scheduled and Worker runs)'
+        required: false
+        type: string
       rerender_id:
         description: 'OPTIONAL: video_posts.id to re-render in place (re-sanitized script, fresh TTS, fresh Whisper captions, new badge -- same storage_url, status/story_number/id untouched). Leave blank for the normal daily --cloud-generate run. engine.py --rerender already existed for this; this input just gives it a cloud path, since VID-P4 has no local render environment (Stage 2 cloud pivot, 2026-07-06).'
         required: false
@@ -35,9 +39,29 @@ jobs:
       needs: 'read,write,upload'
     secrets: inherit
 
-  generate:
+  same-day:
     needs: [quota-gate]
     if: needs.quota-gate.outputs.proceed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/ci/same-day-guard.mjs video-generate-daily.yml "$GITHUB_RUN_ID" "${{ github.event_name }}" "${{ inputs.source }}" >> "$GITHUB_OUTPUT"
+
+  generate:
+    needs: [quota-gate, same-day]
+    if: needs.quota-gate.outputs.proceed == 'true' && needs.same-day.outputs.run == 'true'
     runs-on: ubuntu-24.04
     env:
       G19_TERMS: ${{ secrets.G19_TERMS }}  # G19 term list (never in the repo); gates fail closed without it
@@ -91,7 +115,7 @@ jobs:
         # fix this incident, and this specific scoping approach is
         # confirmed unsafe on this runner image.
         timeout-minutes: 8
-        run: sudo apt-get update -y && sudo apt-get install -y ffmpeg
+        run: sudo apt-get update -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 && sudo apt-get install -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 ffmpeg
 
       - name: Install Python dependencies
         run: pip install -r scripts/video/requirements.txt
@@ -105,9 +129,26 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python day_ai_total.py
 
+      - name: Keep video intro and outro files between runs
+        # The two master clips come from a private Storage bucket on every run otherwise.
+        # Cache key is fixed: change the -v1 suffix if the clips in the bucket are replaced.
+        uses: actions/cache@v4
+        with:
+          path: scripts/video/master_assets
+          key: video-master-assets-v1
+
+      - name: Fetch the private drafting prompts (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private drafting prompts (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch 2d6c758c6a6165fba31b7973e0185d46de6d1e34  prompts/video-system.txt
+          QUIET
+
       - name: Generate candidate video
         working-directory: scripts/video
         env:
+          BOI_VIDEO_PROMPT_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/video-system.txt
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GEMINI_SOCIAL_API_KEY: ${{ secrets.GEMINI_SOCIAL_API_KEY }}

@@ -26,7 +26,12 @@ export class GeminiProvider implements Provider {
           });
         const usage = result.response.usageMetadata;
         await recordAiCall('gemini', MODEL_CONFIG.model, usage?.promptTokenCount ?? 0, usage?.candidatesTokenCount ?? 0);
-        return { text: result.response.text(), inputTokens: usage?.promptTokenCount, outputTokens: usage?.candidatesTokenCount };
+        return {
+          text: result.response.text(),
+          inputTokens: usage?.promptTokenCount,
+          outputTokens: usage?.candidatesTokenCount,
+          finishReason: result.response.candidates?.[0]?.finishReason,
+        };
       },
     });
   }

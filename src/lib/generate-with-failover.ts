@@ -1,15 +1,17 @@
-import { unverifiedSetCitations, citationFeedback } from './set-identity';
+import { unverifiedSetCitations, citationFeedback } from './set-identity-read';
 import { buildSystemPrompt, buildUserPrompt, parseDraftResponse } from './prompts/draft-prompt';
 import { GeminiProvider, GroqProvider, CerebrasProvider } from './providers';
 import type { Provider } from './providers';
 import { isCerebrasEligible } from './source-quality';
+import { callWithMarkerRetry, parseLogged, MarkersMissingError } from './draft-markers';
 import { lintDraft, type LintResult } from './lint';
 import { runHardRules, type HardRuleResult, type DraftFormat } from './hard-rules';
 import { FEATURE_FLAGS } from './feature-flags';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AiLimitError } from '../../scripts/lib/ai-guard.mjs';
 
-import { OPENER_FEEDBACK } from './opener-pattern';
+import { OPENER_FEEDBACK, openingSentence } from './opener-pattern';
+import { recentOpeners, promptOpeningSentences, openerReuseFeedback } from './recent-openers';
 import { AFFILIATE_FEEDBACK } from './affiliate-disclosure';
 import { gate14Check, blocking, type Gate14Facts, type Gate14Finding } from './gate14';
 import { gate14Feedback } from './gate14-facts';
@@ -111,7 +113,14 @@ export async function generateWithFailover(
   cerebrasKey: string | undefined,
   batchOpeners?: string[],   // bodies accepted earlier in this same batch run (Gate 8 same-batch race fix, 2026-07-02)
 ): Promise<GenerationOutcome> {
-  const systemPrompt = buildSystemPrompt();
+  // One read of the last published openings per generation: the prompt shows them and Gate 12 checks them.
+  const recent = await recentOpeners(sb);
+  // The recent openings the model is told to avoid when a draft repeats one (Gate 8 retry).
+  const recentAvoid = promptOpeningSentences(batchOpeners ?? [], recent).slice(0, 12);
+  const systemPrompt = buildSystemPrompt(
+    (batchOpeners ?? []).map((b) => openingSentence(b ?? '')),
+    promptOpeningSentences(batchOpeners ?? [], recent),
+  );
   const userPrompt   = buildUserPrompt(input);
 
   async function runLint(body: string, verdict: string | null, wordCount: number, title?: string): Promise<LintResult> {
@@ -128,7 +137,7 @@ export async function generateWithFailover(
           source_excerpt: input.sourceExcerpt,
         },
       },
-      { supabase: sb, skipHeroImage: true, batchOpeners },
+      { supabase: sb, skipHeroImage: true, batchOpeners, recentOpeners: recent },
     );
   }
 
@@ -148,16 +157,19 @@ export async function generateWithFailover(
     const citationFailed = !!lint?.gates.citationIdentity && !lint.gates.citationIdentity.pass;
     const openerFailed = !!lint?.gates.openerPattern && !lint.gates.openerPattern.pass;
     const affiliateFailed = !!lint?.gates.affiliateDisclosure && !lint.gates.affiliateDisclosure.pass;
+    // Gate 8 (opener uniqueness): one regeneration with the recent openings named as ones to avoid.
+    const uniquenessFailed = !!lint?.gates.openerUniqueness && !lint.gates.openerUniqueness.pass;
     const g14First = gate14For(first);
     const gate14Failed = !!input.gate14?.enforce && blocking(g14First).length > 0;
-    if (!citationFailed && !openerFailed && !affiliateFailed && !gate14Failed) return { parsed: first, lint: withGate14(lint, g14First), retried: false, gate14: g14First };
+    if (!citationFailed && !openerFailed && !uniquenessFailed && !affiliateFailed && !gate14Failed) return { parsed: first, lint: withGate14(lint, g14First), retried: false, gate14: g14First };
     const feedback: string[] = [];
     if (citationFailed) feedback.push(citationFeedback(await unverifiedSetCitations(sb, `${first.title}
 ${first.body}`)));
     if (openerFailed) feedback.push(OPENER_FEEDBACK);
+    if (uniquenessFailed) feedback.push(openerReuseFeedback(recentAvoid));
     if (affiliateFailed) feedback.push(AFFILIATE_FEEDBACK);
     if (gate14Failed) feedback.push(gate14Feedback(blocking(g14First)));
-    vlog(`Feedback gates failed (${[citationFailed && 'Gate 11', openerFailed && 'Gate 12', affiliateFailed && 'Gate 13', gate14Failed && 'Gate 14'].filter(Boolean).join(', ')}) -- regenerating once with feedback`);
+    vlog(`Feedback gates failed (${[citationFailed && 'Gate 11', openerFailed && 'Gate 12', uniquenessFailed && 'Gate 8', affiliateFailed && 'Gate 13', gate14Failed && 'Gate 14'].filter(Boolean).join(', ')}) -- regenerating once with feedback`);
     try {
       const text = await call(`${userPrompt}
 
@@ -197,11 +209,11 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
 
   vlog('Attempting Gemini...');
   try {
-    const { text } = await gemini.call({ systemPrompt, userPrompt });
+    const first = await callWithMarkerRetry(gemini, { systemPrompt, userPrompt }, 'gemini');
     vlog('Gemini succeeded — running lint + Gate 7');
     const { parsed, lint, gate14 } = await lintWithFeedbackRetry(
       async (up) => (await gemini.call({ systemPrompt, userPrompt: up })).text,
-      parseDraftResponse(text, input.format),
+      parseLogged(first.text, first.finishReason, input.format, 'gemini'),
     );
     const hardRules = runHardRules(parsed.body, input.format as DraftFormat, input.sourceUrl);
     const hardFail  = hardRules.some(r => !r.pass);
@@ -231,7 +243,8 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
 
   // ── Decide whether to failover ────────────────────────────────────────────────
   const errMsg    = (geminiErr instanceof Error ? geminiErr.message : String(geminiErr)).slice(0, 120);
-  const retryable = isRetryableGeminiError(geminiErr);
+  // A reply with no BOI_DRAFT markers (already retried once on the same provider) is retryable: fail over.
+  const retryable = isRetryableGeminiError(geminiErr) || geminiErr instanceof MarkersMissingError;
   vlog(`Gemini failed: ${errMsg}`);
   vlog(`Error classification: ${retryable ? 'RETRYABLE (429/5xx)' : 'NON-RETRYABLE — will not failover'}`);
 
@@ -283,12 +296,14 @@ REVISION REQUIRED: ${feedback.join(' ')}`);
   for (const { name, provider } of candidates) {
     vlog(`Triggering ${name} failover...`);
     try {
-      const { text } = await provider.call({ systemPrompt, userPrompt });
-      vlog(`${name} returned ${text.length} chars — parsing...`);
-      parsed = parseDraftResponse(text, input.format);
+      const got = await callWithMarkerRetry(provider, { systemPrompt, userPrompt }, name);
+      vlog(`${name} returned ${got.text.length} chars — parsing...`);
+      parsed = parseLogged(got.text, got.finishReason, input.format, name);
       usedProvider = name;
       break;
     } catch (fallbackErr) {
+      // A safety-limit refusal is never sent to the next provider; it fails the run.
+      if (fallbackErr instanceof AiLimitError) throw fallbackErr;
       lastFallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
       vlog(`${name} failed: ${lastFallbackMsg.slice(0, 120)}`);
     }

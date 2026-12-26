@@ -1,10 +1,12 @@
 import { lintDraft, extractSetNumberCandidates, type LintResult } from './lint';
+import { isBricksetUrl } from '@/lib/visitor-pictures';
 import { linkFirstSetMentions } from './link-set-mentions';
 import { submitToIndexNow } from './indexnow';
 import { resolveDisclaimerVariant, disclaimerTextFor, addUnlistedDisclaimerLine, STORE_DISPLAY_NAME, type SourceRetailer } from './review-disclaimer';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AFFILIATE_NOTE } from './affiliate-disclosure';
 import { storeDisplayName } from './store-display-names';
+import { requireEnabledStoreIdsFrom } from './store-list-read';
 
 const TOYCRA = storeDisplayName('toycra');
 const LEGO_IN = storeDisplayName('mybrickhouse');
@@ -49,7 +51,7 @@ export class PublishInsertError extends Error {
 //     publish with no image. The old Gate-4-hard-fail behavior (actions.ts)
 //     and old silent-null behavior (publish-drafts.mjs) are both replaced:
 //     every resolution path ends in applyHeroFallback(), which guarantees a
-//     non-null hero_image (falling back to '/fallback-hero.png', the same
+//     non-null hero_image (falling back to '/no-picture-yet.jpg', the same
 //     asset already used as the universal fallback in ImageWithFallback.tsx
 //     and the news/blog detail pages) before the row is ever inserted.
 //   - Opinion path: '/opinion' (MEDIUM-38 fix), not '/blog' — see resolveTarget.
@@ -72,7 +74,7 @@ export const UA = 'BricksOfIndia-RadarBot/1.0 (+https://bricksofindia.com)';
 
 const YOUTUBE_SRC_RE = /youtube\.com|youtu\.be/i;
 const YOUTUBE_IMG_RE = /ytimg\.com|yt3\.ggpht\.com|youtube\.com\/vi\//i;
-const HERO_FALLBACK   = '/fallback-hero.png';
+const HERO_FALLBACK   = '/no-picture-yet.jpg';
 // §7, Nav & Content Overhaul (2026-08-09) — News articles with no
 // set_number (fan-MOC / community-repost content, ~253 of 286 rows,
 // confirmed live) always end up here: they have no set to resolve a real
@@ -421,12 +423,21 @@ async function matchLocalSetByTitle(
   supabase: SupabaseClient,
 ): Promise<{ set_number: string; image_url: string } | null> {
   if (!title) return null;
-  const { data } = await supabase
-    .from('sets')
-    .select('set_number, name, image_url, theme')
-    .not('image_url', 'is', null)
-    .gte('year', 2024);
-  const rows = (data ?? []) as { set_number: string; name: string; image_url: string; theme: string | null }[];
+  // Every set from 2024 on, a page at a time (a request returns at most 1,000 rows).
+  type SetRow = { set_number: string; name: string; image_url: string; theme: string | null };
+  const rows: SetRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error: pageError } = await supabase
+      .from('sets')
+      .select('set_number, name, image_url, theme')
+      .not('image_url', 'is', null)
+      .gte('year', 2024)
+      .order('set_number', { ascending: true })
+      .range(from, from + 999);
+    if (pageError) throw new Error(pageError.message);
+    rows.push(...((page ?? []) as SetRow[]));
+    if (!page || page.length < 1000) break;
+  }
 
   const matches: { set_number: string; image_url: string }[] = [];
   for (const row of rows) {
@@ -543,6 +554,21 @@ export async function resolveYouTubeHeroImage(
 // path skips this. This replaces both the old hard-fail-on-broken-image
 // behavior (actions.ts Gate 4) and the old silent-omit-from-insert behavior
 // (both files, when heroImage ended up null/falsy at insert time).
+// "About one set" for a news article (23 Dec 2026): exactly one set number in the TITLES (the draft's title and
+// the source title), years (1900s, 2000s) and NCC-1701 ignored. Two set numbers, or a number only in the text, means no set.
+const NON_SET_TITLE_NUMBERS = new Set(['1701']);
+export function singleTitleSetNumber(draftTitle: string | null, sourceTitle: string | null): string | null {
+  const found = new Set<string>();
+  for (const t of [draftTitle ?? '', sourceTitle ?? '']) {
+    for (const m of t.matchAll(/(?<![0-9])([0-9]{4,6})(?![0-9])/g)) {
+      const n = m[1];
+      if (/^(19|20)[0-9]{2}$/.test(n) || NON_SET_TITLE_NUMBERS.has(n)) continue;
+      found.add(n);
+    }
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
 export async function resolveHeroImage(
   sourceUrl: string,
   draftTitle: string | null,
@@ -556,7 +582,7 @@ export async function resolveHeroImage(
   // external article to fetch an image from. Confirmed live 2026-08-09:
   // the #fragment is never sent to the server, so this "succeeds" by
   // fetching our own live /guides page and scraping ITS og:image (the
-  // site-wide default, /assets/og-image.jpg) -- a bland but technically-
+  // site-wide default, /assets/share-default.jpg) -- a bland but technically-
   // valid-looking result, not the honest "no image at source" this chain
   // is supposed to detect. Never attempt fetchOgImage() against our own
   // domain; go straight to the Rebrickable/local-catalog chain instead.
@@ -575,6 +601,12 @@ export async function resolveHeroImage(
   } else if (isEditorialCDN(heroImage)) {
     console.log(`[publish:hero] editorial CDN blocked (${heroImage ? new URL(heroImage).hostname : 'unknown'}) — running Rebrickable fallback chain`);
     heroImage = await resolveYouTubeHeroImage(draftTitle, draftBody ?? sourceTitle, supabase);
+  }
+
+  // (23 Dec 2026) no brickset.com picture is ever stored; a visitor's browser cannot load it.
+  if (isBricksetUrl(heroImage)) {
+    console.log('[publish:hero] brickset.com picture refused');
+    heroImage = null;
   }
 
   // HTTP check on whatever we have (skip for already-local paths like a
@@ -599,7 +631,7 @@ export async function resolveHeroImage(
     const { data: imgConflict } = await supabase.from(table).select('id').eq('hero_image', heroImage).maybeSingle();
     if (imgConflict) {
       heroImage = null;
-      const setNum = extractSetNumberCandidates(`${draftTitle ?? ''} ${sourceTitle ?? ''}`)[0];
+      const setNum = singleTitleSetNumber(draftTitle, sourceTitle);
       if (setNum) {
         const { data: setRow } = await supabase.from('sets').select('image_url').eq('set_number', setNum).maybeSingle();
         const candidate = (setRow as { image_url?: string } | null)?.image_url ?? null;
@@ -624,9 +656,15 @@ export async function resolveHeroImage(
   // Community Spotlight asset instead of the generic fallback — everything
   // else (a real set whose image resolution genuinely failed, or any other
   // table) keeps the generic HERO_FALLBACK exactly as before.
+  // An article about one set (see singleTitleSetNumber) takes that set's catalogue picture (never brickset.com); otherwise the news picture.
   if (table === 'news_articles') {
-    const hasSetNumber = extractSetNumberCandidates(`${draftTitle ?? ''} ${sourceTitle ?? ''} ${draftBody ?? ''}`).length > 0;
-    if (!hasSetNumber) return NEWS_FALLBACK_ASSET;
+    const setNum = singleTitleSetNumber(draftTitle, sourceTitle);
+    if (setNum) {
+      const { data: setRow } = await supabase.from('sets').select('image_url').eq('set_number', setNum).maybeSingle();
+      const catalogue = (setRow as { image_url?: string | null } | null)?.image_url ?? null;
+      if (catalogue && !isBricksetUrl(catalogue)) return catalogue;
+    }
+    return NEWS_FALLBACK_ASSET;
   }
   return HERO_FALLBACK;
 }
@@ -835,7 +873,7 @@ export type PublishOneDraftOptions = {
   /** Called once if lint fails, before throwing. Optional — omit in batch/generation contexts to avoid spamming alerts per-failure. */
   onLintFail?: (draftTitle: string, gateMessage: string) => Promise<void>;
   /** Called once after a successful publish, with the published path. Optional — only meaningful inside a Next.js Server Action request context. */
-  onPublished?: (path: string) => void;
+  onPublished?: (path: string) => void | Promise<void>;
 };
 
 export class LintFailedError extends Error {
@@ -862,9 +900,13 @@ async function bothStoresDetail(supabase: SupabaseClient, productUrl: string): P
     const { data: hit } = await supabase.from('store_prices').select('set_id, store_id').eq('product_url', productUrl).limit(1);
     const row = hit?.[0] as { set_id: string; store_id: string } | undefined;
     if (!row || (row.store_id !== 'toycra' && row.store_id !== 'mybrickhouse')) return {};
+    const enabledStores = await requireEnabledStoreIdsFrom(supabase);
+    if (!enabledStores.includes(row.store_id)) return {};
     const featured = row.store_id as 'toycra' | 'mybrickhouse';
     const other = featured === 'toycra' ? 'mybrickhouse' : 'toycra';
-    const { data: o } = await supabase.from('store_prices').select('price_inr, in_stock').eq('set_id', row.set_id).eq('store_id', other).limit(1);
+    const { data: o } = enabledStores.includes(other)
+      ? await supabase.from('store_prices').select('price_inr, in_stock').eq('set_id', row.set_id).eq('store_id', other).limit(1)
+      : { data: null };
     const op = o?.[0] as { price_inr: number | null; in_stock: boolean | null } | undefined;
     return { featured_store: featured, ...(op?.price_inr ? { other_price_inr: Number(op.price_inr), other_in_stock: op.in_stock !== false } : {}) };
   } catch {
@@ -1092,7 +1134,7 @@ export async function publishOneDraft(
     console.error('[supabase-write] table=pending_drafts op=update(publishOneDraft) error:', markErr);
   }
 
-  if (options.onPublished) options.onPublished(path);
+  if (options.onPublished) await options.onPublished(path);
 
   return { path, slug, table, reviewVerdict, reviewSetNumber };
 }

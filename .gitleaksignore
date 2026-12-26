@@ -1,0 +1,13 @@
+# Findings from secret-scan run 46232194061 reviewed as not live: a test fixture, the public IndexNow key, content hashes.
+# Fingerprints only.
+14ac9abcb8b1c2f46da1400f4e2211cd5c7b370d:src/lib/indexnow.ts:generic-api-key:18
+1fef0117e22e781df12c469dcd02137e755d5500:tests/keepalive-worker.test.ts:generic-api-key:9
+47450e108ef2468cba15064afbb086b48168eda9:supabase/data-fixes/455-mybrickhouse-to-legoin-content.sql:generic-api-key:16
+47450e108ef2468cba15064afbb086b48168eda9:supabase/data-fixes/455-mybrickhouse-to-legoin-content.sql:generic-api-key:3
+8669ccefe2f8638ae0e520582b55994be5cadb93:tests/keepalive-worker.test.ts:generic-api-key:9
+ac6271c5f2bc4ebf453c96cc1efee4ee7f7cab16:supabase/data-fixes/455-correction-news-restored-evergreen-notes.sql:generic-api-key:232
+ac6271c5f2bc4ebf453c96cc1efee4ee7f7cab16:supabase/data-fixes/455-correction-news-restored-evergreen-notes.sql:generic-api-key:961
+cc3543c8c8dad34bb3f26f0efc8c771c69d1cf96:supabase/data-fixes/455-correction-news-restored-evergreen-notes.sql:generic-api-key:232
+cc3543c8c8dad34bb3f26f0efc8c771c69d1cf96:supabase/data-fixes/455-correction-news-restored-evergreen-notes.sql:generic-api-key:961
+db45eeefb4e06f4fdcfdd65e3418f440255121b1:supabase/data-fixes/455-mybrickhouse-to-legoin-content.sql:generic-api-key:16
+db45eeefb4e06f4fdcfdd65e3418f440255121b1:supabase/data-fixes/455-mybrickhouse-to-legoin-content.sql:generic-api-key:3

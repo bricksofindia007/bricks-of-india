@@ -1,3 +1,5 @@
+import { keepEnabled } from '@/lib/store-filter';
+import { requireEnabledStoreIds } from '@/lib/stores';
 import { MetadataRoute } from 'next';
 import { createServerClient } from '@/lib/supabase';
 import { slugify } from '@/lib/utils';
@@ -5,6 +7,10 @@ import { THEMES } from '@/lib/brand';
 import { SITE_URL } from '@/lib/metadata';
 import { hasIndianPrice } from '@/lib/indexing-price';
 import { themeIsThin } from '@/lib/theme-metadata';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
+import { STORIES, storyPath } from '@/content/brick-stories';
+import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { readStorePriceRows } from '@/lib/price-index';
 
 // Real bug, found in a Netlify credit-usage audit (2026-08-14): this route
 // had no revalidate export at all, so it was purely build-time static --
@@ -31,22 +37,54 @@ export const revalidate = 86400;
 // only the price/content routes go hourly),
 // NOT fetchCache='default-cache', which cached them until the next deploy.
 
+type Db = ReturnType<typeof createServerClient>;
+
+/** Keeps only sets with a store price above zero (E6). Reads the prices in pages. Used only when sitemapPricedOnly is on. */
+export async function pricedOnly<T extends { set_number: string }>(supabase: Db, sets: T[]): Promise<T[]> {
+  // the priced sets come from the shared price list (store_prices, one copy; a read error throws, nothing is listed).
+  void supabase;
+  const pricedSets = new Set<string>();
+  const enabled = await requireEnabledStoreIds();
+  const rows = (await readStorePriceRows()).filter((r) => (r.price_inr ?? 0) > 0);
+  for (const r of keepEnabled(rows, enabled)) if (hasIndianPrice([r.price_inr])) pricedSets.add(r.set_id);
+  return sets.filter((s) => pricedSets.has(s.set_number));
+}
+
+type SitemapSet = { set_number: string; name: string; updated_at: string; index_tier: string };
+
+/** Every listed set, read a page at a time. Throws on any read error, so a partial list is never listed or stored. */
+async function readSitemapSets(): Promise<SitemapSet[]> {
+  const supabase = createServerClient({ revalidate: 86400 }); // the sitemap's own cadence, as its page read
+  return readAllRows<SitemapSet>((from, to) =>
+    supabase
+      .from('sets')
+      .select('set_number, name, updated_at, index_tier')
+      .neq('index_tier', 'tier3')
+      .eq('noindex_override', false)
+      .order('year', { ascending: false })
+      .order('set_number', { ascending: true })
+      .range(from, to));
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = SITE_URL; // the build's own address: production in production, the staging address in staging
   const supabase = createServerClient({ revalidate: 86400 });
 
   const staticPages = [
+    // Brick-Mas Bash: listed only while its switch is on.
+    ...(FEATURE_FLAGS.brickmasBashPage ? [{ url: `${base}/brickmas-bash`, priority: 0.8 }] : []),
+    ...(FEATURE_FLAGS.brickStories ? [{ url: `${base}/brick-stories`, priority: 0.8 }] : []),
     // A7 (1 Oct 2026): the homepage exactly as Google inspects it ("https://bricksofindia.com/"),
     // which Search Console reported as having no referring sitemap.
     { url: `${base}/`, priority: 1.0 },
     { url: `${base}/sets`, priority: 0.9 },
     { url: `${base}/deals`, priority: 0.9 },
+    { url: `${base}/upcoming-sets`, priority: 0.8 },
     { url: `${base}/reviews`, priority: 0.8 },
     { url: `${base}/news`, priority: 0.8 },
     { url: `${base}/lab`, priority: 0.8 },
     { url: `${base}/lab/biryani-index`, priority: 0.7 },
     { url: `${base}/lab/which-set`, priority: 0.7 },
-    { url: `${base}/lab/deals`, priority: 0.7 },
     { url: `${base}/lab/budget-calculator`, priority: 0.7 },
     { url: `${base}/lab/retiring-soon`, priority: 0.7 },
     { url: `${base}/lab/price-drops`, priority: 0.7 },
@@ -63,10 +101,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/legal/privacy`, priority: 0.3 },
     { url: `${base}/legal/terms`, priority: 0.3 },
     { url: `${base}/corrections`, priority: 0.4 },
+    { url: `${base}/review-policy`, priority: 0.4 },
     ...THEMES.filter((t) => !themeIsThin(t.slug)).map((t) => ({ url: `${base}/themes/${t.slug}`, priority: 0.7 })),
   ].map((p) => ({
     url: p.url,
-    lastModified: new Date(),
+    // No date: a fixed page or theme page has no true change date here (a date of today would be false every day).
     changeFrequency: 'daily' as const,
     priority: p.priority,
   }));
@@ -89,35 +128,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // robots-meta side of this, and migration
   // 20260829010000_tier2_stale_noindex_override.sql for why this is its
   // own column rather than a index_tier='tier3' reclassification.
-  const PAGE = 1000;
-  const allSets: { set_number: string; name: string; updated_at: string; index_tier: string }[] = [];
-  for (let offset = 0; ; offset += PAGE) {
-    const { data } = await supabase
-      .from('sets')
-      .select('set_number, name, updated_at, index_tier')
-      .neq('index_tier', 'tier3')
-      .eq('noindex_override', false)
-      .order('year', { ascending: false })
-      .order('set_number', { ascending: true })
-      .range(offset, offset + PAGE - 1);
-    if (!data || data.length === 0) break;
-    allSets.push(...data);
-    if (data.length < PAGE) break;
-  }
-  // E6 (draft): only sets with a store price above zero are listed. Others leave the sitemap.
-  const pricedSets = new Set<string>();
-  for (let offset = 0; ; offset += PAGE) {
-    const { data } = await supabase
-      .from('store_prices')
-      .select('set_id, price_inr')
-      .gt('price_inr', 0)
-      .range(offset, offset + PAGE - 1);
-    if (!data || data.length === 0) break;
-    for (const r of data) if (hasIndianPrice([r.price_inr])) pricedSets.add(r.set_id);
-    if (data.length < PAGE) break;
-  }
+  // the set list is one shared KV copy, refreshed every 24 h (LIST_CLOCKS.sitemapSets). A failed read throws.
+  const allSets = await cachedList('sitemap-sets', LIST_CLOCKS.sitemapSets, readSitemapSets);
+  // E6, behind FEATURE_FLAGS.unpricedSetsHidden (off): when on, only sets with a store price above zero are listed.
+  // When off (live behaviour) every set is listed and the prices are not read.
+  const listed = FEATURE_FLAGS.unpricedSetsHidden ? await pricedOnly(supabase, allSets) : allSets;
   // A1: set numbers containing "-" resolve to their own page again (src/lib/set-slug.ts), so all are listed.
-  const setPages = allSets.filter((s) => pricedSets.has(s.set_number)).map((s) => ({
+  const setPages = listed.map((s) => ({
     url: `${base}/sets/${s.set_number}-${slugify(s.name)}`,
     lastModified: new Date(s.updated_at),
     changeFrequency: 'daily' as const,
@@ -136,8 +153,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const publishedBy = new Date().toISOString();
 
   // News articles
-  const { data: news } = await supabase.from('news_articles').select('slug, published_at')
-    .not('published_at', 'is', null).lte('published_at', publishedBy);
+  // Read a page at a time: a request returns at most 1,000 rows (24 Dec 2026).
+  const news = await readAllRows<any>((from, to) => supabase.from('news_articles').select('slug, published_at')
+    .eq('not_listed', false)
+    .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const newsPages = (news || []).map((n: any) => ({
     url: `${base}/news/${n.slug}`,
     lastModified: new Date(n.published_at),
@@ -146,11 +165,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Reviews
-  const { data: reviews } = await supabase.from('reviews').select('slug, published_at')
-    .not('published_at', 'is', null).lte('published_at', publishedBy);
+  const reviews = await readAllRows<any>((from, to) => supabase.from('reviews').select('slug, published_at, updated_at')
+    .not('published_at', 'is', null).lte('published_at', publishedBy).order('slug', { ascending: true }).range(from, to));
   const reviewPages = (reviews || []).map((r: any) => ({
     url: `${base}/reviews/${r.slug}`,
-    lastModified: new Date(r.published_at),
+    // The later of published and corrected: a correction is a change a visitor or Google should see.
+    lastModified: new Date(Math.max(Date.parse(r.published_at), Date.parse(r.updated_at ?? r.published_at))),
     changeFrequency: 'weekly' as const,
     priority: 0.7,
   }));
@@ -181,5 +201,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  return [...staticPages, ...setPages, ...newsPages, ...reviewPages, ...guidePages, ...communityPages];
+  // Brick Stories: from the code, no database read. Listed only while the section is on.
+  const storyPages = (FEATURE_FLAGS.brickStories ? STORIES : []).map((s) => ({
+    url: `${base}${storyPath(s.slug)}`,
+    ...(s.publishedOn && { lastModified: new Date(s.publishedOn) }),
+    changeFrequency: 'monthly' as const,
+    priority: 0.8,
+  }));
+
+  return [...staticPages, ...storyPages, ...setPages, ...newsPages, ...reviewPages, ...guidePages, ...communityPages];
 }

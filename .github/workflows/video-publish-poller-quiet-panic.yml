@@ -6,7 +6,7 @@ name: VID-QP Publish Poller
 # aligned to VID-P4's cadence. Calls publish_quiet_panic.py, which imports
 # nothing from engine.py/publish.py; the only thing shared with VID-P4's
 # poller is the underlying IG/YouTube account credentials (same Bricks of
-# India account, not shared code). See briefs/VID-QP-02.md.
+# India account, not shared code). See the VID-QP-02 brief (private repository).
 
 on:
   schedule:

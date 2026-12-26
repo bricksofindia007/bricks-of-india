@@ -13,9 +13,9 @@ export const metadata: Metadata = {
 export default function DataDeletionPage() {
   if (!FEATURE_FLAGS.dataDeletionPage) notFound();
   return (
-    <main className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="font-heading text-dark text-4xl mb-6">{DELETION_COPY.heading}</h1>
+    <div className="mx-auto max-w-3xl px-4 py-12">
+      <h1 className="font-heading text-dark text-5xl mb-6">{DELETION_COPY.heading}</h1>
       <p className="text-dark/80 leading-relaxed">{DELETION_COPY.body}</p>
-    </main>
+    </div>
   );
 }

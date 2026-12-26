@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -277,6 +278,36 @@ def assert_story_badge_present(video_path: str, expected_story_number: int, samp
 
 # ── Storage ──────────────────────────────────────────────────────────────────
 
+def is_storage_5xx(exc: BaseException) -> bool:
+    """True when a Storage call failed with an HTTP 5xx status (order 1984 A7, 2a fix).
+
+    storage3 raises StorageApiError with the status in its payload ('statusCode'); a 5xx page
+    from the edge (for example the 520 seen on 27 Nov) can arrive as text instead, so the text
+    is checked too. Client errors (4xx) are not retried.
+    """
+    payload = exc.args[0] if exc.args else None
+    if isinstance(payload, dict):
+        code = str(payload.get('statusCode', ''))
+        if code.startswith('5'):
+            return True
+    return bool(re.search(r"statusCode'?\s*:\s*'?5\d\d", str(exc)) or re.search(r'Error code 5\d\d', str(exc)))
+
+
+def upload_with_one_retry(put, label: str, pause_s: float = 2.0):
+    """Runs put() once; on a Storage 5xx, waits pause_s and runs it again once. Anything else, or a second failure, raises.
+
+    The caller decides what a raise means: the MP4 upload lets it stop the run; the QC frames catch it.
+    """
+    try:
+        return put()
+    except Exception as exc:  # noqa: BLE001 - re-raised unless it is a 5xx
+        if not is_storage_5xx(exc):
+            raise
+        print(f'[publish] Storage 5xx on {label}; retrying once after {pause_s:.0f}s: {str(exc)[:120]}')
+        time.sleep(pause_s)
+        return put()
+
+
 def upload_video_to_storage(sb, video_path: str, filename: str) -> str:
     """
     Uploads to the same social-assets bucket SOC-AUTO-01 already uses (proven
@@ -288,11 +319,16 @@ def upload_video_to_storage(sb, video_path: str, filename: str) -> str:
     from quota import guard_upload  # FP6.4: refuse BEFORE touching Storage
     guard_upload(sb, 'VID-P4', f'video {filename}')
     storage_path = f'video/{filename}'
-    with open(video_path, 'rb') as f:
-        sb.storage.from_(VIDEO_STORAGE_BUCKET).upload(
-            storage_path, f,
-            file_options={'content-type': 'video/mp4', 'upsert': 'true'},
-        )
+
+    def _put():
+        with open(video_path, 'rb') as f:
+            sb.storage.from_(VIDEO_STORAGE_BUCKET).upload(
+                storage_path, f,
+                file_options={'content-type': 'video/mp4', 'upsert': 'true'},
+            )
+
+    # The MP4 is fatal: a failure after one retry still raises (posting needs the public URL).
+    upload_with_one_retry(_put, f'video {filename}')
     public_url = sb.storage.from_(VIDEO_STORAGE_BUCKET).get_public_url(storage_path)
     print(f'[publish] Uploaded {filename} -> {public_url}')
     return public_url
@@ -331,15 +367,33 @@ def extract_and_upload_qc_frames(sb, video_path: str, video_id: str, count: int 
                 capture_output=True, check=True,
             )
             storage_path = f'video/qc_frames/{video_id}_{i}.jpg'
-            with open(frame_path, 'rb') as f:
-                sb.storage.from_(VIDEO_STORAGE_BUCKET).upload(
-                    storage_path, f,
-                    file_options={'content-type': 'image/jpeg', 'upsert': 'true'},
-                )
+
+            def _put(frame_path=frame_path, storage_path=storage_path):
+                with open(frame_path, 'rb') as f:
+                    sb.storage.from_(VIDEO_STORAGE_BUCKET).upload(
+                        storage_path, f,
+                        file_options={'content-type': 'image/jpeg', 'upsert': 'true'},
+                    )
+
+            upload_with_one_retry(_put, f'QC frame {i} for {video_id}')
             urls.append(sb.storage.from_(VIDEO_STORAGE_BUCKET).get_public_url(storage_path))
 
     print(f'[publish] Uploaded {len(urls)} QC frames for {video_id}')
     return urls
+
+
+def qc_frames_or_none(sb, video_path: str, video_id: str) -> list[str]:
+    """QC frames for the generation path (order 1984 A7). A failure is logged and the run continues with no frames.
+
+    The posting path already treats QC frames as optional (see publish_video's storage guard). The MP4 upload is
+    not covered by this function and stays fatal.
+    """
+    try:
+        return extract_and_upload_qc_frames(sb, video_path, video_id)
+    except Exception as exc:  # noqa: BLE001 - QC frames are not needed to post
+        print(f'[publish] QC frames not uploaded for {video_id}; continuing without them: {type(exc).__name__}: {str(exc)[:160]}',
+              file=sys.stderr)
+        return []
 
 
 # ── Captions / metadata ──────────────────────────────────────────────────────

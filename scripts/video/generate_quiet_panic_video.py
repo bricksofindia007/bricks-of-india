@@ -1,6 +1,6 @@
 """
 generate_quiet_panic_video.py -- standalone script-gen-to-video pipeline for
-the Quiet Panic format (Phase 2b, briefs/VID-QP-02.md sections 1-6).
+the Quiet Panic format (Phase 2b, the VID-QP-02 brief (private repository) sections 1-6).
 
 Deliberately imports nothing from engine.py, publish.py, or gates.py --
 same isolation precedent as publish_quiet_panic.py. The moviepy Ken Burns
@@ -41,7 +41,7 @@ from postgrest.exceptions import APIError as PostgrestAPIError  # noqa: E402
 from supabase import create_client  # noqa: E402
 from elevenlabs.client import ElevenLabs  # noqa: E402
 
-# Shared script-gen function (briefs/VID-QP-02.md section 2, built
+# Shared script-gen function (the VID-QP-02 brief (private repository) section 2, built
 # 2026-07-31) -- the one deliberate exception to this file's own
 # zero-import isolation from engine.py/publish.py: quiet_panic_script_gen
 # is Quiet-Panic-only, imported here (fresh mode) and by
@@ -62,6 +62,9 @@ from quiet_panic_script_gen import (  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from config.feature_flags import FEATURE_FLAGS  # noqa: E402
 from coherence_judge import judge_coherence, only_held_failures, qp_judge_prompt  # noqa: E402
+from av_duration import usable_av_duration  # noqa: E402
+from qp_blocked_notice import notify_blocked  # noqa: E402  (order 1944 item 5)
+from ai_guard import char_budget, charge_characters  # noqa: E402  (sys.path set by quiet_panic_script_gen)
 
 # Retry budget for script-gen's pre-TTS validation (added 2026-08-01 after
 # a real 3-for-3 miss streak on Rapunzel's Castle in production CI, all
@@ -95,7 +98,7 @@ def get_secret(name: str, default: str = '') -> str:
     """Duplicated from secrets_util.py, same as publish_quiet_panic.py --
     kept local so this file has zero imports from anywhere else in
     scripts/video/."""
-    return os.environ.get(name, default).lstrip('﻿').strip()
+    return os.environ.get(name, default).lstrip('\ufeff').strip()
 
 
 BASE_DIR = Path(__file__).parent
@@ -107,7 +110,7 @@ ELEVENLABS_API_KEY_ASMR = get_secret('ELEVENLABS_API_KEY_ASMR')
 BRICKSET_API_KEY = get_secret('BRICKSET_API_KEY')
 REBRICKABLE_API_KEY = get_secret('REBRICKABLE_API_KEY')
 
-VOICE_ID = 'thNHFcPYszCz6ZPG6mUp'  # Mira Whisper -- locked, briefs/VID-QP-01.md section 8
+VOICE_ID = 'thNHFcPYszCz6ZPG6mUp'  # Mira Whisper -- locked, the VID-QP-01 brief (private repository) section 8
 TTS_MODEL_ID = 'eleven_flash_v2_5'
 TTS_VOICE_SETTINGS = {
     'stability': 0.5,
@@ -156,7 +159,7 @@ FG_Y = (TARGET_H - FG_SIZE) // 2
 
 DURATION_TARGET_MIN = 45.0
 DURATION_TARGET_MAX = 55.0
-DURATION_TOLERANCE = 0.10  # +-10% per briefs/VID-QP-02.md section 3
+DURATION_TOLERANCE = 0.10  # +-10% per the VID-QP-02 brief (private repository) section 3
 
 # Minimum on-screen duration floor for voice:false segments, driven by
 # caption reading speed rather than the SFX asset's own (often much
@@ -201,9 +204,9 @@ BANNED_PATTERNS = [
     r"\bcommands attention\b",
 ]
 
-# New for Quiet Panic -- small manually curated list per briefs/VID-QP-01.md
+# New for Quiet Panic -- small manually curated list per the VID-QP-01 brief (private repository)
 # section 2's rule ("no words like 'hubris' that need a dictionary") and
-# briefs/VID-QP-02.md section 3's vocabulary-complexity gate. Start small,
+# the VID-QP-02 brief (private repository) section 3's vocabulary-complexity gate. Start small,
 # refine once there's real failure data (per the brief's own instruction).
 VOCAB_COMPLEXITY_BANNED_WORDS = [
     'hubris', 'quintessential', 'juxtaposition', 'ephemeral', 'ubiquitous',
@@ -424,7 +427,7 @@ def resolve_candidate_images(set_number: str, fallback_url: str, dest_dir: Path)
 
 # ---------------------------------------------------------------------------
 # TTS per segment -- ElevenLabs, measure real output duration (design note,
-# briefs/VID-QP-02.md section 0: target_duration is a planning estimate,
+# the VID-QP-02 brief (private repository) section 0: target_duration is a planning estimate,
 # never authoritative).
 # ---------------------------------------------------------------------------
 
@@ -855,7 +858,7 @@ def burn_captions(video_clip, segments_timed: list):
 
 
 # ---------------------------------------------------------------------------
-# Gates -- lighter set per briefs/VID-QP-02.md section 3.
+# Gates -- lighter set per the VID-QP-02 brief (private repository) section 3.
 # ---------------------------------------------------------------------------
 
 _ONES = {'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7,
@@ -966,68 +969,7 @@ def gate_vocab_complexity(script_text: str) -> dict:
 # style comparisons) but shares the same coherence blind spot -- see
 # gates.py's new gate_coherence_llm_judge(), added the same day.
 
-_QP_PRICE_CLAIM_RE = re.compile(
-    r"\b(?:that'?s|that\s+is|or)\b\s+"
-    r"(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+"
-    r"(?:full\s+|whole\s+|nearly\s+|almost\s+|roughly\s+|about\s+)?"
-    r"(?:(week|month|year)'?s?\s*(?:of\s+)?)?"
-    r"([a-zA-Z][a-zA-Z' -]*?)"
-    r"(?=[.!?]|$)",
-    re.IGNORECASE,
-)
-_QP_QTY_WORDS = {
-    'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
-    'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
-}
-# (substring key, low_inr, high_inr) -- evidence-based from 15 real
-# published quiet_panic_posts scripts (2026-08-19 audit), not guessed.
-# Ranges are generous (casual/hyperbolic comparisons, not price quotes) --
-# real observed spread already includes "one Swiggy order" at both
-# Rs 1549 and Rs 2999 across different scripts, and "one phone bill" at
-# Rs 4499. The point is catching WILDLY wrong claims (the real Kakamora
-# "two movie tickets" = Rs 4499 case), not nitpicking normal variance.
-_QP_COMPARISON_REFERENCE = [
-    ('swiggy deliveries', 4000, 12000),   # "a month of Swiggy deliveries"
-    ('swiggy order', 300, 3500),
-    ('movie ticket', 100, 1000),
-    ('phone emi', 1500, 18000),
-    ('phone bill', 300, 5000),
-    ('return flight', 2500, 35000),
-]
-_QP_PRICE_CLAIM_RATIO_LOW, _QP_PRICE_CLAIM_RATIO_HIGH = 0.4, 2.0  # wider than VID-P4's 0.5-1.5 -- QP's style is more hyperbolic
-
-
-def gate_price_plausibility(full_text: str, price_inr: float) -> dict:
-    """Reference-table plausibility check for price comparisons ("That's
-    one Swiggy order", "Or two movie tickets", etc.). Same mechanism/
-    philosophy as VID-P4's gates.py gate_price_math() (no reference price
-    for an unrecognized comparison item -> can't verify, don't fail it),
-    adapted to VID-QP's actual comparison vocabulary -- single-instance
-    items rather than VID-P4's subscription-style claims."""
-    for m in _QP_PRICE_CLAIM_RE.finditer(full_text):
-        qty_word, duration, item_phrase = m.groups()
-        qty = int(qty_word) if qty_word.isdigit() else _QP_QTY_WORDS.get(qty_word.lower())
-        if qty is None:
-            continue
-        low_item = item_phrase.lower().strip()
-        ref_mid = None
-        matched_key = None
-        for key, ref_low, ref_high in _QP_COMPARISON_REFERENCE:
-            if key in low_item:
-                ref_mid = (ref_low + ref_high) / 2
-                matched_key = key
-                break
-        if ref_mid is None:
-            continue  # no reference for this comparison -- can't verify, don't fail it
-        claimed_value = qty * ref_mid
-        if not (_QP_PRICE_CLAIM_RATIO_LOW * price_inr <= claimed_value <= _QP_PRICE_CLAIM_RATIO_HIGH * price_inr):
-            return {
-                'pass': False,
-                'detail': f"claim {m.group(0)!r} (matched reference {matched_key!r}) implies ~Rs {claimed_value:,.0f}, "
-                          f"but set price is Rs {price_inr:,.0f} (outside "
-                          f"{_QP_PRICE_CLAIM_RATIO_LOW}x-{_QP_PRICE_CLAIM_RATIO_HIGH}x tolerance)",
-            }
-    return {'pass': True, 'detail': 'no implausible comparisons found (or none recognized against the reference table)'}
+from qp_price_plausibility import gate_price_plausibility, qp_offer_status  # noqa: E402  (moved to qp_price_plausibility.py)
 
 
 def gate_coherence_llm_judge(full_text: str, facts: dict | None = None) -> dict:
@@ -1232,6 +1174,10 @@ def _set_pieces(set_number: str):
         return None
 
 
+class DurationGateStop(RuntimeError):
+    """Raised before any image, audio or video work when the length gate fails (order 0760): the run stops here."""
+
+
 def _render_segments_core(set_number: str, set_title: str, price_inr, fallback_image_url: str, segments: list) -> dict:
     """The actual render pipeline (TTS -> gates -> images -> audio mix ->
     video assembly -> Storage upload), factored out of process_candidate()
@@ -1259,6 +1205,10 @@ def _render_segments_core(set_number: str, set_title: str, price_inr, fallback_i
     # 1. TTS per segment, measure real duration. voice=false segments skip
     # TTS entirely -- their audio IS the SFX cue, so duration comes from
     # that file's own length instead.
+    # Per-run character budget for voice generation: the whole run's voice text is charged before the first request,
+    # so an over-budget script is refused with no text sent.
+    charge_characters(char_budget('generate_quiet_panic_video.py'),
+                      ''.join(seg['text'] for seg in segments if seg.get('voice', True)))
     segment_audio_paths = []
     for i, seg in enumerate(segments):
         voice_on = seg.get('voice', True)
@@ -1300,6 +1250,10 @@ def _render_segments_core(set_number: str, set_title: str, price_inr, fallback_i
                                         'pieces': _set_pieces(set_number)})
     for name, result in gate_results.items():
         print(f'  GATE {name}: {"PASS" if result["pass"] else "FAIL"} -- {result["detail"]}')
+    # Order 0760: a length outside the window stops the run before any image, audio or video work (the gate still
+    # counts; its window is unchanged). Other gates keep the render-and-block behaviour below.
+    if not gate_results['duration']['pass']:
+        raise DurationGateStop(f"duration gate failed, not rendering: {gate_results['duration']['detail']}")
     all_passed = all(r['pass'] for r in gate_results.values())
     # #365: failed ONLY because the coherence judge couldn't give a verdict
     # (fail-closed). Not a rejection: the render is still uploaded so a
@@ -1406,7 +1360,10 @@ def _render_segments_core(set_number: str, set_title: str, price_inr, fallback_i
     video_no_audio = concatenate_videoclips([intro_visual] + segment_clips + [outro_visual], method='compose')
 
     with AudioFileClip(str(final_audio_path)) as final_audio:
-        video_with_audio = video_no_audio.set_audio(final_audio).set_duration(actual_audio_duration)
+        # Both tracks end at the shorter of the audio reader's length and the probed length (see av_duration.py).
+        usable_duration = usable_av_duration(final_audio.duration, actual_audio_duration)
+        final_audio = final_audio.subclip(0, usable_duration)
+        video_with_audio = video_no_audio.set_audio(final_audio).set_duration(usable_duration)
 
         # Caption timing: offset by intro_duration, cumulative over measured segment durations.
         segments_timed = []
@@ -1626,7 +1583,7 @@ def process_candidate(candidate: dict, reworked_from: str = None, revision_conte
     full_script_text = render_result['full_script_text']
 
     # 8. DB insert.
-    status = 'pending_approval' if all_passed else 'publish_blocked'
+    status = qp_offer_status(all_passed)  # offered only when every gate passed
     sb = get_supabase()
     row = {
         'set_title': set_title,
@@ -1646,6 +1603,8 @@ def process_candidate(candidate: dict, reworked_from: str = None, revision_conte
     post_id = inserted.data[0]['id']
     rework_note = f' (reworked_from={reworked_from})' if reworked_from else ''
     print(f'  Inserted quiet_panic_posts row {post_id} (status={status}){rework_note}')
+    if status == 'publish_blocked':  # order 1944 item 5; reworked rows come through here too
+        notify_blocked(sb, post_id, reason='a gate or the coherence check did not pass (see gate_results)', set_title=set_title, set_number=set_number)
 
     return {
         'post_id': post_id,
@@ -1733,6 +1692,17 @@ def main():
     # FP6.4: storage guard closed -> skip the whole run before any work.
     from quota import preflight_or_exit
     preflight_or_exit(get_supabase(), 'VID-QP')
+
+    # Reserve gate: runs before any AI call or upload.
+    import generation_bank
+    _sb = get_supabase()
+    _now = datetime.now(timezone.utc)
+    generate_ok, reserve_log = generation_bank.bank_decision(_sb, _now, 'vidqp')
+    print(reserve_log)
+    for _line in generation_bank.housekeeping(_sb, 'vidqp', _now):
+        print(_line)
+    if not generate_ok:
+        return
 
     with open(args.test_batch) as f:
         candidates = json.load(f)

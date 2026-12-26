@@ -44,6 +44,15 @@ on:
         description: 'Required with an override: what is broken or exposed (20+ characters)'
         type: string
         default: ''
+      release_reason:
+        description: 'measured (default: staging measurement must pass) or owner-approved direct release (D-2026-12-22-10; skips only the staging measurement; the checks and the approval still apply)'
+        type: choice
+        options: [measured, owner-approved direct release]
+        default: measured
+      rollback_version:
+        description: 'Rollback version, typed from the live Cloudflare version at dispatch (never stored in the repo)'
+        type: string
+        required: true
 
 concurrency:
   group: deploy-cloudflare-production
@@ -72,7 +81,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           DEPLOY_SHA: ${{ github.sha }}
-          ROLLBACK_TARGET: '34faed19'
+          ROLLBACK_TARGET: ${{ inputs.rollback_version }}
+          RELEASE_REASON: ${{ inputs.release_reason }}
           EMERGENCY_CLASS: ${{ inputs.emergency_class }}
           EMERGENCY_REASON: ${{ inputs.emergency_reason }}
         run: node scripts/ci/deploy-gate.mjs
@@ -98,6 +108,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY:      ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       NEXT_PUBLIC_SITE_URL:           https://bricksofindia.com
       NEXT_PUBLIC_GA_MEASUREMENT_ID:  ${{ secrets.NEXT_PUBLIC_GA_MEASUREMENT_ID }}
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
     steps:
       - name: Log the emergency override (approved in the production environment)
         if: inputs.emergency_class != 'none'
@@ -106,6 +117,13 @@ jobs:
           EMERGENCY_REASON: ${{ inputs.emergency_reason }}
         run: |
           echo "EMERGENCY OVERRIDE (${EMERGENCY_CLASS}) approved in the production environment: ${EMERGENCY_REASON}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Log the direct release (approved in the production environment)
+        if: inputs.release_reason == 'owner-approved direct release'
+        env:
+          ROLLBACK_VERSION: ${{ inputs.rollback_version }}
+        run: |
+          echo "OWNER-APPROVED DIRECT RELEASE: staging measurement skipped; rollback to ${ROLLBACK_VERSION}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@v5
 
@@ -133,13 +151,32 @@ jobs:
         # one.
         # 2026-10-21: the OpenNext build refuses the installed Next version (15.5.27) without this flag.
         # Remove when Next 16 ships (Stage B). Hard removal date: 2026-10-28 (tracker entry in boi-ops).
+        # Cutover (order 0570 item 2): the production build uses the no-storage config (no page copies in R2 or the queue).
+        env:
+          BOI_PRODUCTION_NO_STORAGE: '1'
+          # Build-time flag read by the app code (order 0620), inlined by Next at build: the production build renders the no-storage price path.
+          NEXT_PUBLIC_BOI_NO_STORAGE: '1'
         run: npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
 
+      - name: Named secrets for the Worker (names only; an empty one stops the deploy; existing ones are not changed)
+        env:
+          CLOUDFLARE_API_TOKEN:   ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID:  ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SIGN_IN_HASH_KEY:       ${{ secrets.SIGN_IN_HASH_KEY }}
+          GOOGLE_CLIENT_ID:       ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET:   ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TURNSTILE_SECRET_KEY:   ${{ secrets.TURNSTILE_SECRET_KEY }}
+          SECRETS_FILE:           ${{ runner.temp }}/worker-secrets.json
+        run: node scripts/ci/worker-secrets.mjs production
       - name: wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN:   ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID:  ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy
+        run: |
+          if [ -s "$RUNNER_TEMP/worker-secrets.json" ]; then npx wrangler deploy --secrets-file "$RUNNER_TEMP/worker-secrets.json"; else npx wrangler deploy; fi
+      - name: Remove the secrets file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/worker-secrets.json"
 
       - name: Post-deploy smoke test (#120)
         # #114 (no http->https redirect on the live domain) was invisible to
@@ -150,25 +187,56 @@ jobs:
         # that runs strictly after a real deploy, so it's the only place
         # that can catch this class of bug (real edge/protocol behavior)
         # before a human happens to notice.
+        env:
+          BOI_MONITOR_KEY: ${{ secrets.BOI_MONITOR_KEY }}
         run: |
+          # A 403 from this runner is a block of the runner's network, not an answer from the site.
+          # Such a check is UNVERIFIED (not a pass, not a fail). The same checks are made from outside
+          # the runner and recorded in the evidence folder. Any other unexpected status is a FAIL.
           FAIL=0
+          UNVERIFIED=0
           for host in bricksofindia.com www.bricksofindia.com; do
             HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://$host/")
-            if [ "$HTTP_STATUS" != "301" ] && [ "$HTTP_STATUS" != "308" ]; then
+            if [ "$HTTP_STATUS" = "301" ] || [ "$HTTP_STATUS" = "308" ]; then
+              echo "OK: http://$host -> HTTP $HTTP_STATUS (redirect)"
+            elif [ "$HTTP_STATUS" = "403" ]; then
+              echo "CHECKED OUTSIDE THE RUNNER: http://$host (runner blocked)"
+            else
               echo "::error::http://$host did not redirect to https (got HTTP $HTTP_STATUS, expected 301/308)"
               FAIL=1
-            else
-              echo "OK: http://$host -> HTTP $HTTP_STATUS (redirect)"
-            fi
-
-            HTTPS_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://$host/")
-            if [ "$HTTPS_STATUS" != "200" ]; then
-              echo "::error::https://$host returned HTTP $HTTPS_STATUS, expected 200"
-              FAIL=1
-            else
-              echo "OK: https://$host -> HTTP 200"
             fi
           done
+
+          HTTPS_STATUS=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o /dev/null -w "%{http_code}" "https://bricksofindia.com/")
+          if [ "$HTTPS_STATUS" = "200" ]; then
+            echo "OK: https://bricksofindia.com/ -> HTTP 200"
+          elif [ "$HTTPS_STATUS" = "403" ]; then
+            echo "UNVERIFIED: https://bricksofindia.com/ -> HTTP 403 from the runner (runner blocked, not a site answer)"
+            UNVERIFIED=$((UNVERIFIED+1))
+          else
+            echo "::error::https://bricksofindia.com/ returned HTTP $HTTPS_STATUS, expected 200"
+            FAIL=1
+          fi
+
+          # www is a permanent redirect to the main address, so it must not answer 200 itself.
+          WWW=$(curl -s -H "X-BOI-Monitor: $BOI_MONITOR_KEY" -o /dev/null -w "%{http_code} %{redirect_url}" "https://www.bricksofindia.com/")
+          WWW_STATUS=${WWW%% *}
+          WWW_TARGET=${WWW#* }
+          if { [ "$WWW_STATUS" = "301" ] || [ "$WWW_STATUS" = "308" ]; } && [ "$WWW_TARGET" = "https://bricksofindia.com/" ]; then
+            echo "OK: https://www.bricksofindia.com/ -> HTTP $WWW_STATUS to https://bricksofindia.com/"
+          elif [ "$WWW_STATUS" = "403" ]; then
+            echo "UNVERIFIED: https://www.bricksofindia.com/ -> HTTP 403 from the runner (runner blocked, not a site answer)"
+            UNVERIFIED=$((UNVERIFIED+1))
+          else
+            echo "::error::https://www.bricksofindia.com/ returned HTTP $WWW_STATUS to '$WWW_TARGET', expected 301/308 to https://bricksofindia.com/"
+            FAIL=1
+          fi
+          echo "Smoke test result: FAIL=$FAIL UNVERIFIED=$UNVERIFIED (UNVERIFIED checks need the laptop check in the evidence folder)"
+          # A blocked page never passes: any UNVERIFIED check fails the step, as in the catalogue audit.
+          if [ "$UNVERIFIED" -gt 0 ]; then
+            echo "::error::$UNVERIFIED smoke check(s) UNVERIFIED (runner blocked); the step fails until they are checked from outside the runner"
+            FAIL=1
+          fi
           exit $FAIL
 
       - name: Prune old R2 cache builds (keep current + previous; P8 item 6, #242)

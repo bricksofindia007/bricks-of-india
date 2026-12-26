@@ -36,6 +36,10 @@ on:
 jobs:
   watchdog:
     runs-on: ubuntu-24.04
+    # Read-only check of the weekly social workflow's state (scripts/video/slot_coverage_db.py). Nothing is written to GitHub.
+    permissions:
+      contents: read
+      actions: read
     # No prior runs to measure. Same workload class as
     # video-pending-approval-digest.yml (a few selects + at most two emails),
     # but lighter -- only supabase/resend/dotenv are installed, not the full
@@ -59,9 +63,20 @@ jobs:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          # Lets the social slot read whether weekly posting is on (only that read uses it).
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Check yesterday's slots (IST) for both pipelines" <<'QUIET'
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
             python missed_slot_watchdog.py --dry-run
           else
             python missed_slot_watchdog.py
           fi
+          QUIET
+
+      - name: Store repair detail in the private repository
+        if: always()
+        continue-on-error: true
+        env:
+          BOI_OPS_TOKEN: ${{ secrets.BOI_OPS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet-store.sh"

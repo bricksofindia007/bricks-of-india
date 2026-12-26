@@ -1,3 +1,11 @@
+import { inStockPriceRows } from '@/lib/price-index';
+import { ARTICLE_COPY_SECONDS } from '@/lib/shared-copy';
+import { must } from '@/lib/read-result';
+import { keepEnabled } from '@/lib/store-filter';
+import { storedCache } from '@/lib/no-storage-render';
+import { LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { visitorPictureSrcs } from '@/lib/visitor-pictures';
+import { enabledStoreIds } from '@/lib/stores';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -29,6 +37,42 @@ function fmtInr(n: number) {
   return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
 
+// The set rows of the budget calculator (no prices in these copies). Read only for the sets that have an in-stock price in an
+// enabled store: their numbers, sorted, 150 at a time, because a request returns at most 1,000 rows and the catalogue has 26,670
+// sets. Each chunk is one shared copy for 24 hours, keyed by its own numbers.
+const BUDGET_CHUNK = 150;
+function loadBudgetChunk(numbers: string[]) {
+  return storedCache(async () => {
+    const data = must(await createServerClient().from('sets').select('set_number, name, theme, pieces, image_url').in('set_number', numbers));
+    return data ?? [];
+  }, ['budget_sets_chunk', ...numbers], { revalidate: ARTICLE_COPY_SECONDS })();
+}
+async function loadBudgetSets(numbers: string[]) {
+  const sorted = [...numbers].sort();
+  const out: any[] = [];
+  for (let i = 0; i < sorted.length; i += BUDGET_CHUNK) out.push(...(await loadBudgetChunk(sorted.slice(i, i + BUDGET_CHUNK))));
+  return out;
+}
+
+// The best in-stock price of every set, from the one shared price list (price-index), then the sets of those prices.
+async function loadBudgetBase() {
+  const enabled = await enabledStoreIds();
+  const allPrices = (await inStockPriceRows()).filter((p) => p.price_inr != null).map((p) => ({ ...p, price_inr: Number(p.price_inr) }));
+  const enabledPrices = keepEnabled(allPrices as typeof allPrices, enabled);
+  // Best price per set (lowest across all stores)
+  const bestBySet = new Map<string, { price: number; store_id: string; compare_at: number | null }>();
+  for (const p of enabledPrices) {
+    const cur = bestBySet.get(p.set_id);
+    if (!cur || p.price_inr < cur.price) {
+      bestBySet.set(p.set_id, { price: p.price_inr, store_id: p.store_id, compare_at: p.compare_at_price_inr ?? null });
+    }
+  }
+  const best = Array.from(bestBySet.entries()).map(([set_id, v]) => ({ set_id, ...v }));
+  const bestIds = new Set(best.map((b) => b.set_id));
+  const sets = await loadBudgetSets([...bestIds]);
+  return { best, sets };
+}
+
 export default async function BudgetCalculatorPage(
   props: {
     searchParams: Promise<{ min?: string; max?: string }>;
@@ -40,47 +84,16 @@ export default async function BudgetCalculatorPage(
   const min = Math.max(0, parseInt(searchParams.min ?? '1000', 10) || 0);
   const max = Math.max(min, parseInt(searchParams.max ?? '5000', 10) || 5000);
 
-  const supabase = createServerClient();
-
-  // Paginate store_prices — PostgREST caps at 1000 rows
-  const PAGE = 1000;
-  const allPrices: { set_id: string; store_id: string; price_inr: number; compare_at_price_inr: number | null }[] = [];
-  for (let offset = 0; ; offset += PAGE) {
-    const { data } = await supabase
-      .from('store_prices')
-      .select('set_id, store_id, price_inr, compare_at_price_inr')
-      .eq('in_stock', true)
-      .not('price_inr', 'is', null)
-      .range(offset, offset + PAGE - 1);
-    if (!data || data.length === 0) break;
-    allPrices.push(...(data as typeof allPrices));
-    if (data.length < PAGE) break;
-  }
-
-  // Best price per set (lowest across all stores)
-  const bestBySet = new Map<string, { price: number; store_id: string; compare_at: number | null }>();
-  for (const p of allPrices) {
-    const cur = bestBySet.get(p.set_id);
-    if (!cur || p.price_inr < cur.price) {
-      bestBySet.set(p.set_id, { price: p.price_inr, store_id: p.store_id, compare_at: p.compare_at_price_inr });
-    }
-  }
-
-  // Filter to budget range
-  const inBudget = Array.from(bestBySet.entries())
-    .filter(([, v]) => v.price >= min && v.price <= max)
-    .map(([set_id, v]) => ({ set_id, ...v }));
+  // The best in-stock price of every set, from the shared copy (the price clock). The budget range is applied after it.
+  const base = await loadBudgetBase();
+  const inBudget = base.best
+    .filter((v) => v.price >= min && v.price <= max)
+    .map((v) => ({ set_id: v.set_id, price: v.price, store_id: v.store_id, compare_at: v.compare_at }));
 
   let results: SetResult[] = [];
 
   if (inBudget.length > 0) {
-    const setNumbers = inBudget.map((r) => r.set_id);
-    const { data: setsData } = await supabase
-      .from('sets')
-      .select('set_number, name, theme, pieces, image_url')
-      .in('set_number', setNumbers);
-
-    const setMap = new Map((setsData ?? []).map((s: any) => [s.set_number, s]));
+    const setMap = new Map(base.sets.map((s: any) => [s.set_number, s]));
 
     results = inBudget
       .map(({ set_id, price, store_id, compare_at }) => {
@@ -113,16 +126,16 @@ export default async function BudgetCalculatorPage(
 
       {/* Header — lab tool pattern */}
       <div style={{ padding: '20px 28px 0', borderLeft: '4px solid #F7A800', margin: '8px 24px 0' }}>
-        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.78rem', fontWeight: 600, textDecoration: 'none' }}>
+        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>
           ← The Lab
         </Link>
-        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.7rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
+        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.75rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
           Budget Calculator
         </h1>
-        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.85rem', margin: '0 0 2px' }}>
+        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', margin: '0 0 2px' }}>
           Find the best LEGO sets for your budget — live Indian store prices.
         </p>
-        <p style={{ color: '#CBD5E0', fontSize: '0.72rem', margin: 0 }}>
+        <p style={{ color: '#CBD5E0', fontSize: '0.875rem', margin: 0 }}>
           Toycra, LEGO.in · Sorted by piece count
         </p>
       </div>
@@ -133,7 +146,7 @@ export default async function BudgetCalculatorPage(
       </div>
 
       {/* Result count */}
-      <div style={{ padding: '8px 28px 0', fontSize: '0.82rem', fontWeight: 700, color: results.length > 0 ? 'var(--boi-saffron)' : '#9AA5B4' }}>
+      <div style={{ padding: '8px 28px 0', fontSize: '0.875rem', fontWeight: 700, color: results.length > 0 ? 'var(--boi-saffron)' : '#9AA5B4' }}>
         {results.length > 0
           ? `${results.length} set${results.length !== 1 ? 's' : ''} available ${fmtRange} right now`
           : `No sets currently in stock ${fmtRange} — try widening your budget`}
@@ -157,9 +170,9 @@ export default async function BudgetCalculatorPage(
                 }}>
                   {/* Image */}
                   <div style={{ background: '#F8F9FA', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 130 }}>
-                    {r.image_url
-                      ? <img src={r.image_url} alt={r.name} style={{ maxHeight: 110, maxWidth: '90%', objectFit: 'contain' }} />
-                      : <span style={{ fontSize: '2.5rem' }}>🧱</span>}
+                    {visitorPictureSrcs([r.image_url])[0]
+                      ? <img src={visitorPictureSrcs([r.image_url])[0]!} alt={r.name} style={{ maxHeight: 110, maxWidth: '90%', objectFit: 'contain' }} />
+                      : <span style={{ fontSize: '2.75rem' }}>🧱</span>}
                   </div>
 
                   {/* Body */}
@@ -167,11 +180,11 @@ export default async function BudgetCalculatorPage(
                     <div>
                       <Link
                         href={`/sets/${slug}`}
-                        style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--boi-text)', textDecoration: 'none', lineHeight: 1.35, display: 'block' }}
+                        style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--boi-text)', textDecoration: 'none', lineHeight: 1.35, display: 'block' }}
                       >
                         {r.name}
                       </Link>
-                      <div style={{ fontSize: '0.7rem', color: '#9AA5B4', marginTop: 2 }}>
+                      <div style={{ fontSize: '0.875rem', color: '#9AA5B4', marginTop: 2 }}>
                         #{r.set_number}
                         {shownTheme(r.theme) ? ` · ${shownTheme(r.theme)}` : ''}
                         {r.pieces ? ` · ${r.pieces.toLocaleString('en-IN')} pcs` : ''}
@@ -180,18 +193,18 @@ export default async function BudgetCalculatorPage(
 
                     {/* Store badge */}
                     <div style={{ display: 'inline-flex', alignItems: 'center', background: '#EEF2FF', borderRadius: 6, padding: '2px 8px', width: 'fit-content' }}>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--color-primary-dark)' }}>
+                      <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--color-primary-dark)' }}>
                         {storeName}
                       </span>
                     </div>
 
                     {/* Price */}
                     <div>
-                      <span style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.4rem', color: 'var(--color-primary-dark)', lineHeight: 1 }}>
+                      <span style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.5rem', color: 'var(--color-primary-dark)', lineHeight: 1 }}>
                         {fmtInr(r.best_price)}
                       </span>
                       {discounted && (
-                        <div style={{ fontSize: '0.75rem', marginTop: 3 }}>
+                        <div style={{ fontSize: '0.875rem', marginTop: 3 }}>
                           <span style={{ color: '#16a34a', fontWeight: 700 }}>
                             {fmtInr(discounted)} with ABHINAV12
                           </span>
@@ -206,7 +219,7 @@ export default async function BudgetCalculatorPage(
                       style={{
                         marginTop: 'auto', display: 'block', textAlign: 'center',
                         background: 'var(--color-primary-dark)', color: '#fff',
-                        fontWeight: 700, fontSize: '0.82rem',
+                        fontWeight: 700, fontSize: '0.875rem',
                         padding: '9px 16px', borderRadius: 10, textDecoration: 'none',
                         boxShadow: '0 2px 0 rgba(0,0,0,0.18)',
                       }}

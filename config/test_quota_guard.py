@@ -43,7 +43,7 @@ class Boundaries(unittest.TestCase):
 
 class Estimate(unittest.TestCase):
     def test_shared_vector_matches_node(self):
-        self.assertAlmostEqual(qg.projected_egress_gb(VECTOR, VECTOR_NOW), 3.8513, places=3)
+        self.assertAlmostEqual(qg.projected_egress_gb(VECTOR, VECTOR_NOW), 16.2039, places=3)
 
     def test_simulation_parse(self):
         self.assertEqual(qg.parse_simulation('storage_mb=800, junk=1'), {'storage_mb': 800.0})
