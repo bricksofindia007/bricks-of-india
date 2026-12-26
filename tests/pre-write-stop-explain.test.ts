@@ -76,7 +76,7 @@ describe('explainHold matches the reasons the hold code really produces', () => 
     expect(h.cause).toMatch(/rules file changed/);
   });
 
-  it('a real catalogue-size failure is explained as a catalogue drop', () => {
+  it('a catalogue-size failure below the hard floor is explained by the floor, and the parsed-count reason is still present', () => {
     const plan = planStoreWrite({
       baseline: { approve_key: 'lego.in', approved_products: 873, approved_available: 842, policy: [] },
       stats: feedStats([{ variants: [{ available: true }] }]),
@@ -86,6 +86,9 @@ describe('explainHold matches the reasons the hold code really produces', () => 
       approval: null,
     });
     expect(plan.held).toBe(true);
-    expect(explainHold('mybrickhouse', plan.reasons, 'lego.in').cause).toMatch(/far fewer products/);
+    // Both rules hold here: one product is under the 90% parsed limit and under the floor. The floor
+    // is the stronger cause, so the explanation names it; the parsed-count reason is still in the plan.
+    expect(plan.reasons.some((r) => /< 90% of/.test(r))).toBe(true);
+    expect(explainHold('mybrickhouse', plan.reasons, 'lego.in').cause).toMatch(/hard floor/);
   });
 });
