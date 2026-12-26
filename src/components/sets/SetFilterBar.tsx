@@ -32,6 +32,8 @@ interface SetFilterBarProps {
   onChange?: (next: BarState) => void;
   /** With this, Clear resets the page's own state. */
   onClear?: () => void;
+  /** When given, decides whether Clear shows (instead of "something is chosen"). */
+  showClear?: boolean;
 }
 
 const SELECT = 'w-full sm:w-auto border border-border rounded-lg px-3 py-2 text-sm bg-white font-body';
@@ -104,7 +106,7 @@ export function SetFilterBar(p: SetFilterBarProps) {
           </div>
         )}
 
-        {active && (p.onClear ? (
+        {(p.showClear ?? active) && (p.onClear ? (
           <button
             type="button"
             onClick={p.onClear}
@@ -167,6 +169,7 @@ export function ThemeFilterBar(p: {
       showStock
       submitTo="/sets"
       clearTo={`/themes/${p.slug}`}
+      showClear={p.sort !== 'year-desc'}
       onChange={onChange}
     />
   );

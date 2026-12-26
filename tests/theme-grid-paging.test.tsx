@@ -126,3 +126,11 @@ describe('the wiring', () => {
     expect(src).not.toMatch(/\.slice\(0, 200\)/);
   });
 });
+
+describe('the theme bar Clear (order 89, amendment 8, 3)', () => {
+  it('Clear shows on a theme page only when the sort is not Newest', () => {
+    const bar = read('src/components/sets/SetFilterBar.tsx');
+    expect(bar).toContain("showClear={p.sort !== 'year-desc'}");
+    expect(bar).toContain('(p.showClear ?? active) &&');
+  });
+});
