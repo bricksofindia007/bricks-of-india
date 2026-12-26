@@ -35,7 +35,7 @@ export function ToycraDiscountBanner({ variant = 'full', shopLink = false }: Toy
 
   if (variant === 'inline') {
     return (
-      <div className="flex items-center gap-2 bg-amber-50 border border-accent rounded-lg px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 bg-amber-50 border border-accent rounded-lg px-3 py-2 text-sm">
         <span className="text-xl">🎉</span>
         <span className="text-dark font-bold">Code </span>
         <button
@@ -44,7 +44,7 @@ export function ToycraDiscountBanner({ variant = 'full', shopLink = false }: Toy
         >
           {BRAND.toycraCode}
         </button>
-        <span className="text-dark">takes {BRAND.toycraDiscount} off full-price sets at {TOYCRA}, minimum order {BRAND.toycraMinOrder}.</span>
+        <span className="min-w-0 text-dark">takes {BRAND.toycraDiscount} off full-price sets at {TOYCRA}, minimum order {BRAND.toycraMinOrder}.</span>
         {copied && <span className="text-deal-green text-xs font-bold">✓ Copied!</span>}
         <SecondLine className="basis-full text-xs text-gray-500" />
       </div>
