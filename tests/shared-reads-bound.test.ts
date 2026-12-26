@@ -108,8 +108,10 @@ describe('the shared reads are in place (source checks)', () => {
   });
 
   it('deals is a shared copy on the 4 h clock', () => {
-    const s = read('src/app/deals/page.tsx');
-    expect(s).toContain("cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })))");
+    const s = read('src/lib/fresh-deals.ts');
+    expect(s).toContain("sharedCopyStamped<SetPriceSummary[]>(COPY_NAME, COPY_LIFE_SECONDS, loadDeals)");
+    expect(s).toContain('const COPY_LIFE_SECONDS = LIST_CLOCKS.deals / 1000;');
+    expect(read('src/app/deals/page.tsx')).toContain('await freshDeals()');
   });
 
   it('price drops: every read destructures and checks its error', () => {

@@ -7,8 +7,9 @@ import { storedCache } from '@/lib/no-storage-render';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { createServerClient } from '@/lib/supabase';
-import { getDeals, priceLabel } from '@/lib/price-summary';
-import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { priceLabel, storeName } from '@/lib/price-summary';
+import { toycraCodeLine } from '@/lib/code-line';
+import { freshDeals } from '@/lib/fresh-deals';
 import { inStockPriceRows } from '@/lib/price-index';
 import { keepEnabled } from '@/lib/store-filter';
 import { enabledStoreIds, getStores, storeLabels } from '@/lib/stores';
@@ -50,8 +51,8 @@ const loadDealSets = storedCache(async (ids: string[]) => {
 }, ['deal_sets'], { revalidate: ARTICLE_COPY_SECONDS }); // set rows hold no price: 24 h
 
 export default async function DealsPage() {
-  // one shared KV copy (LIST_CLOCKS.deals, 4 h). The load uses the price routes' data-cache lifetime; a read error throws, nothing is stored.
-  const deals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })));
+  // Deals with a fresh price, from the shared copy (lib/fresh-deals.ts). A read error throws, nothing is stored.
+  const deals = await freshDeals();
   // Store names come from the retailer registry; the Buy links come from the one shared in-stock price list.
   const STORE_LABELS = storeLabels(await getStores());
   const enabled = await enabledStoreIds();
@@ -59,7 +60,13 @@ export default async function DealsPage() {
   const ids = deals.map((d) => d.set_id);
   const setsById = new Map<string, any>((await loadDealSets(ids)).map((row: any) => [row.set_number, row]));
   const urlMap = new Map<string, string>();
-  for (const r of keepEnabled(await inStockPriceRows(ids), enabled)) urlMap.set(`${r.set_id}:${r.store_id}`, r.product_url ?? '');
+  // The same in-stock rows also give each deal its Toycra row, for the code line (no second read).
+  const toycraBySet = new Map<string, (typeof stockRows)[number]>();
+  const stockRows = keepEnabled(await inStockPriceRows(ids), enabled);
+  for (const r of stockRows) {
+    urlMap.set(`${r.set_id}:${r.store_id}`, r.product_url ?? '');
+    if (r.store_id === 'toycra') toycraBySet.set(r.set_id, r);
+  }
   const withSet = deals.filter((d) => setsById.has(d.set_id) && d.best_price_inr != null);
 
   // One short row per deal. The Buy link opens the first store listed; the line above names every store at that price.
@@ -81,6 +88,8 @@ export default async function DealsPage() {
       tier: d.deal_tier === 'hot' ? 'hot' : 'deal',
       lab: lab?.kind ?? null,
       stores: stores.map((id) => STORE_LABELS[id] ?? id).join(' & '),
+      sn: stores.map((id) => STORE_LABELS[id] ?? id),
+      code: toycraCodeLine({ row: toycraBySet.get(d.set_id), listedLowest: d.best_price_inr, names: stores.map((id) => storeName(id)), mrp: d.anchor_mrp_inr }),
       prim: prim ? (STORE_LABELS[prim] ?? prim) : null,
       pid: prim,
       buy: prim ? urlMap.get(`${d.set_id}:${prim}`) || null : null,
