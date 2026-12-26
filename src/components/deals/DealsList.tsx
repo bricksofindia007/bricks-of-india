@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { formatPrice, slugify } from '@/lib/utils';
-import { BestPriceBadge, OnlyAtBadge, DealBadge } from '@/components/ui/Badge';
+import { PriceLines } from '@/components/ui/PriceLines';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
@@ -24,6 +24,8 @@ export type DealRow = {
   tier: 'hot' | 'deal';
   lab: 'best' | 'tie' | 'only' | null;
   stores: string;        // every store at the best price, names joined
+  sn: string[];          // the same stores, as a list (for the second price line)
+  code: string | null;   // the Toycra price with ABHINAV12, when it applies (the third line)
   prim: string | null;   // the one store the Buy link opens
   pid: string | null;    // its id, for the click record
   buy: string | null;    // the store listing address, or none
@@ -54,6 +56,7 @@ function Card({ r }: { r: DealRow }) {
   const theme = shownTheme(r.th);
   const meta = [r.n, theme, r.y, r.pc ? `${r.pc.toLocaleString('en-IN')} pcs` : null].filter(Boolean).join(' · ');
   return (
+    <FreshOnly scrapedAt={r.at}>
     <li className="relative flex flex-col bg-white rounded-xl border border-border overflow-hidden">
       <div className="bg-surface aspect-square">
         {pic ? (
@@ -72,15 +75,8 @@ function Card({ r }: { r: DealRow }) {
           <Link href={href} className="hover:text-primary after:absolute after:inset-0">{r.nm}</Link>
         </h3>
         <p className="text-xs text-gray-600 font-price">{meta}</p>
-        <FreshOnly scrapedAt={r.at}>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {(r.lab === 'best' || r.lab === 'tie') && <BestPriceBadge />}
-            {r.lab === 'only' && <OnlyAtBadge store={r.stores} />}
-            <span className="font-price font-bold text-sm text-deal-green">{formatPrice(r.price)}</span>
-            {r.mrp != null && <span className="text-xs text-gray-400 line-through">{formatPrice(r.mrp)}</span>}
-          </div>
-          <div className="mt-1"><DealBadge tier={r.tier} pct={r.pct} /></div>
-          <p className="text-xs text-gray-500">{r.stores}</p>
+        <>
+          <PriceLines codeLine={r.code} price={r.price} mrp={r.mrp} pct={r.pct} kind={r.lab === 'best' ? 'best' : r.lab === 'tie' ? 'tie' : r.lab === 'only' ? 'only' : null} names={r.sn} scrapedAt={r.at} />
           {r.buy && r.prim && (
             <TrackedLink
               event="click_store_listing"
@@ -93,9 +89,10 @@ function Card({ r }: { r: DealRow }) {
               Buy on {r.prim} →
             </TrackedLink>
           )}
-        </FreshOnly>
+        </>
         <span className="text-xs font-bold text-primary" aria-hidden="true">Compare →</span>
       </div>
     </li>
+    </FreshOnly>
   );
 }

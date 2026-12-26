@@ -5,6 +5,7 @@ import { visitorPicture } from '@/lib/visitor-pictures';
 import { tabLabel } from '@/lib/cmf-labels';
 import type { SeriesData, FigureData } from './page';
 import { abhinav12Price } from '@/lib/abhinav12';
+import { countWords, unitOf, yearRange } from '@/lib/cmf-units';
 
 // Store names come from the retailer registry via the server page (FP5.1).
 
@@ -103,7 +104,7 @@ export function MinifigHq({ seriesList, storeLabels }: { seriesList: SeriesData[
             const active = idx === selectedIdx;
             return (
               <button
-                key={s.theme}
+                key={s.setNumber}
                 type="button"
                 onClick={() => setSelectedIdx(idx)}
                 style={{
@@ -131,7 +132,7 @@ export function MinifigHq({ seriesList, storeLabels }: { seriesList: SeriesData[
           {series.theme}
         </div>
         <div style={{ fontSize: '0.875rem', color: '#9AA5B4', marginTop: 2 }}>
-          {series.year} · {total} figures
+          {series.year} · {countWords(total, unitOf(series.setNumber))}
         </div>
 
         {/* Store price */}
@@ -195,7 +196,7 @@ export function MinifigHq({ seriesList, storeLabels }: { seriesList: SeriesData[
 
       {/* Footer note */}
       <p style={{ fontSize: '0.875rem', color: '#CBD5E0', marginTop: 32, textAlign: 'center' }}>
-        Showing CMF series 2010–2026 · All 29 series · Click any figure to enlarge
+        Showing CMF series {yearRange(seriesList)} · All {seriesList.length} series · Click any figure to enlarge
       </p>
 
       {lightboxFigure && (

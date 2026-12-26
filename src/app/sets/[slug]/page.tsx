@@ -16,9 +16,10 @@ import { formatPrice, whatsappShareUrl, socialCardImage, setMetaDescription } fr
 import { HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { MASCOTS } from '@/lib/brand';
 import { resolveThemeSlug } from '@/lib/themeMapping';
-import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge, LowestIn90Badge } from '@/components/ui/Badge';
+import { Badge, LowestIn90Badge } from '@/components/ui/Badge';
+import { priceLineTwo, discountPercent } from '@/lib/price-lines';
 import { lowestTagsFor, HISTORY_ROW_LIMIT } from '@/lib/lowest-90';
-import { priceLabel, normalise, type SetPriceSummary } from '@/lib/price-summary';
+import { priceLabel, normalise, storeName, type SetPriceSummary } from '@/lib/price-summary';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { setRobotsNoindex } from '@/lib/indexing-price';
@@ -465,7 +466,9 @@ export default async function SetPage(props: Props) {
                 </div>
                 {summary?.deal_tier ? (
                   <FreshOnly scrapedAt={summary.best_scraped_at} fallback={<span className="text-3xl">🏷️</span>}>
-                    <DealBadge tier={summary.deal_tier} pct={summary.discount_pct} />
+                    {discountPercent(summary.discount_pct)! >= 10 && (
+                      <span className="rounded-md px-2 py-0.5 text-white text-sm font-semibold whitespace-nowrap" style={{ background: '#117a07' }}>{discountPercent(summary.discount_pct)}% off</span>
+                    )}
                   </FreshOnly>
                 ) : <span className="text-3xl">🏷️</span>}
               </div>
@@ -504,8 +507,9 @@ export default async function SetPage(props: Props) {
                       <div className="flex items-center justify-between gap-3 flex-wrap">
                         <div className="flex items-center gap-3">
                           <FreshOnly scrapedAt={summary?.best_scraped_at}>
-                            {atBest && label?.kind === 'best' && <BestPriceBadge />}
-                            {atBest && label?.kind === 'only' && <OnlyAtBadge store={store.name} />}
+                            {atBest && store.id === label?.stores[0] && priceLineTwo(label?.kind ?? null, (label?.stores ?? []).map((id) => storeName(id))) && (
+                              <span className="text-xs text-gray-600">{priceLineTwo(label?.kind ?? null, (label?.stores ?? []).map((id) => storeName(id)))}</span>
+                            )}
                             {lowest90Ids.has(store.id) && <LowestIn90Badge />}
                           </FreshOnly>
                           <span className="font-bold text-dark">{store.name}</span>

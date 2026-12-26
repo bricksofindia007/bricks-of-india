@@ -161,6 +161,40 @@ const BAD_OPENER_PATTERNS = [
   /^(Hey\s+everyone[^.!?]*[.!?])\s*/i,
 ];
 
+/**
+ * The index just after the dot that ends the sentence holding `from`, or -1. A dot ends a sentence only when a space, a closing
+ * quote or bracket, or the end of the text follows it. A dot inside LEGO.in, LEGO.com, a web address or a price such as ₹500.in is
+ * not an end. A line break ends the search.
+ */
+export function sentenceEndFrom(text: string, from: number): number {
+  for (let i = from; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '\n') return -1;
+    if (ch === '.') {
+      const next = text[i + 1];
+      if (next === undefined || /[\s"'”’)\]]/.test(next)) return i + 1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * True when a text holds an offer sentence cut by a dot in a store name or price: "₹500.in" or "₹500.com".
+ */
+export function looksLikeBrokenCodeLine(text: string): boolean {
+  return /₹500\.(?:in|com)\b/.test(text);
+}
+
+/** Inserts `insert` after the first sentence (in order) that the pattern appears in. The text is unchanged if no sentence ends. */
+export function insertAfterSentence(text: string, pattern: RegExp, insert: string): string {
+  const re = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g');
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const end = sentenceEndFrom(text, m.index);
+    if (end > 0) return text.slice(0, end) + ' ' + insert + text.slice(end);
+  }
+  return text;
+}
+
 export function prePublishAutoFix(body: string, draft: { source_title?: string | null; draft_title?: string | null }, slug = ''): string {
   let c = body;
 
@@ -185,13 +219,13 @@ export function prePublishAutoFix(body: string, draft: { source_title?: string |
   }
 
   if (/Toycra/i.test(c) && !/ABHINAV12/i.test(c)) {
-    c = c.replace(/(Toycra\b[^.\n]*\.)/, `$1 ${AFFILIATE_NOTE}`);
+    c = insertAfterSentence(c, /Toycra\b/i, AFFILIATE_NOTE);
   }
 
   const hasPrice = /₹[\d,]+/.test(c);
   const hasStore = /MyBrickHouse|lego\.in|Toycra/i.test(c);
   if (hasPrice && !hasStore) {
-    c = c.replace(/(₹[\d,]+[^.\n]*\.)/, `$1 Available at ${LEGO_IN} and ${TOYCRA} (code ABHINAV12 takes 12% off full-price sets at ${TOYCRA}, minimum order ₹500).`);
+    c = insertAfterSentence(c, /₹[\d,]+/, `Available at ${LEGO_IN} and ${TOYCRA} (${AFFILIATE_NOTE.replace(/^C/, 'c').replace(/\.$/, '')}).`);
   }
 
   const hasVerdict = /\b(BUY NOW|WAIT|IMPORT ONLY|AVOID)\b/.test(c);

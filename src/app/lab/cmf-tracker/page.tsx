@@ -61,7 +61,7 @@ const loadCmfTrackerRows = storedCache(async () => {
     .order('series_set_number', { ascending: true })
     .order('figure_index',       { ascending: true }));
   return data ?? [];
-}, ['cmf_tracker_rows'], { revalidate: ARTICLE_COPY_SECONDS });
+}, ['cmf_tracker_rows_v2'], { revalidate: ARTICLE_COPY_SECONDS });
 
 
 export default async function CmfTrackerPage() {

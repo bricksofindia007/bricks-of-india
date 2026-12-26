@@ -1,6 +1,11 @@
 // The series names that have been corrected by hand (a database fix). A sync may not write a different name over them,
 // and it never writes a price: prices live on the sets rows, which this sync does not touch.
 export const CORRECTED_SERIES = {
+  '71046': 'Series 26 Minifigures',
+  '71047': 'Dungeons & Dragons',
+  '71048': 'Series 27 Minifigures',
+  '71049': 'F1 Collectible Race Cars',
+  '71050': 'Spider-Man: Across the Spider-Verse',
   '71051': 'Animals Series 28',
   '71052': 'Series 29',
   '71053': 'Shrek Series',
