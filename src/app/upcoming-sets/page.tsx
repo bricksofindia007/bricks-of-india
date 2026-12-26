@@ -9,8 +9,8 @@ import { loadUpcomingSets } from '@/lib/upcoming-sets-copy';
 import { LEGO_COMING_SOON_URL, UPCOMING_WORDS, filterUpcomingGroups, upcomingThemes, type UpcomingCard } from '@/lib/upcoming-sets';
 import { SetFilterBar } from '@/components/sets/SetFilterBar';
 
-// The page refreshes itself every hour (literal, as segment config requires).
-export const revalidate = 3600;
+// No revalidate: the Theme box reads the address (searchParams), so the page renders on each request. Its list still comes
+// from the shared copy (one database read per copy clock), so a request makes no database read.
 
 export const metadata: Metadata = buildMetadata({
   title: 'Upcoming LEGO Sets 2027: US Release Dates',

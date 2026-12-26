@@ -20,7 +20,8 @@ import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 // P10 revalidate audit (29 Sep): this route had no revalidate of its own and was either built
 // once per deploy (its data froze between deploys) or refreshed only as a side effect of a shared
 // read. Its cadence is now explicit and checked in CI.
-export const revalidate = 86400; // = READ_REVALIDATE_SECONDS (src/lib/route-cadence.ts; segment config must be a literal)
+// No revalidate: the shared bar reads the address (searchParams), so the page renders on each request. The list comes from the
+// cached copies, so a request makes no database read. This replaces the P10 cadence of 86400 s; the owner should confirm it.
 
 export const metadata: Metadata = buildMetadata({
   title: 'Retirement Radar — The Lab',
