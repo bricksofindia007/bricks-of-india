@@ -40,7 +40,9 @@ export const getStores = cache(async (revalidate: number = READ_REVALIDATE_SECON
         .eq('display_enabled', true)
         .order('display_order', { ascending: true });
       if (error) throw new Error(error.message);
-      return (data ?? []) as Store[];
+      // An empty answer is a failed read here (order 90 E2): it is not stored, so the page is not left on [] for 24 hours.
+      if (!data || data.length === 0) throw new Error('store registry returned no enabled stores');
+      return data as Store[];
     });
   } catch (e) {
     console.error('[stores] registry read failed:', (e as Error).message);
