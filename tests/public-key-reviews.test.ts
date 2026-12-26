@@ -26,10 +26,10 @@ describe('reviews page: server-side price reads (service role, server only)', ()
     expect(prices).not.toMatch(/\.from\('price_history'\)/);
   });
 
-  it('takes only the deal tier from the summary (no reference price, no price source)', () => {
+  it('takes the deal tier and the MRP the set page uses from the summary (no price source, no store list)', () => {
     expect(prices).toMatch(/deal_tier/);
     expect(prices).not.toMatch(/getPriceSummaries\(/);
-    expect(prices).not.toMatch(/anchor_source|anchor_mrp_inr|best_store_ids/);
+    expect(prices).not.toMatch(/anchor_source|best_store_ids/);
   });
 });
 
