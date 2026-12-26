@@ -24,6 +24,6 @@ describe('the minifigure sync does not overwrite a corrected row', () => {
     expect(out[0].series_name).toBe('Series 27 Minifigures');
   });
   it('the list holds the approved names', () => {
-    expect(CORRECTED_SERIES).toEqual({ '71051': 'Animals Series 28', '71052': 'Series 29', '71053': 'Shrek Series', '71054': 'Series 30' });
+    expect(CORRECTED_SERIES).toEqual({ '71046': 'Series 26 Minifigures', '71047': 'Dungeons & Dragons', '71048': 'Series 27 Minifigures', '71049': 'F1 Collectible Race Cars', '71050': 'Spider-Man: Across the Spider-Verse', '71051': 'Animals Series 28', '71052': 'Series 29', '71053': 'Shrek Series', '71054': 'Series 30' });
   });
 });
