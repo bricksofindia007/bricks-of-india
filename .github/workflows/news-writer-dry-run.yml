@@ -1,0 +1,57 @@
+name: news-writer-dry-run
+
+# Manual only, started by hand. No schedule. Writes at most 5 drafts (at most 10 paid calls) for the topic ids given.
+# Nothing is published. The written drafts are stored as rejected, with discard_reason dry_run.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Must be true. The job refuses to run otherwise.'
+        required: true
+        type: boolean
+        default: true
+      topic_ids:
+        description: 'Comma-separated pending_drafts ids (at most 5 are used)'
+        required: true
+        type: string
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - name: Refuse unless dry_run is true
+        if: inputs.dry_run != true
+        run: |
+          echo "dry_run must be true; the job stops"
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch the private news writer rules (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch cfc4f13963a4dbd4d2de9f904e83209246f060eb prompts/news-writer-rules.json
+
+      - name: Run the dry run (at most 5 drafts, 10 paid calls)
+        env:
+          BOI_NEWS_WRITER_RULES_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/news-writer-rules.json
+          TOPIC_IDS: ${{ inputs.topic_ids }}
+          LIMIT: '5'
+        run: npx tsx scripts/news-writer-dry-run.ts
