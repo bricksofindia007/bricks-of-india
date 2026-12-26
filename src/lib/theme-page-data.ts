@@ -4,7 +4,7 @@ import { enabledStoreIds } from '@/lib/stores';
 // Shared by every theme route, so the four address shapes read the same way.
 import { createServerClient } from '@/lib/supabase';
 import { THEMES } from '@/lib/brand';
-import { getPriceSummaries } from '@/lib/price-summary';
+import { cardPrice, getPriceSummaries } from '@/lib/price-summary';
 import { getThemeIndex } from '@/lib/theme-index';
 import { resolveThemePage, sortThemeRows, type ThemeSort } from '@/lib/theme-paging';
 import { readPriceIndex } from '@/lib/price-index';
@@ -41,7 +41,16 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
   if (!theme) return null;
 
   const index = await getThemeIndex(theme.name, theme.slug);
-  const sorted = sortThemeRows(index.rows, sort, (r) => index.bestPrice[r.set_number] ?? null);
+  // The discount each set's card shows, from the shared summaries (a read failure gives none, never an error page).
+  const summaries = await getPriceSummaries(null, index.rows.map((r) => r.set_number));
+  // The card's own price, discount and MRP (the same numbers the grid shows), so the sort and the card agree.
+  const sorted = sortThemeRows(
+    index.rows,
+    sort,
+    (r) => cardPrice(summaries.get(r.set_number)),
+    (r) => (cardPrice(summaries.get(r.set_number)) != null ? summaries.get(r.set_number)?.discount_pct ?? null : null),
+    (r) => summaries.get(r.set_number)?.anchor_mrp_inr ?? null,
+  );
   const paging = resolveThemePage(sorted.length, String(page));
   if (!paging.ok) return null;
 

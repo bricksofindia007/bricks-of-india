@@ -1,3 +1,4 @@
+import { setPageTitle } from '@/lib/set-title';
 import { staticParamsForBuild, memoryWindow } from '@/lib/no-storage-render';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -21,6 +22,7 @@ import { priceLineTwo, discountPercent } from '@/lib/price-lines';
 import { lowestTagsFor, HISTORY_ROW_LIMIT } from '@/lib/lowest-90';
 import { priceLabel, normalise, storeName, type SetPriceSummary } from '@/lib/price-summary';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
+import { codeBoxShows } from '@/lib/abhinav12';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { setRobotsNoindex } from '@/lib/indexing-price';
 import { HeartSlot, CollectionSlot } from '@/components/saved/CollectionSlots';
@@ -229,7 +231,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const priced = hasIndianPrice((pageData?.store_prices ?? []).map((r: { price_inr?: number | null }) => r.price_inr));
   return {
     ...buildMetadata({
-      title: `${set.name} (${set.set_number}) Price in India 2026`,
+      title: setPageTitle(set),
       description: setMetaDescription(set.name),
       path: `/sets/${canonicalSetSlugFor(set)}`,
       image: socialCardImage(set.image_url, HERO_FALLBACK_PICTURE),
@@ -306,7 +308,6 @@ export default async function SetPage(props: Props) {
   const orderedStores = [...TRACKED_STORES].sort((a, b) =>
     Number(bestStoreIds.has(b.id)) - Number(bestStoreIds.has(a.id)) || a.name.localeCompare(b.name));
   const anchorMrp = summary?.anchor_mrp_inr ?? null;
-  const hasToycra = !!storePriceMap.get('toycra')?.price_inr;
 
   // Related sets (same theme, newest first) and their prices, from set_page_data.
   const relatedSets: any[] = pageData.related;
@@ -394,7 +395,9 @@ export default async function SetPage(props: Props) {
       </div>
 
       <div className="max-w-site mx-auto px-4 pb-12">
-        <div className="grid lg:grid-cols-5 gap-8">
+        {/* One column on the phone: the column is fixed at most the screen wide (minmax(0,1fr)), so a long name or a wide
+            button cannot push the page past the right edge. */}
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
           {/* Left: Image */}
           <div className="lg:col-span-2">
             <div className="sticky top-20">
@@ -546,7 +549,7 @@ export default async function SetPage(props: Props) {
                           )}
                         </div>
                       </div>
-                      {isToycra && (
+                      {isToycra && codeBoxShows({ ...sp, mrp_inr: anchorMrp }) && (
                         <div className="mt-2">
                           <ToycraDiscountBanner variant="inline" />
                         </div>
@@ -593,9 +596,6 @@ export default async function SetPage(props: Props) {
               Always check the final price on the store&apos;s website before you buy.
               LEGO® is a trademark of The LEGO Group which does not sponsor or endorse this site.
             </p>
-
-            {/* Toycra banner when Toycra has stock */}
-            {hasToycra && <div className="mb-6"><ToycraDiscountBanner variant="compact" /></div>}
 
             {/* Set Description */}
             {set.description && (

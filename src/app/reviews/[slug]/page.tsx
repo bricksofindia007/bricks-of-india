@@ -12,8 +12,11 @@ import Link from 'next/link';
 import { ReviewCard } from '@/components/content/ArticleCard';
 import { relatedFor, type RelatedCandidate } from '@/lib/related';
 import { loadReviewPrices } from '@/lib/review-prices';
+import { titleYear } from '@/lib/title-year';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
+import { Fragment } from 'react';
 import { AFFILIATE_NOTE } from '@/lib/affiliate-disclosure';
+import { codeBoxShows } from '@/lib/abhinav12';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { notFound } from 'next/navigation';
@@ -153,9 +156,11 @@ export default async function ReviewPage(props: Props) {
   const storePriceMap = new Map<string, { store_id: string; price_inr: number | null; in_stock: boolean; product_url: string; scraped_at: string }>();
   let recentStockEventsAt: string[] = [];
   let priceSummary: ReviewDealSummary | null = null;
+  let anchorMrp: number | null = null;
   if (set?.set_number) {
     const p = await loadReviewPrices(set.set_number, TRACKED_STORES.map((t) => t.id));
     priceSummary = p.summary;
+    anchorMrp = p.anchorMrp;
     for (const sp of p.storePrices) storePriceMap.set(sp.store_id, sp);
     recentStockEventsAt = p.recentStockEventsAt;
   }
@@ -296,7 +301,6 @@ export default async function ReviewPage(props: Props) {
               </a>
             </div>
 
-            <ToycraDiscountBanner variant="compact" />
           </div>
 
           {/* Sidebar */}
@@ -365,7 +369,8 @@ export default async function ReviewPage(props: Props) {
                         }
                         const isBest = bestIsBadged && sp.store_id === bestStorePrice?.store_id;
                         return (
-                          <div key={store.id} className="flex items-center justify-between">
+                          <Fragment key={store.id}>
+                          <div className="flex items-center justify-between">
                             <span className="text-sm text-dark">{store.name}</span>
                             <div className="flex items-center gap-2">
                               <span
@@ -390,6 +395,10 @@ export default async function ReviewPage(props: Props) {
                               )}
                             </div>
                           </div>
+                          {store.id === 'toycra' && codeBoxShows({ ...sp, mrp_inr: anchorMrp }) && (
+                            <div className="mt-1"><ToycraDiscountBanner variant="inline" /></div>
+                          )}
+                          </Fragment>
                         );
                       })}
                     </div>
@@ -424,7 +433,7 @@ export default async function ReviewPage(props: Props) {
           <div className="space-y-3">
             {[
               {
-                q: `Is ${set?.name || 'this set'} worth buying in India in 2026?`,
+                q: `Is ${set?.name || 'this set'} worth buying in India in ${titleYear()}?`,
                 a: [
                   isLegacyRetiredVerdict ? null : review.verdict,
                   review.rating != null ? `Our rating: ${review.rating}/5.` : null,

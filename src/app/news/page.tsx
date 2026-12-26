@@ -1,20 +1,24 @@
+import { titleYear } from '@/lib/title-year';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { supabase } from '@/lib/supabase';
 import { storedCache } from '@/lib/no-storage-render';
+import { LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
 import { ArticleCard } from '@/components/content/ArticleCard';
 import { NEWS_CARD_COLS, toNewsCard } from '@/lib/article-cards';
 import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { Badge } from '@/components/ui/Badge';
 import { MASCOTS } from '@/lib/brand';
 
-export const metadata: Metadata = buildMetadata({
-  title: 'LEGO News India 2026 — New Sets, Deals & Launches',
-  description: 'Latest LEGO news for Indian buyers. New set releases, India price updates, deals, and everything happening in the LEGO world in 2026.',
-  path: '/news',
-});
+export function generateMetadata(): Metadata {
+  return buildMetadata({
+    title: `LEGO News India ${titleYear()} — New Sets, Deals & Launches`,
+    description: `Latest LEGO news for Indian buyers. New set releases, India price updates, deals, and everything happening in the LEGO world in ${titleYear()}.`,
+    path: '/news',
+  });
+}
 
 const NEWS_CATEGORIES = ['New Sets', 'Deals', 'India Launches', 'Rumours', 'Community'];
 
@@ -51,8 +55,8 @@ const getAllNewsArticles = storedCache(
       return [];
     }
   },
-  ['news-page-all-articles'],
-  { revalidate: 86400 },
+  ['news-page-all-articles-hourly'],
+  { revalidate: LIST_PAGE_COPY_SECONDS },
 );
 
 export default async function NewsPage(props: { searchParams: Promise<{ category?: string }> }) {

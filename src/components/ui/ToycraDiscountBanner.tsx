@@ -5,6 +5,7 @@ import { storeDisplayName } from '@/lib/store-display-names';
 
 const TOYCRA = storeDisplayName('toycra');
 import { BRAND } from '@/lib/brand';
+import { TrackedLink } from '@/components/analytics/TrackedLink';
 
 // Round 3 (Abhinav, 2 Oct 2026 night): no disclosure beside the code; it lives on the legal pages
 // (/legal/affiliate-disclosure, linked from the footer, and the Terms clause). "full-price sets" since 2 Oct.
@@ -12,16 +13,18 @@ import { BRAND } from '@/lib/brand';
 function SecondLine({ className }: { className?: string }) {
   return (
     <span className={className}>
-      ABHINAV12 gets you 12% off full-price sets at {TOYCRA}. It’s not a fortune. But neither is your bank balance. We cannot fix everything!
+      It’s not a fortune. But neither is your bank balance. We cannot fix everything!
     </span>
   );
 }
 
 interface ToycraDiscountBannerProps {
   variant?: 'full' | 'compact' | 'inline';
+  // Deals only: one small "Shop Toycra" link beside the copy button.
+  shopLink?: boolean;
 }
 
-export function ToycraDiscountBanner({ variant = 'full' }: ToycraDiscountBannerProps) {
+export function ToycraDiscountBanner({ variant = 'full', shopLink = false }: ToycraDiscountBannerProps) {
   const [copied, setCopied] = useState(false);
 
   const copyCode = () => {
@@ -32,7 +35,7 @@ export function ToycraDiscountBanner({ variant = 'full' }: ToycraDiscountBannerP
 
   if (variant === 'inline') {
     return (
-      <div className="flex items-center gap-2 bg-amber-50 border border-accent rounded-lg px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 bg-amber-50 border border-accent rounded-lg px-3 py-2 text-sm">
         <span className="text-xl">🎉</span>
         <span className="text-dark font-bold">Code </span>
         <button
@@ -41,7 +44,7 @@ export function ToycraDiscountBanner({ variant = 'full' }: ToycraDiscountBannerP
         >
           {BRAND.toycraCode}
         </button>
-        <span className="text-dark">takes {BRAND.toycraDiscount} off full-price sets at {TOYCRA}, minimum order {BRAND.toycraMinOrder}.</span>
+        <span className="min-w-0 text-dark">takes {BRAND.toycraDiscount} off full-price sets at {TOYCRA}, minimum order {BRAND.toycraMinOrder}.</span>
         {copied && <span className="text-deal-green text-xs font-bold">✓ Copied!</span>}
         <SecondLine className="basis-full text-xs text-gray-500" />
       </div>
@@ -80,12 +83,26 @@ export function ToycraDiscountBanner({ variant = 'full' }: ToycraDiscountBannerP
             <SecondLine className="block text-dark/70 text-xs mt-1" />
           </div>
         </div>
-        <button
-          onClick={copyCode}
-          className="shrink-0 bg-dark text-white font-bold px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors text-sm tracking-wide"
-        >
-          {copied ? '✓ Code Copied!' : 'Copy ABHINAV12'}
-        </button>
+        <div className="shrink-0 flex items-center gap-3">
+          <button
+            onClick={copyCode}
+            className="bg-dark text-white font-bold px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors text-sm tracking-wide"
+          >
+            {copied ? '✓ Code Copied!' : 'Copy ABHINAV12'}
+          </button>
+          {shopLink && (
+            <TrackedLink
+              event="click_store_listing"
+              params={{ page_type: 'deals', store: 'toycra', store_name: TOYCRA }}
+              href="https://www.toycra.com"
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              className="text-sm font-bold text-dark underline"
+            >
+              Shop Toycra
+            </TrackedLink>
+          )}
+        </div>
       </div>
     </div>
   );

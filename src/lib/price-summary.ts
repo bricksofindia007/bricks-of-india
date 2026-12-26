@@ -4,6 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { STORE_DISPLAY_NAMES } from './store-display-names';
 import { readPriceIndex } from './price-index';
+import { isPriceFresh } from './price-freshness';
 
 export const STORE_NAMES: Record<string, string> = { ...STORE_DISPLAY_NAMES };
 export const storeName = (id: string) => STORE_NAMES[id] ?? id;
@@ -89,6 +90,15 @@ export function dealsFromSummaries(rows: Iterable<any>): SetPriceSummary[] {
  *  - null    -- no fresh in-stock price
  */
 export type PriceLabel = { kind: 'best' | 'tie' | 'only'; stores: string[] } | null;
+
+/**
+ * The price a card shows, and the only price the sorts and the price and stock filters use:
+ * the summary's best price when a store is named for it and the price is fresh, else null. SetCard shows exactly this.
+ */
+export function cardPrice(s: SetPriceSummary | null | undefined, now: number = Date.now()): number | null {
+  if (!s || !s.best_store_ids?.length || s.best_price_inr == null) return null;
+  return isPriceFresh(s.best_scraped_at, now) ? s.best_price_inr : null;
+}
 
 export function priceLabel(s: SetPriceSummary | null | undefined): PriceLabel {
   if (!s || s.best_price_inr == null || !s.best_store_ids?.length) return null;

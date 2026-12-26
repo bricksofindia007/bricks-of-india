@@ -105,8 +105,8 @@ describe('the sort rules, as the grid had them', () => {
   it('price high to low: sets with no price last too', () => {
     expect(sortThemeRows(data, 'price-desc', priceOf).map((r) => r.set_number)).toEqual(['x', 'z', 'y']);
   });
-  it('newest and oldest first by year', () => {
-    expect(sortThemeRows(data, 'year-desc', priceOf).map((r) => r.set_number)).toEqual(['y', 'z', 'x']);
+  it('newest and oldest first by year; a set with no price still comes last', () => {
+    expect(sortThemeRows(data, 'year-desc', priceOf).map((r) => r.set_number)).toEqual(['z', 'x', 'y']);
     expect(sortThemeRows(data, 'year-asc', priceOf).map((r) => r.set_number)).toEqual(['x', 'z', 'y']);
   });
   it('equal prices keep their order (the merged, newest-first order)', () => {
@@ -118,7 +118,7 @@ describe('the sort rules, as the grid had them', () => {
 describe('Most Pieces: sets.pieces, most first, sets with no count last (as /sets orders them)', () => {
   it('the option is offered under its label', () => {
     expect(THEME_SORT_OPTIONS.map((o) => o.value)).toContain('pieces-desc');
-    expect(THEME_SORT_OPTIONS.map((o) => o.label)).toContain('Most Pieces');
+    expect(THEME_SORT_OPTIONS.map((o) => o.label)).toContain('Most pieces');
   });
   it('an old link with ?sort=pieces-desc keeps the sort', () => {
     expect(parseThemeSort('pieces-desc')).toBe('pieces-desc');
@@ -132,9 +132,9 @@ describe('Most Pieces: sets.pieces, most first, sets with no count last (as /set
     ];
     expect(sortThemeRows(rows, 'pieces-desc', () => null).map((r) => r.set_number)).toEqual(['c', 'd', 'a', 'b']);
   });
-  it('equal counts keep their order (stable)', () => {
+  it('equal counts: newest first, the shared tie-break', () => {
     const rows = [{ set_number: 'x', year: 2020, pieces: 50 }, { set_number: 'y', year: 2021, pieces: 50 }];
-    expect(sortThemeRows(rows, 'pieces-desc', () => null).map((r) => r.set_number)).toEqual(['x', 'y']);
+    expect(sortThemeRows(rows, 'pieces-desc', () => null).map((r) => r.set_number)).toEqual(['y', 'x']);
   });
 });
 

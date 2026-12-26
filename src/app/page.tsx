@@ -1,3 +1,4 @@
+import { titleYear } from '@/lib/title-year';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -28,12 +29,14 @@ export const revalidate = 86400; // re-fetch from Supabase at most once a day
 // (supabaseRead / createServerClient({ revalidate }) -- src/lib/supabase.ts),
 // NOT fetchCache='default-cache', which cached them until the next deploy.
 
-export const metadata: Metadata = buildMetadata({
-  title: 'Bricks of India — LEGO Price Comparison & Reviews in India 2026',
-  description: `Compare LEGO prices across India's top stores. Plus honest reviews and guides. ${BRAND.tagline}.`,
-  path: '/',
-  absoluteTitle: true,
-});
+export function generateMetadata(): Metadata {
+  return buildMetadata({
+    title: `Bricks of India — LEGO Price Comparison & Reviews in India ${titleYear()}`,
+    description: `Compare LEGO prices across India's top stores. Plus honest reviews and guides. ${BRAND.tagline}.`,
+    path: '/',
+    absoluteTitle: true,
+  });
+}
 
 async function getHomepageData() {
   // PR-B: "LATEST DEALS" shows real deals -- the 8 biggest discounts from

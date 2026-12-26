@@ -17,7 +17,7 @@ import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { MASCOTS } from '@/lib/brand';
 import { TaglineWink } from '@/components/ui/Taglines';
 import { SaleBanner } from '@/components/sales/SaleBanner';
-import { DealsList, type DealGroup, type DealRow } from '@/components/deals/DealsList';
+import { DealsList, type DealRow } from '@/components/deals/DealsList';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Best LEGO Deals in India Right Now',
@@ -98,10 +98,8 @@ export default async function DealsPage() {
   };
   const hotRows = withSet.filter((d) => d.deal_tier === 'hot').map(row);
   const plainRows = withSet.filter((d) => d.deal_tier === 'deal').map(row);
-  const groups: DealGroup[] = [
-    { title: 'HOT DEALS', sub: 'Hot deal: 20% or more below MRP', rows: hotRows },
-    { title: 'DEALS', sub: 'Deal: 10–20% below MRP', rows: plainRows },
-  ].filter((g) => g.rows.length > 0);
+  // One flat list: the client groups it (Biggest discount keeps the hot and plain groups; other sorts are one list).
+  const rows = [...hotRows, ...plainRows];
 
   return (
     <div className="bg-white min-h-screen">
@@ -130,36 +128,10 @@ export default async function DealsPage() {
       </div>
 
       {/* Toycra exclusive: the one place the code is shown */}
-      <ToycraDiscountBanner variant="full" />
+      <ToycraDiscountBanner variant="full" shopLink />
 
       <div className="max-w-site mx-auto px-4 py-10">
-        {/* Spotlight: points to the code in the banner above, so the code shows once */}
-        <div className="bg-accent rounded-2xl p-6 mb-10 flex flex-col md:flex-row items-center gap-6 border-2 border-amber-600">
-          <div className="flex-1">
-            <p className="text-dark/70 text-xs font-bold tracking-widest mb-1">Exclusive Discount Code</p>
-            <h2 className="font-heading text-dark text-3xl mb-2">12% off at Toycra</h2>
-            <p className="text-dark/80 font-body mb-4">
-              Use the code in the Toycra offer above. It takes 12% off full-price sets at Toycra, minimum order ₹500.
-            </p>
-            <a
-              href="https://www.toycra.com"
-              target="_blank"
-              rel="noopener noreferrer sponsored"
-              className="inline-block bg-dark text-white font-bold px-6 py-2.5 rounded-xl hover:bg-gray-800 transition-colors text-sm"
-            >
-              Shop Toycra Now →
-            </a>
-          </div>
-          <Image
-            src={MASCOTS.red.trophy}
-            alt="Best deal"
-            width={130}
-            height={130}
-            className="object-contain shrink-0"
-          />
-        </div>
-
-        {groups.length === 0 ? (
+        {rows.length === 0 ? (
           <div className="text-center py-16">
             <Image
               src={MASCOTS.blue.phone}
@@ -181,7 +153,7 @@ export default async function DealsPage() {
             </Link>
           </div>
         ) : (
-          <DealsList groups={groups} />
+          <DealsList rows={rows} />
         )}
 
         <p className="text-xs text-gray-400 text-center mt-8 border-t border-border pt-4">

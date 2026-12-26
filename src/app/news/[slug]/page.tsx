@@ -184,15 +184,15 @@ export default async function NewsArticlePage(props: Props) {
           <CopyLinkButton url={shareUrl} />
         </div>
 
-        <ToycraDiscountBanner variant="compact" />
+        {!/ABHINAV12/.test(String(article.content ?? '')) && <ToycraDiscountBanner variant="compact" />}
 
         {/* FAQ */}
         <div className="mt-10">
           <h2 className="font-heading text-dark text-3xl mb-4">Frequently asked questions</h2>
           <div className="space-y-3">
             {(() => { const faqs = [
-              { q: 'Where can I buy the latest LEGO sets in India?', a: 'We check prices daily at Toycra and LEGO.in; Amazon India and Flipkart also sell LEGO. ' + AFFILIATE_NOTE },
-              { q: 'What is the best LEGO deal in India right now?', a: 'Check our deals page for the current best prices. ' + AFFILIATE_NOTE.replace('takes 12% off', 'takes an exclusive 12% off') },
+              { q: 'Where can I buy the latest LEGO sets in India?', a: 'We check prices daily at Toycra and LEGO.in; Amazon India and Flipkart also sell LEGO.' },
+              { q: 'What is the best LEGO deal in India right now?', a: 'Check our deals page for the current best prices.' },
               { q: 'Are LEGO sets available in India?', a: 'Yes — most major LEGO sets are available in India through stores like Toycra, LEGO.in, Amazon India, and Flipkart.' },
               { q: 'Why are LEGO sets expensive in India?', a: 'Import duties, GST, and currency conversion all contribute to LEGO prices in India being higher than in the US or UK. We cover this in detail in our guide on why Indian LEGO prices are what they are.' },
               { q: 'Is there a discount code for LEGO in India?', a: `Yes. ${AFFILIATE_NOTE} This is an exclusive Bricks of India deal.` },

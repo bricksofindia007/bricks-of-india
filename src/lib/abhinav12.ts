@@ -27,3 +27,11 @@ export function abhinav12Price(row: CodePriceInput): number | null {
   if (row.price_inr < ABHINAV12_MIN_ORDER || !isFullPrice(row)) return null;
   return Math.round(row.price_inr * (1 - ABHINAV12_RATE));
 }
+
+/**
+ * The small code box shows only where the code can be used on that row: Toycra has it in stock, and
+ * abhinav12Price gives a price (full price, order of ₹500 or more). Not under "Out of stock", not on a reduced set.
+ */
+export function codeBoxShows(row: CodePriceInput & { in_stock: boolean }): boolean {
+  return row.in_stock && abhinav12Price(row) != null;
+}
