@@ -1,3 +1,4 @@
+import { titleYear } from '@/lib/title-year';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import Link from 'next/link';
@@ -5,11 +6,13 @@ import { THEMES, MASCOTS } from '@/lib/brand';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
 import Image from 'next/image';
 
-export const metadata: Metadata = buildMetadata({
-  title: 'Browse LEGO Themes in India 2026',
-  description: 'Browse all LEGO themes available in India. Technic, City, Star Wars, Harry Potter, Speed Champions and more — with price comparison across Indian stores, checked daily.',
-  path: '/themes',
-});
+export function generateMetadata(): Metadata {
+  return buildMetadata({
+    title: `Browse LEGO Themes in India ${titleYear()}`,
+    description: 'Browse all LEGO themes available in India. Technic, City, Star Wars, Harry Potter, Speed Champions and more — with price comparison across Indian stores, checked daily.',
+    path: '/themes',
+  });
+}
 
 export default function ThemesPage() {
   return (

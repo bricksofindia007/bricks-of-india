@@ -18,7 +18,11 @@
 - [Opinion](https://bricksofindia.com/opinion): commentary on the Indian LEGO hobby
 - [Community](https://bricksofindia.com/community): Indian builder spotlights
 - [Minifig HQ](https://bricksofindia.com/minifig-hq): minifigures
-- [The Lab](https://bricksofindia.com/lab): Biryani Index, India Deals Today, Price Drops, Which Set Are You?, CMF Tracker, Budget Calculator, Retiring Soon
+- [The Lab](https://bricksofindia.com/lab): Biryani Index, Price Drops, Which Set Are You?, CMF Tracker, Budget Calculator, Retiring Soon
+- [Brick Stories](https://bricksofindia.com/brick-stories): LEGO history and stories: how the brick began, how it is made and the people behind it
+- [Upcoming sets](https://bricksofindia.com/upcoming-sets): LEGO sets announced in the US and not in India yet, with their US release dates
+- [Corrections](https://bricksofindia.com/corrections): every correction we have made, with its date and the page it fixed
+- [Review policy](https://bricksofindia.com/review-policy): how our set reviews answer whether a set is worth the rupees, in India, today
 - [About](https://bricksofindia.com/about)
 - [Contact](https://bricksofindia.com/contact)
 

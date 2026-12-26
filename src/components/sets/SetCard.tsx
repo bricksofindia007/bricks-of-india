@@ -2,12 +2,11 @@ import { TrackedNextLink } from '@/components/analytics/TrackedNextLink';
 import { formatPrice, slugify } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import { PriceLines } from '@/components/ui/PriceLines';
-import { isPriceFresh } from '@/lib/price-freshness';
 import { toycraCodeLine } from '@/lib/code-line';
 import { SetImage } from '@/components/sets/SetImage';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import type { LegoSet } from '@/lib/supabase';
-import { priceLabel, storeName, type SetPriceSummary } from '@/lib/price-summary';
+import { cardPrice, priceLabel, storeName, type SetPriceSummary } from '@/lib/price-summary';
 import { shownTheme } from '@/lib/theme-display';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { HeartSlot } from '@/components/saved/CollectionSlots';
@@ -28,11 +27,8 @@ interface SetCardProps {
 
 export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
   const slug = `${set.set_number}-${slugify(set.name)}`;
-  // A price is shown only when a store can be named for it. With no store recorded in the summary, or with no
-  // summary at all (the fallback price), the price is not shown and the MRP line stands in.
-  const storesKnown = (summary?.best_store_ids?.length ?? 0) > 0;
-  const freshPrice = storesKnown ? summary?.best_price_inr ?? null : null;
-  const shownPrice = freshPrice;
+  // The one card price (cardPrice): a store named and the price fresh. Otherwise the MRP line stands in.
+  const shownPrice = cardPrice(summary);
   const label = priceLabel(summary);
   // R2: the anchor wins over any other MRP.
   const mrp = summary?.anchor_mrp_inr ?? set.lego_mrp_inr;
@@ -79,7 +75,7 @@ export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
         {/* Price */}
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
           <div className="min-w-0 max-w-full">
-            {shownPrice && isPriceFresh(summary?.best_scraped_at) ? (
+            {shownPrice != null ? (
               <PriceLines
                 price={shownPrice}
                 mrp={mrpVerified ? mrp : null}

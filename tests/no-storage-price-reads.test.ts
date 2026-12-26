@@ -67,7 +67,8 @@ describe('the price reads use it', () => {
     const list = read('src/app/sets/page.tsx');
     expect(list).toMatch(/const getAllSetsStorePrices = async/);
     expect(list).toContain('await readStorePriceRows()');
-    expect(list).toMatch(/const getSetsDefaultOrder = storedCache\(/);
+    expect(list).toContain("from '@/lib/sets-skeleton'");
+    expect(read('src/lib/sets-skeleton.ts')).toMatch(/export const getSetsSkeleton = storedCache\(/);
   });
   it('the price drops current prices come from the shared price list; the computed drops are a 4 h shared copy', () => {
     const s = read('src/app/lab/price-drops/page.tsx');
@@ -79,7 +80,7 @@ describe('the price reads use it', () => {
       expect(read(f), f).toContain('createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })');
     }
   });
-  it('the shared Supabase fetch wrapper keeps the production window; no-store only on the flag (order 0710)', () => {
+  it('the shared Supabase fetch wrapper keeps the production window; no-store only on the flag', () => {
     const sb = read('src/lib/supabase.ts');
     expect(sb).toContain('const window = NO_STORAGE_BUILD ? 0 : seconds;');
     expect(sb).toContain('next: { revalidate: window }');

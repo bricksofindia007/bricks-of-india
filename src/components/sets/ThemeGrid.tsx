@@ -1,10 +1,13 @@
 import Link from 'next/link';
 import { SetCard } from './SetCard';
-import { ThemeSortSelect } from './ThemeSortSelect';
-import { themeHref, type ThemeSort } from '@/lib/theme-paging';
+import { ThemeFilterBar } from './SetFilterBar';
+import { themeHref, THEME_SORT_OPTIONS, type ThemeSort } from '@/lib/theme-paging';
+import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 
 interface ThemeGridProps {
   slug: string;
+  /** The theme's name. With it, the price and stock boxes open /sets with this theme filled in. */
+  themeName?: string;
   /** The sets on this page, already sorted and sliced. */
   sets: any[];
   /** Every set in the theme, not just this page. */
@@ -19,7 +22,7 @@ const PAGER_CURRENT = 'px-3 py-2 text-sm font-bold rounded-lg border bg-primary 
 const PAGER_STEP ='px-4 py-2 text-sm font-bold rounded-lg border border-border hover:bg-surface transition-colors';
 const PAGER_OFF = 'px-4 py-2 text-sm font-bold rounded-lg border border-border opacity-40 cursor-not-allowed';
 
-export function ThemeGrid({ slug, sets, total, page, pages, sort }: ThemeGridProps) {
+export function ThemeGrid({ slug, themeName, sets, total, page, pages, sort }: ThemeGridProps) {
   const processed = sets.map((set) => {
     const prices = (set.prices || []).filter((p: any) => p.is_active && p.price_inr);
     const bestPrice = prices.sort((a: any, b: any) => a.price_inr - b.price_inr)[0] || null;
@@ -35,14 +38,20 @@ export function ThemeGrid({ slug, sets, total, page, pages, sort }: ThemeGridPro
 
   return (
     <>
-      {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-        <p className="text-text-secondary text-sm">
-          {total} set{total !== 1 ? 's' : ''} found
-          {pages > 1 && <span className="ml-1">— page {page} of {pages}</span>}
-        </p>
-        <ThemeSortSelect slug={slug} sort={sort} />
-      </div>
+      {/* Toolbar: the one filter bar. */}
+      <p className="text-text-secondary text-sm mb-3">
+        {total} set{total !== 1 ? 's' : ''} found
+        {pages > 1 && <span className="ml-1">— page {page} of {pages}</span>}
+      </p>
+      <ThemeFilterBar
+        slug={slug}
+        themeName={themeName ?? ''}
+        sort={sort}
+        sortOptions={THEME_SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+        priceOptions={Object.entries(SETS_PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label }))}
+        price=""
+        instock={false}
+      />
 
       {/* Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-10">

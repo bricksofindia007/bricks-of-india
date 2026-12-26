@@ -13,7 +13,7 @@ async function namesForPath(path: string): Promise<string[]> {
   const byKind: Record<string, string[][]> = {
     news: [['news_article_page']],
     reviews: [['review_meta'], ['review_page']],
-    guides: [['guide_meta'], ['guide_page']],
+    guides: [['guide_meta_search'], ['guide_page']],
     blog: [['blog_post']],
     opinion: [['opinion_meta'], ['opinion_page']],
     community: [['spotlight_meta'], ['spotlight_page']],

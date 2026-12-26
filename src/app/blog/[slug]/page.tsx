@@ -115,7 +115,7 @@ export default async function BlogPostPage(props: Props) {
             className="flex items-center gap-2 bg-dark text-white font-bold px-4 py-2 rounded-lg text-sm">🐦 Twitter</a>
         </div>
 
-        <ToycraDiscountBanner variant="compact" />
+        {!/ABHINAV12/.test(String(post.content ?? '')) && <ToycraDiscountBanner variant="compact" />}
 
         {/* FAQ — always minimum 5 */}
         <div className="mt-10">
