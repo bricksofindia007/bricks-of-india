@@ -38,7 +38,7 @@ export default function PrecisionPage() {
           className="shrink-0 rounded-xl"
           priority
         />
-        <h1 className="font-serif text-2xl font-semibold leading-snug text-neutral-900 sm:text-3xl">
+        <h1 className="font-serif text-5xl font-semibold leading-snug text-neutral-900">
           Thank you — you've officially taken the first step towards severe
           financial irresponsibility.
         </h1>

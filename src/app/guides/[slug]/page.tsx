@@ -127,7 +127,7 @@ export default async function GuideArticlePage(props: Props) {
           )}
         </div>
 
-        <h1 className="font-heading text-dark text-5xl md:text-6xl mb-6">{guide.title}</h1>
+        <h1 className="font-heading text-dark text-5xl mb-6">{guide.title}</h1>
 
         <AnswerBlockView block={answerBlockToShow(guide)} />
 
@@ -140,7 +140,7 @@ export default async function GuideArticlePage(props: Props) {
         {/* Related guides */}
         {related && related.length > 0 && (
           <div className="mt-10">
-            <h2 className="font-heading text-dark text-3xl mb-4">MORE GUIDES</h2>
+            <h2 className="font-heading text-dark text-3xl mb-4">More guides</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {related.map((g: any) => (
                 <Link

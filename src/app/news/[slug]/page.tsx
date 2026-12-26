@@ -166,7 +166,7 @@ export default async function NewsArticlePage(props: Props) {
           <span className="text-gray-400 text-sm">{formatDate(article.published_at)}</span>
         </div>
 
-        <h1 className="font-heading text-dark text-5xl md:text-6xl mb-3">{article.title}</h1>
+        <h1 className="font-heading text-dark text-5xl mb-3">{article.title}</h1>
         <Byline publishedAt={article.published_at} updatedAt={article.updated_at} />
         {hasTypedStorePrice(cleanContent) && (
           <PriceAsOfNote date={formatDate(article.published_at)} href={reviewSet ? `/sets/${canonicalSetSlugFor(reviewSet)}` : '/deals'} />
@@ -208,7 +208,7 @@ export default async function NewsArticlePage(props: Props) {
         {/* Related */}
         {related && related.length > 0 && (
           <div className="mt-10">
-            <h2 className="font-heading text-dark text-3xl mb-4">MORE NEWS</h2>
+            <h2 className="font-heading text-dark text-3xl mb-4">More news</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {related.map((a: any) => <ArticleCard key={a.id} article={a} type="news" />)}
             </div>

@@ -66,7 +66,7 @@ export default async function NewsPage(props: { searchParams: Promise<{ category
       <div className="py-12 px-4" style={{ background: "var(--boi-sky)" }}>
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-6xl mb-2" style={{ color: "var(--boi-navy)" }}>LEGO NEWS</h1>
+            <h1 className="font-heading text-6xl mb-2" style={{ color: "var(--boi-navy)" }}>LEGO news</h1>
             <p className="font-body text-lg" style={{ color: "var(--boi-navy)", opacity: 0.75 }}>
               New sets, India launches, deals, and everything happening in the LEGO world.
               Filtered for what actually matters to Indian buyers.
@@ -99,7 +99,7 @@ export default async function NewsPage(props: { searchParams: Promise<{ category
         {!articles || articles.length === 0 ? (
           <div className="text-center py-20">
             <Image src={MASCOTS.blue.confused} alt="No articles" width={150} height={150} className="mx-auto mb-4 object-contain" />
-            <h2 className="font-heading text-dark text-3xl mb-2">NEWS LOADING</h2>
+            <h2 className="font-heading text-dark text-3xl mb-2">News loading</h2>
             <p className="text-gray-400 font-body">Articles are on their way. Faster than LEGO shipping, hopefully.</p>
           </div>
         ) : (

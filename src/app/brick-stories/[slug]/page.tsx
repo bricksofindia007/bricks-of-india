@@ -70,7 +70,7 @@ export default async function BrickStoryPage(props: Props) {
         <p className="text-sm font-bold text-primary mb-3">
           {storyLabel(story.number)} · {story.series}
         </p>
-        <h1 className="font-heading text-dark text-4xl md:text-5xl mb-4">{story.title}</h1>
+        <h1 className="font-heading text-dark text-5xl mb-4">{story.title}</h1>
         <p className="text-sm text-text-secondary mb-6">
           <Link href={authorHref(DEFAULT_AUTHOR_SLUG)} className="underline">Abhinav Bhargav</Link>
           {story.publishedOn && <> · {formatDate(story.publishedOn)}</>} · {readingTime(story.body)}

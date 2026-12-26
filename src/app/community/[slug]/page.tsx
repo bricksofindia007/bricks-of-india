@@ -116,10 +116,10 @@ export default async function SpotlightPage(props: Props) {
         }}
       >
         <div className="max-w-site mx-auto w-full">
-          <p className="text-sm font-bold mb-2 uppercase tracking-widest" style={{ color: 'var(--boi-yellow)' }}>
+          <p className="text-sm font-bold mb-2 tracking-widest" style={{ color: 'var(--boi-yellow)' }}>
             Builder Spotlight
           </p>
-          <h1 className="font-heading text-white text-5xl md:text-6xl mb-2">
+          <h1 className="font-heading text-white text-5xl mb-2">
             {spotlight.builder_name}
           </h1>
           {spotlight.location && (
@@ -141,7 +141,7 @@ export default async function SpotlightPage(props: Props) {
         {/* Photo gallery — skip first photo (used as hero) */}
         {photos.length > 1 && (
           <div className="mb-10">
-            <h2 className="font-heading text-dark text-3xl mb-4">BUILDS</h2>
+            <h2 className="font-heading text-dark text-3xl mb-4">Builds</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {photos.slice(1).map((url, i) => (
                 <div key={i} className="aspect-square rounded-xl overflow-hidden bg-surface">

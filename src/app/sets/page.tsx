@@ -286,7 +286,7 @@ export default async function SetsPage(props: Props) {
       <div className="bg-dark py-10 px-4">
         <div className="max-w-site mx-auto flex flex-col md:flex-row items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-primary text-5xl md:text-6xl mb-2">All LEGO sets</h1>
+            <h1 className="font-heading text-primary text-5xl mb-2">All LEGO sets</h1>
             <p className="text-gray-300 font-body">
               {themeFilter ? `${themeFilter} · ` : ''}
               {total.toLocaleString()} sets{instockOnly ? ' in stock' : ''}
@@ -309,7 +309,7 @@ export default async function SetsPage(props: Props) {
           <div className="flex flex-wrap gap-3 items-end">
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Theme</label>
+              <label className="text-xs font-bold text-gray-500 tracking-wide">Theme</label>
               <select
                 aria-label="Filter by theme"
                 name="theme"
@@ -324,7 +324,7 @@ export default async function SetsPage(props: Props) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Sort by</label>
+              <label className="text-xs font-bold text-gray-500 tracking-wide">Sort by</label>
               <select
                 aria-label="Sort by"
                 name="sort"
@@ -338,7 +338,7 @@ export default async function SetsPage(props: Props) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Price</label>
+              <label className="text-xs font-bold text-gray-500 tracking-wide">Price</label>
               <select
                 aria-label="Filter by price"
                 name="price"
@@ -353,7 +353,7 @@ export default async function SetsPage(props: Props) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Stock</label>
+              <label className="text-xs font-bold text-gray-500 tracking-wide">Stock</label>
               <label className="flex items-center gap-2 border border-border rounded-lg px-3 bg-white cursor-pointer text-sm font-body h-[38px]">
                 <input
                   type="checkbox"

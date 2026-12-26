@@ -127,7 +127,7 @@ export default async function DealsPage() {
         {/* Spotlight: points to the code in the banner above, so the code shows once */}
         <div className="bg-accent rounded-2xl p-6 mb-10 flex flex-col md:flex-row items-center gap-6 border-2 border-amber-600">
           <div className="flex-1">
-            <p className="text-dark/70 text-xs font-bold uppercase tracking-widest mb-1">Exclusive Discount Code</p>
+            <p className="text-dark/70 text-xs font-bold tracking-widest mb-1">Exclusive Discount Code</p>
             <h2 className="font-heading text-dark text-3xl mb-2">12% off at Toycra</h2>
             <p className="text-dark/80 font-body mb-4">
               Use the code in the Toycra offer above. It takes 12% off full-price sets at Toycra, minimum order ₹500.

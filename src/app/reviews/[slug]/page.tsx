@@ -227,7 +227,7 @@ export default async function ReviewPage(props: Props) {
               </span>
             )}
           </div>
-          <h1 className="font-heading text-white text-5xl md:text-6xl mb-2">{review.title}</h1>
+          <h1 className="font-heading text-white text-5xl mb-2">{review.title}</h1>
           <Byline publishedAt={review.published_at} updatedAt={review.updated_at} onDark />
         </div>
       </div>
@@ -326,7 +326,7 @@ export default async function ReviewPage(props: Props) {
                       we replace the per-store grid with an explanation instead of
                       a bare "Not listed" for every row. */}
                   <div className="border-t border-border pt-3 mb-3">
-                    <p className="text-xs text-gray-400 uppercase tracking-wide font-bold mb-2">Prices in India</p>
+                    <p className="text-xs text-gray-400 tracking-wide font-bold mb-2">Prices in India</p>
                     {!hasPrices && set.is_gwp ? (
                       <p className="text-sm text-dark">
                         This is a Gift-with-Purchase

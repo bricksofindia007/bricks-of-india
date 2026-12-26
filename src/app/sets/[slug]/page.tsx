@@ -443,7 +443,7 @@ export default async function SetPage(props: Props) {
               {set.age_range && <Badge variant="grey">Ages {set.age_range}</Badge>}
               {set.pieces != null && set.pieces > 0 ? <Badge variant="grey">{set.pieces.toLocaleString()} pcs</Badge> : null}
             </div>
-            <h1 className="font-heading text-dark text-4xl md:text-5xl leading-tight mb-2">{set.name}</h1>
+            <h1 className="font-heading text-dark text-5xl leading-tight mb-2">{set.name}</h1>
             <p className="text-gray-600 font-price text-sm mb-4">Set #{set.set_number}</p>
             {FEATURE_FLAGS.myCollectionHearts && (
               <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -458,7 +458,7 @@ export default async function SetPage(props: Props) {
             {(anchorMrp || (set.lego_mrp_inr && set.mrp_verified)) && (
               <div className="bg-light-grey rounded-xl p-4 mb-6 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs text-gray-400 uppercase tracking-wide font-bold">
+                  <p className="text-xs text-gray-400 tracking-wide font-bold">
                     MRP
                   </p>
                   <p className="font-price text-2xl font-bold text-dark">{formatPrice(anchorMrp ?? set.lego_mrp_inr!)}</p>
@@ -596,7 +596,7 @@ export default async function SetPage(props: Props) {
             {/* Set Description */}
             {set.description && (
               <div className="mb-6">
-                <h2 className="font-heading text-dark text-2xl mb-3">SET DETAILS</h2>
+                <h2 className="font-heading text-dark text-2xl mb-3">Set details</h2>
                 <p className="text-gray-600 font-body leading-relaxed">{set.description}</p>
               </div>
             )}
@@ -705,7 +705,7 @@ export default async function SetPage(props: Props) {
         {/* Related Coverage (GEO-05b Phase 3) */}
         {relatedCoverage.length > 0 && (
           <div className="mt-12">
-            <h2 className="font-heading text-dark text-3xl mb-6">RELATED COVERAGE</h2>
+            <h2 className="font-heading text-dark text-3xl mb-6">Related coverage</h2>
             <div className="flex flex-col gap-3">
               {relatedCoverage.map((a) => (
                 <Link

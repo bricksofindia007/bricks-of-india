@@ -68,7 +68,7 @@ export function HomeWatch({ newest, picks }: { newest: Video | null; picks: Vide
             </span>
           </a>
           <div>
-            <h2 className="font-heading text-boi-navy text-4xl sm:text-7xl leading-[1.08]">Watch before you buy</h2>
+            <h2 className="font-heading text-boi-navy text-4xl leading-[1.08]">Watch before you buy</h2>
             <p className="font-inter text-boi-navy text-lg sm:text-xl mt-2">
               Set reviews, unboxings, and honest opinions on LEGO in India. No fluff. Just bricks.
             </p>

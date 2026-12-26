@@ -18,7 +18,7 @@ export function PrivacyAdditions() {
         <p>Sign up and we keep three things: your email address, your Wishlist and your Collection. That&apos;s the lot. No snooping, no selling, no sneaky extras.</p>
       </section>
       <section>
-        <h2 className="font-heading text-dark text-2xl mb-3">SIGNING IN</h2>
+        <h2 className="font-heading text-dark text-2xl mb-3">Signing in</h2>
         <p>Sign in with Google or with a link we email you. No passwords to forget, which is one less thing for your brain to store. Accounts are for grown-ups (18+); our <Link href="/legal/age-rule" className="underline">age rule page</Link> explains why.</p>
       </section>
       <section>
@@ -37,15 +37,15 @@ export function TermsAdditions() {
   return (
     <>
       <section>
-        <h2 className="font-heading text-dark text-2xl mb-3">LAW</h2>
+        <h2 className="font-heading text-dark text-2xl mb-3">Law</h2>
         <p>Indian law applies. Courts in Mumbai have jurisdiction.</p>
       </section>
       <section>
-        <h2 className="font-heading text-dark text-2xl mb-3">CONTACT</h2>
+        <h2 className="font-heading text-dark text-2xl mb-3">Contact</h2>
         <p>hello@bricksofindia.com.</p>
       </section>
       <section>
-        <h2 className="font-heading text-dark text-2xl mb-3">ACCOUNTS</h2>
+        <h2 className="font-heading text-dark text-2xl mb-3">Accounts</h2>
         <p>Accounts are for grown-ups (18+). One account each, please, and what happens in it is on you, like that impulse buy at 2 a.m.</p>
       </section>
     </>

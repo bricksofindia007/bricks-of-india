@@ -105,7 +105,7 @@ export default async function OpinionPostPage(props: Props) {
           <span className="text-gray-400 text-sm">{readingTime(post.content)}</span>
         </div>
 
-        <h1 className="font-heading text-dark text-5xl md:text-6xl mb-3">{post.title}</h1>
+        <h1 className="font-heading text-dark text-5xl mb-3">{post.title}</h1>
         <Byline publishedAt={post.published_at} updatedAt={post.updated_at} />
 
         <div className="prose prose-gray max-w-none font-body leading-relaxed text-gray-700 mb-8 prose-p:mb-5 prose-p:leading-relaxed prose-headings:mt-8 prose-headings:mb-3 prose-h2:text-2xl prose-h3:text-xl">
@@ -124,7 +124,7 @@ export default async function OpinionPostPage(props: Props) {
 
         {related && related.length > 0 && (
           <div className="mt-10">
-            <h2 className="font-heading text-dark text-3xl mb-4">MORE OPINIONS</h2>
+            <h2 className="font-heading text-dark text-3xl mb-4">More opinions</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {related.map((p: any) => <ArticleCard key={p.id} article={p} type="blog" />)}
             </div>

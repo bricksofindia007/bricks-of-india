@@ -57,7 +57,7 @@ export default async function GuidesPage(props: { searchParams: Promise<{ catego
       <div className="py-12 px-4" style={{ background: 'var(--boi-sky)' }}>
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-6xl mb-2" style={{ color: 'var(--boi-navy)' }}>GUIDES</h1>
+            <h1 className="font-heading text-6xl mb-2" style={{ color: 'var(--boi-navy)' }}>Guides</h1>
             <p className="font-body text-lg" style={{ color: 'var(--boi-navy)', opacity: 0.75 }}>
               Everything you need to buy LEGO smarter in India. From first set to serious collector.
             </p>

@@ -38,7 +38,7 @@ function ContactForm() {
           height={150}
           className="mx-auto mb-4 object-contain"
         />
-        <h2 className="font-heading text-dark text-4xl mb-3">MESSAGE SENT!</h2>
+        <h2 className="font-heading text-dark text-4xl mb-3">Message sent!</h2>
         <p className="text-gray-500 font-body">
           We&apos;ve received your message. Reply usually within 48 hours.
         </p>

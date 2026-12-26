@@ -238,7 +238,7 @@ export function WhichSet({ stores }: { stores: WhichSetStore[] }) {
           <div>
             <div style={{ textAlign: 'center', marginBottom: 28 }}>
               <div style={{ fontSize: '2.75rem', marginBottom: 12 }}>{result.emoji}</div>
-              <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1rem', color: result.accent, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+              <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1rem', color: result.accent, letterSpacing: '0.06em', marginBottom: 6 }}>
                 {result.theme}
               </div>
               <h2 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '2rem', color: 'var(--boi-text)', margin: '0 0 12px', lineHeight: 1.2 }}>
@@ -249,7 +249,7 @@ export function WhichSet({ stores }: { stores: WhichSetStore[] }) {
 
             {/* Set card */}
             <div style={{ background: '#fff', border: `2px solid ${result.accent}`, borderRadius: 16, padding: '20px 22px', marginBottom: 22 }}>
-              <div style={{ fontSize: '0.875rem', color: 'var(--boi-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600, marginBottom: 6 }}>Our pick for you</div>
+              <div style={{ fontSize: '0.875rem', color: 'var(--boi-text-secondary)', letterSpacing: '0.08em', fontWeight: 600, marginBottom: 6 }}>Our pick for you</div>
               <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.25rem', color: 'var(--boi-text)' }}>{result.set}</div>
               <div style={{ fontSize: '0.875rem', color: 'var(--boi-text-secondary)', marginBottom: 10 }}>Set #{result.setNum}</div>
               <p style={{ fontSize: '0.875rem', color: 'var(--boi-text-secondary)', fontStyle: 'italic', lineHeight: 1.65, margin: 0 }}>{result.why}</p>

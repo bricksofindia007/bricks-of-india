@@ -53,7 +53,7 @@ function Wordmark() {
   );
 }
 
-const ITEM = 'inline-flex items-center gap-1 min-h-[44px] px-[clamp(6px,0.85vw,13px)] whitespace-nowrap font-inter font-semibold text-boi-navy text-lg hover:underline decoration-2 underline-offset-4 decoration-[var(--boi-red)]';
+const ITEM = 'inline-flex items-center gap-1 min-h-[44px] px-[clamp(6px,0.85vw,13px)] whitespace-nowrap font-inter font-semibold text-boi-navy text-base hover:underline decoration-2 underline-offset-4 decoration-[var(--boi-red)]';
 
 /** A menu entry that opens a list. The list is always in the page, closed; it opens by pointer, click, touch or keyboard. */
 function Drop({ label, active, children, wide }: { label: string; active: boolean; children: React.ReactNode; wide?: boolean }) {
