@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import Link from 'next/link';
+import { AutoSubmitForm } from '@/components/sets/AutoSubmitForm';
 import Image from 'next/image';
 import { storedCache } from '@/lib/no-storage-render';
 import { createServerClient } from '@/lib/supabase';
@@ -19,6 +20,7 @@ import { getPriceSummaries } from '@/lib/price-summary';
 import { orderSetsForDefault } from '@/lib/sets-default-order';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 import { readStorePriceRows } from '@/lib/price-index';
+import { rowsBySet as rowsOfSets } from '@/lib/set-price-rows';
 
 export const metadata: Metadata = buildMetadata({
   title: 'All LEGO Sets in India',
@@ -93,6 +95,7 @@ function buildUrl(
 type PriceRow = {
   set_id: string; price_inr: number;
   in_stock: boolean; store_id: string; product_url: string | null; scraped_at: string;
+  compare_at_price_inr?: number | null;
 };
 // the whole price list is one shared KV copy (LIST_CLOCKS.priceList, 4 h: the 48-hour bound on a shown price, see
 // price-freshness.ts). The enabled-store filter runs on every read. A failed read throws, so a partial list is never stored.
@@ -189,6 +192,9 @@ export default async function SetsPage(props: Props) {
 
   // ── 1. All store_prices (filtering + card display) ────────────────────────
   const allPrices = await getAllSetsStorePrices();
+
+  // Every store row of each set, from the same list (no second read): each card gets its own rows for the code line.
+  const rowsBySet = rowsOfSets(allPrices);
 
   // Best-price map: one row per set, cheapest IN-STOCK row only (PR-A). A
   // sold-out listing's price is not shown as the set's price; such sets
@@ -305,7 +311,7 @@ export default async function SetsPage(props: Props) {
       <div className="max-w-site mx-auto px-4 py-6">
 
         {/* ── Filter bar ── */}
-        <form method="get" action="/sets" className="bg-gray-50 border border-border rounded-xl p-4 mb-6">
+        <AutoSubmitForm action="/sets" className="bg-gray-50 border border-border rounded-xl p-4 mb-6">
           <div className="flex flex-wrap gap-3 items-end">
 
             <div className="flex flex-col gap-1">
@@ -367,12 +373,14 @@ export default async function SetsPage(props: Props) {
             </div>
 
             <div className="flex gap-2 items-end">
-              <button
-                type="submit"
-                className="px-5 py-2 bg-[#F7A800] text-[#0F2D6B] font-bold rounded-lg text-sm hover:brightness-95 transition-all"
-              >
-                Apply
-              </button>
+              <noscript>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-[#F7A800] text-[#0F2D6B] font-bold rounded-lg text-sm hover:brightness-95 transition-all"
+                >
+                  Apply
+                </button>
+              </noscript>
               {activeFilters > 0 && (
                 <Link
                   href="/sets"
@@ -383,7 +391,7 @@ export default async function SetsPage(props: Props) {
               )}
             </div>
           </div>
-        </form>
+        </AutoSubmitForm>
 
         {/* ── Results summary ── */}
         <p className="text-sm text-gray-500 mb-4">
@@ -410,7 +418,7 @@ export default async function SetsPage(props: Props) {
             {sets.map((set: any) => (
               <SetCard
                 key={set.id}
-                set={set}
+                set={{ ...set, prices: rowsBySet.get(set.set_number) ?? [] }}
                 bestPrice={priceMap[set.set_number] ?? null}
                 priceCount={priceMap[set.set_number] ? 1 : 0}
                 summary={summaries.get(set.set_number)}

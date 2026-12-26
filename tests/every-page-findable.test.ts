@@ -48,7 +48,6 @@ describe('every public page is findable', () => {
     path.join(root, 'src/app/sitemap.ts'),
     path.join(root, 'src/app/page.tsx'),
     path.join(root, 'src/lib/home-copy.ts'),
-    path.join(root, 'src/lib/today-strip.ts'),
   ].filter((f) => fs.existsSync(f));
   const text = linkSources.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   const linked = (r: string) => ['"', "'", '`'].some((q) => text.includes(`${q}${r}${q}`) || text.includes(`${q}${r}/`) || text.includes(`${r}?`));
