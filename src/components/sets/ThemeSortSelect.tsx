@@ -12,7 +12,7 @@ interface ThemeSortSelectProps {
 // the form then sends ?sort=, which the middleware moves to the same address.
 export function ThemeSortSelect({ slug, sort }: ThemeSortSelectProps) {
   return (
-    <form action={`/themes/${slug}`} method="get" className="flex items-center gap-2">
+    <form action={`/themes/${slug}`} method="get" autoComplete="off" className="flex items-center gap-2">
       <label htmlFor="theme-sort" className="text-sm font-bold text-dark shrink-0">
         Sort by:
       </label>

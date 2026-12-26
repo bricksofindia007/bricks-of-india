@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
@@ -17,9 +16,9 @@ import { HomeWatch } from '@/components/home/HomeWatch';
 import { BRAND, THEMES } from '@/lib/brand';
 import { LAB_TOOLS } from '@/lib/lab-tools';
 import { STORIES } from '@/content/brick-stories';
-import { supabaseRead as supabase, createServerClient } from '@/lib/supabase';
-import { getDeals, storeName } from '@/lib/price-summary';
-import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { supabaseRead as supabase } from '@/lib/supabase';
+import { storeName } from '@/lib/price-summary';
+import { freshDeals } from '@/lib/fresh-deals';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { pickTodayDeal } from '@/lib/today-strip';
 import { getHomeCopy } from '@/lib/home-copy';
@@ -47,7 +46,7 @@ async function getHomepageData() {
   // in stock, fresh, >= 10% below the anchor). On a read error the
   // count is null and the stat is hidden; never a hardcoded fallback number.
   // The same shared deals copy as /deals: the home page does not read the whole list on every build.
-  const allDeals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS }))).catch((e) => { console.error('[home] deals read failed:', e?.message ?? e); return null; });
+  const allDeals = await freshDeals().catch((e) => { console.error('[home] deals read failed:', e?.message ?? e); return null; });
   const dealCount = allDeals ? allDeals.length : null;
   const topDeals = (allDeals ?? []).slice(0, 8);
   const dealSummaries = new Map(topDeals.map((d) => [d.set_id, d]));

@@ -15,6 +15,7 @@ export function AutoSubmitForm({ action, className, children }: AutoSubmitFormPr
     <form
       method="get"
       action={action}
+      autoComplete="off"
       className={className}
       onChange={(e) => e.currentTarget.requestSubmit()}
     >

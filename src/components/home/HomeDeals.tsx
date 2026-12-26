@@ -13,23 +13,24 @@ type DealSet = {
 
 const hrefOf = (s: DealSet) => `/sets/${s.set_number}-${slugify(s.name)}`;
 
-/** One price line. Shown only while the price is fresh and its store is known. */
+/**
+ * One price line: price, MRP struck through, and percent off. Shown when the store is known. It wraps on a narrow card, so
+ * nothing runs over at 360 or 390 px. The whole card (or list line) is hidden in the browser when its price goes stale (FreshOnly).
+ */
 function Price({ sum, big }: { sum: SetPriceSummary | null; big?: boolean }) {
   if (!sum || sum.best_price_inr == null || !sum.best_store_ids?.length) return null;
   return (
-    <FreshOnly scrapedAt={sum.best_scraped_at}>
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <strong className={`font-heading text-boi-navy ${big ? 'text-2xl sm:text-3xl' : 'text-lg'} leading-none`}>{formatPrice(sum.best_price_inr)}</strong>
-        {big && sum.anchor_mrp_inr != null && sum.anchor_mrp_inr > sum.best_price_inr && (
-          <s className="hidden sm:inline text-base text-gray-600">{formatPrice(sum.anchor_mrp_inr)}</s>
-        )}
-        {sum.deal_tier && sum.discount_pct != null && (
-          <span className="ml-auto rounded-md px-2 py-0.5 text-white text-sm font-semibold whitespace-nowrap" style={{ background: '#117a07' }}>
-            {Math.round(sum.discount_pct)}% off
-          </span>
-        )}
-      </span>
-    </FreshOnly>
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+      <strong className={`font-heading text-boi-navy ${big ? 'text-2xl sm:text-3xl' : 'text-lg'} leading-none`}>{formatPrice(sum.best_price_inr)}</strong>
+      {sum.anchor_mrp_inr != null && sum.anchor_mrp_inr > sum.best_price_inr && (
+        <s className="text-sm sm:text-base text-gray-600">{formatPrice(sum.anchor_mrp_inr)}</s>
+      )}
+      {sum.deal_tier && sum.discount_pct != null && (
+        <span className="ml-auto rounded-md px-2 py-0.5 text-white text-sm font-semibold whitespace-nowrap" style={{ background: '#117a07' }}>
+          {Math.round(sum.discount_pct)}% off
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -44,7 +45,8 @@ export function HomeDeals({ sets, summaries }: { sets: DealSet[]; summaries: Map
           const sum = summaries.get(s.set_number) ?? null;
           const stores = (sum?.best_store_ids ?? []).map((id) => storeName(id)).join(', ');
           return (
-            <article key={s.id} className="relative flex flex-col bg-white rounded-2xl border-2 border-[#e3e8ed] hover:border-primary transition-colors p-3 sm:p-5">
+            <FreshOnly key={s.id} scrapedAt={sum?.best_scraped_at}>
+            <article className="relative flex flex-col bg-white rounded-2xl border-2 border-[#e3e8ed] hover:border-primary transition-colors p-3 sm:p-5">
               {FEATURE_FLAGS.myCollectionHearts && (
                 <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-10">
                   <HeartSlot enabled set={s.set_number} name={s.name} image_url={s.image_url} pieces={s.pieces} theme={s.theme} year={s.year} />
@@ -61,19 +63,25 @@ export function HomeDeals({ sets, summaries }: { sets: DealSet[]; summaries: Map
               </p>
               <div className="mt-auto"><Price sum={sum} big /></div>
             </article>
+            </FreshOnly>
           );
         })}
       </div>
       {rest.length > 0 && (
         <ul className="mt-3 sm:mt-5 grid grid-cols-1 min-[700px]:grid-cols-2 gap-x-8">
-          {rest.map((s) => (
-            <li key={s.id} className="border-b border-[#d5dce3]">
-              <Link href={hrefOf(s)} className="flex items-center justify-between gap-4 min-h-[52px] py-2 font-inter font-semibold text-boi-navy hover:underline">
-                <span className="min-w-0">{s.name}</span>
-                <span className="shrink-0"><Price sum={summaries.get(s.set_number) ?? null} /></span>
-              </Link>
-            </li>
-          ))}
+          {rest.map((s) => {
+            const sum = summaries.get(s.set_number) ?? null;
+            return (
+              <FreshOnly key={s.id} scrapedAt={sum?.best_scraped_at} fallback={null}>
+                <li className="border-b border-[#d5dce3]">
+                  <Link href={hrefOf(s)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 min-h-[52px] py-2 font-inter font-semibold text-boi-navy hover:underline">
+                    <span className="min-w-0">{s.name}</span>
+                    <span className="min-w-0"><Price sum={sum} /></span>
+                  </Link>
+                </li>
+              </FreshOnly>
+            );
+          })}
         </ul>
       )}
     </>

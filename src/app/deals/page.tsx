@@ -7,8 +7,8 @@ import { storedCache } from '@/lib/no-storage-render';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { createServerClient } from '@/lib/supabase';
-import { getDeals, priceLabel } from '@/lib/price-summary';
-import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
+import { priceLabel } from '@/lib/price-summary';
+import { freshDeals } from '@/lib/fresh-deals';
 import { inStockPriceRows } from '@/lib/price-index';
 import { keepEnabled } from '@/lib/store-filter';
 import { enabledStoreIds, getStores, storeLabels } from '@/lib/stores';
@@ -50,8 +50,8 @@ const loadDealSets = storedCache(async (ids: string[]) => {
 }, ['deal_sets'], { revalidate: ARTICLE_COPY_SECONDS }); // set rows hold no price: 24 h
 
 export default async function DealsPage() {
-  // one shared KV copy (LIST_CLOCKS.deals, 4 h). The load uses the price routes' data-cache lifetime; a read error throws, nothing is stored.
-  const deals = await cachedList('deals', LIST_CLOCKS.deals, () => getDeals(createServerClient({ revalidate: PRICE_READ_REVALIDATE_SECONDS })));
+  // Deals with a fresh price, from the shared copy (lib/fresh-deals.ts). A read error throws, nothing is stored.
+  const deals = await freshDeals();
   // Store names come from the retailer registry; the Buy links come from the one shared in-stock price list.
   const STORE_LABELS = storeLabels(await getStores());
   const enabled = await enabledStoreIds();

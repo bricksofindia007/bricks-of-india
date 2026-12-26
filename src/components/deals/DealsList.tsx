@@ -54,6 +54,7 @@ function Card({ r }: { r: DealRow }) {
   const theme = shownTheme(r.th);
   const meta = [r.n, theme, r.y, r.pc ? `${r.pc.toLocaleString('en-IN')} pcs` : null].filter(Boolean).join(' · ');
   return (
+    <FreshOnly scrapedAt={r.at}>
     <li className="relative flex flex-col bg-white rounded-xl border border-border overflow-hidden">
       <div className="bg-surface aspect-square">
         {pic ? (
@@ -72,7 +73,7 @@ function Card({ r }: { r: DealRow }) {
           <Link href={href} className="hover:text-primary after:absolute after:inset-0">{r.nm}</Link>
         </h3>
         <p className="text-xs text-gray-600 font-price">{meta}</p>
-        <FreshOnly scrapedAt={r.at}>
+        <>
           <div className="flex items-center gap-1.5 flex-wrap">
             {(r.lab === 'best' || r.lab === 'tie') && <BestPriceBadge />}
             {r.lab === 'only' && <OnlyAtBadge store={r.stores} />}
@@ -93,9 +94,10 @@ function Card({ r }: { r: DealRow }) {
               Buy on {r.prim} →
             </TrackedLink>
           )}
-        </FreshOnly>
+        </>
         <span className="text-xs font-bold text-primary" aria-hidden="true">Compare →</span>
       </div>
     </li>
+    </FreshOnly>
   );
 }
