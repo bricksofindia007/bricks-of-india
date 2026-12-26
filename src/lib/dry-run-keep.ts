@@ -22,7 +22,7 @@ export async function dryRunKeep(sb: any, draftId: string, outcome: DryRunOutcom
   return !error;
 }
 
-// The dry run's reason (order 73, point 3). A gate counts as held only when its severity is "fail", as the real run
+// The dry run's reason. A gate counts as held only when its severity is "fail", as the real run
 // does; a gate that only warns does not hold a text. A text that would be published says "would publish".
 export function dryRunReason(o: {
   writerFindings: { rule: string }[];

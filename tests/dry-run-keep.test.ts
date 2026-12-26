@@ -58,7 +58,7 @@ describe('dry run keeps the written draft', () => {
   });
 });
 
-describe('the dry-run reason counts only failing gates (order 73, point 3)', () => {
+describe('the dry-run reason counts only failing gates', () => {
   it('a gate that only warns does not hold a text; a failing gate does and is named', () => {
     const base = { writerFindings: [], hardRules: [] as { id: string; pass: boolean }[] };
     const warnOnly = dryRunReason({ ...base, lintResult: { gates: { wordCount: { pass: false, severity: 'warn' } } } }, true, false);
