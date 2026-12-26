@@ -64,6 +64,18 @@ describe('header per path', () => {
       expect(h.value).toMatch(/frame-src [^;]*https:\/\/challenges\.cloudflare\.com/);
     }
   });
+  it('Cloudflare visitor counter: its script host is allowed in script-src and its beacon host in connect-src, on both policies', () => {
+    for (const policy of [PUBLIC_CSP, ADMIN_CSP]) {
+      expect(allows(policy, 'script-src', 'static.cloudflareinsights.com')).toBe(true);
+      expect(allows(policy, 'connect-src', 'cloudflareinsights.com')).toBe(true);
+    }
+  });
+  it('nothing else is opened for the visitor counter: no other host is added to the public policy', () => {
+    const scriptSrc = PUBLIC_CSP.find((p) => p.startsWith('script-src')) ?? '';
+    const connectSrc = PUBLIC_CSP.find((p) => p.startsWith('connect-src')) ?? '';
+    expect(scriptSrc.split(/\s+/).filter((s) => s.includes('cloudflareinsights'))).toEqual(['https://static.cloudflareinsights.com']);
+    expect(connectSrc.split(/\s+/).filter((s) => s.includes('cloudflareinsights'))).toEqual(['https://cloudflareinsights.com']);
+  });
   it('the share card may load its picture as a blob into an image, on both policies', () => {
     for (const policy of [PUBLIC_CSP, ADMIN_CSP]) {
       expect(policy.find((p) => p.startsWith('img-src'))).toContain('blob:');

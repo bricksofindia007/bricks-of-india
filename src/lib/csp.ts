@@ -10,14 +10,17 @@
 const GA = 'https://www.googletagmanager.com https://*.googletagmanager.com https://www.google-analytics.com';
 const SUPABASE_CONNECT = "https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
 const TURNSTILE = 'https://challenges.cloudflare.com';
+// Cloudflare's own visitor counter, which Cloudflare adds to every page on the way out (browser proof, order 90 item C).
+const CF_INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com';
+const CF_INSIGHTS_CONNECT = 'https://cloudflareinsights.com';
 
 export const PUBLIC_CSP: readonly string[] = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${GA}`,
+  `script-src 'self' 'unsafe-inline' ${GA} ${CF_INSIGHTS_SCRIPT}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  `connect-src 'self' ${SUPABASE_CONNECT}`,
+  `connect-src 'self' ${SUPABASE_CONNECT} ${CF_INSIGHTS_CONNECT}`,
   'frame-src https://www.youtube.com https://www.youtube-nocookie.com',
   "object-src 'none'",
   "base-uri 'self'",
@@ -27,11 +30,11 @@ export const PUBLIC_CSP: readonly string[] = [
 
 export const ADMIN_CSP: readonly string[] = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${GA} ${TURNSTILE}`,
+  `script-src 'self' 'unsafe-inline' ${GA} ${CF_INSIGHTS_SCRIPT} ${TURNSTILE}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  `connect-src 'self' ${SUPABASE_CONNECT} ${TURNSTILE}`,
+  `connect-src 'self' ${SUPABASE_CONNECT} ${CF_INSIGHTS_CONNECT} ${TURNSTILE}`,
   `frame-src https://www.youtube.com https://www.youtube-nocookie.com ${TURNSTILE}`,
   "object-src 'none'",
   "base-uri 'self'",
