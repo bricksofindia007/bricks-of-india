@@ -4,6 +4,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Metadata } from 'next';
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }));
+// The root layout loads its fonts with next/font/local, which needs the Next build; the title does not depend on them.
+vi.mock('next/font/local', () => ({ default: () => ({ variable: '', className: '', style: {} }) }));
 
 const PAGES: Array<[string, () => Promise<{ generateMetadata: () => Metadata | Promise<Metadata> }>]> = [
   ['home', () => import('@/app/page')],
@@ -12,6 +14,7 @@ const PAGES: Array<[string, () => Promise<{ generateMetadata: () => Metadata | P
   ['news', () => import('@/app/news/page')],
   ['opinion', () => import('@/app/opinion/page')],
   ['themes', () => import('@/app/themes/page')],
+  ['root layout', () => import('@/app/layout')],
 ];
 
 function titleOf(m: Metadata): string {

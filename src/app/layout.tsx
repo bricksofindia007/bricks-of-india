@@ -56,7 +56,7 @@ export function generateMetadata(): Metadata {
   return {
     metadataBase: new URL("https://bricksofindia.com"),
     title: {
-      default: "Bricks of India — LEGO Price Comparison & Reviews in India 2026",
+      default: `Bricks of India — LEGO Price Comparison & Reviews in India ${titleYear()}`,
       template: "%s | Bricks of India",
     },
     description:

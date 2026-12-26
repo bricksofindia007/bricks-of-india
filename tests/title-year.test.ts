@@ -36,7 +36,8 @@ describe('no typed year in a page title', () => {
       if (EXEMPT.has(rel)) continue;
       readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
         // 2026 and later: a past year in a fact ("since August 2025") is not a typed current year.
-        if (/(\btitle\s*[:=]|\bogTitle\s*[:=])/.test(line) && /\b20(2[6-9]|3\d)\b/.test(line)) {
+        // Order 89 amendment 2: the scan covers a metadata default as well as a title.
+        if (/(\btitle\s*[:=]|\bogTitle\s*[:=]|\bdefault\s*:)/.test(line) && /\b20(2[6-9]|3\d)\b/.test(line)) {
           offenders.push(`${rel}:${i + 1}: ${line.trim().slice(0, 120)}`);
         }
       });
