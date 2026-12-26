@@ -1,10 +1,10 @@
 // The tab label of every CMF series name in the collector list. Only the " Minifigures" ending may go; no other word changes.
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { shortLabel, tabLabel } from '@/lib/cmf-labels';
+import { CMF_SERIES } from '../scripts/lib/cmf-series.mjs';
 
-const SOURCE = readFileSync('scripts/sync-cmf-figures.mjs', 'utf8');
-const NAMES = [...SOURCE.matchAll(/base: '[0-9]+', name: '([^']*)', year: [0-9]+/g)].map((m) => m[1]);
+// The names come from the shared series list that the sync and the coverage check both read (on main since #1261).
+const NAMES = CMF_SERIES.map((s) => s.name);
 const ENDING = ' Minifigures';
 
 describe('tab labels of the collector list', () => {
