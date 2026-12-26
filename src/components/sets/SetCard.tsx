@@ -48,8 +48,9 @@ export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
           className="object-contain p-3 group-hover:scale-105 transition-transform duration-300"
         />
         {/* Theme badge overlay */}
-        <div className="absolute top-2 left-2">
-          <Badge variant="grey">{shownTheme(set.theme) || 'LEGO'}</Badge>
+        {/* Ends before the heart (32px at 8px from the edge, so 48px is kept clear); a long name wraps onto a second line. */}
+        <div className={`absolute top-2 left-2 min-w-0 ${FEATURE_FLAGS.myCollectionHearts ? 'right-12' : 'right-2'}`}>
+          <Badge variant="grey" className="max-w-full break-words">{shownTheme(set.theme) || 'LEGO'}</Badge>
         </div>
         {FEATURE_FLAGS.myCollectionHearts && (
           <div className="absolute top-2 right-2">
