@@ -34,9 +34,9 @@ const loadGuideSlugs = storedCache(async () => {
 }, ['guide_slugs'], { revalidate: ARTICLE_COPY_SECONDS });
 
 const loadGuideMeta = changeCheckedCache(async (slug: string) => {
-  const data = mustOne(await supabase.from('guides').select('title, excerpt, featured_image_url').eq('slug', slug).single());
+  const data = mustOne(await supabase.from('guides').select('title, excerpt, featured_image_url, seo_title, seo_description').eq('slug', slug).single());
   return data ?? null;
-}, ['guide_meta'], { revalidate: ARTICLE_COPY_SECONDS }, (slug: string) => changeKey.guide(slug), (v) => (v ? ARTICLE_COPY_SECONDS : 0));
+}, ['guide_meta_search'], { revalidate: ARTICLE_COPY_SECONDS }, (slug: string) => changeKey.guide(slug), (v) => (v ? ARTICLE_COPY_SECONDS : 0));
 
 const loadGuidePage = changeCheckedCache(async (slug: string) => {
   const guide = mustOne(await supabase.from('guides').select('*').eq('slug', slug).single());
@@ -62,12 +62,14 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
   const guide = await loadGuideMeta(params.slug);
   if (!guide) return { title: 'Guide Not Found' };
+  // The search title and description when the guide has them; otherwise its title and excerpt, as before.
+  const pageTitle = guide.seo_title || guide.title;
   return buildMetadata({
-    title: guide.title,
-    description: guide.excerpt || `${guide.title}: a LEGO buying guide for India from Bricks of India.`,
+    title: pageTitle,
+    description: guide.seo_description || guide.excerpt || `${guide.title}: a LEGO buying guide for India from Bricks of India.`,
     path: `/guides/${params.slug}`,
     image: visitorPictureSrcs([guide.featured_image_url])[0],
-    ogTitle: guide.title,
+    ogTitle: pageTitle,
     ogType: 'article',
   });
 }
