@@ -1,4 +1,4 @@
-// The shared bar on the other pages that show sets (amendment 9, item 5): only the boxes that work on each page.
+// The shared bar on the other pages that show sets: only the boxes that work on each page.
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
