@@ -26,6 +26,8 @@ import { nextTab } from './tab-keys';
 
 type Price = {
   set_number: string;
+  sold_out_in_india?: boolean;
+  mrp_inr?: number | null;
   best_price_inr: number | null;
   best_store_ids: string[] | null;
   us_price_usd: number | null;
@@ -259,7 +261,7 @@ export function MyCollection() {
                       <p className="font-bold text-dark leading-tight line-clamp-2">{w.name}</p>
                       {w.pieces != null && <p className="text-xs text-gray-500">{formatRs(w.pieces)} pieces</p>}
                       {priceState === 'loading' && <p className="mt-1 h-3 w-24 bg-surface rounded animate-pulse" />}
-                      <WishPrice priceReady={priceState === 'ok'} price={p?.best_price_inr ?? null} storeIds={p?.best_store_ids ?? null} storeNames={storeNames} />
+                      <WishPrice priceReady={priceState === 'ok'} price={p?.best_price_inr ?? null} storeIds={p?.best_store_ids ?? null} storeNames={storeNames} soldOut={p?.sold_out_in_india === true} mrp={p?.mrp_inr ?? null} />
                       <div className="mt-2 flex gap-3 text-xs">
                         <button type="button" aria-label={`Remove ${w.name} from your wishlist`} onClick={() => removeFromWish(w.set)} className="inline-flex min-h-[44px] items-center underline text-gray-500">Remove</button>
                         <button type="button" aria-label={`I own ${w.name} now`} onClick={() => ownWishSet(w)} className="inline-flex min-h-[44px] items-center underline text-primary">I own this now</button>

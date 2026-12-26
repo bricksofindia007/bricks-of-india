@@ -35,9 +35,28 @@ export type CopyOptions = {
   isCurrent?: (readAt: number) => boolean;
   /** Caps the life (seconds) of this read, e.g. 24 h when the change list cannot be read. */
   lifeCap?: number;
+  /**
+   * Set only when the change list was read (so isCurrent is checked against it). A current copy older than COPY_RENEW_AFTER_SECONDS
+   * is written back with a new life and no load. Prices never pass this option.
+   */
+  renewable?: boolean;
+  /**
+   * The time the change list used for the check was READ from the database. A renewed copy is stamped with it, never with now:
+   * an edit made after that read is not in the list yet, so a copy stamped later would hide it until its 28-day cap.
+   */
+  renewAt?: number;
 };
 
-type Stored<T> = { at: number; life: number; value: T };
+/** A current copy is written back with a new life once its last check is this old (one renewal per 4 days at most). */
+export const COPY_RENEW_AFTER_SECONDS = 4 * 24 * 3600;
+/** A copy is read afresh this long after its first reading, since links and related sets can change without the set changing. */
+export const COPY_FIRST_CAP_SECONDS = 28 * 24 * 3600;
+
+/**
+ * `at` is the time the value was last checked against the change list (its read time, or its last renewal). `first` is the first
+ * reading time; a copy without it counts `at` as its first reading.
+ */
+type Stored<T> = { at: number; life: number; value: T; first?: number };
 
 export function copyKeyFor(name: string): string {
   return `site:copy:${COPY_FORMAT_VERSION}:${name}`;
@@ -74,7 +93,17 @@ export async function sharedCopyStampedWith<T>(
       // The cap is applied on read too (24 Dec 2026): a copy older than lifeCap is not used, even when it was stored with a longer life.
       if (isStored<T>(hit)) {
         const readLife = options.lifeCap === undefined ? hit.life : Math.min(hit.life, options.lifeCap);
-        if (now - hit.at >= 0 && now - hit.at < readLife * 1000 && (!options.isCurrent || options.isCurrent(hit.at))) {
+        const first = hit.first ?? hit.at;
+        if (
+          now - hit.at >= 0 && now - hit.at < readLife * 1000 && now - first < COPY_FIRST_CAP_SECONDS * 1000 &&
+          (!options.isCurrent || options.isCurrent(hit.at))
+        ) {
+          const stamp = options.renewAt;
+          if (options.renewable && options.isCurrent && stamp !== undefined && stamp > hit.at && now - hit.at >= COPY_RENEW_AFTER_SECONDS * 1000) {
+            // Written back with the same value and a new life, stamped with the time the list was read (see renewAt).
+            // A failed write changes nothing.
+            await renewStored(kv, key, name, hit.value, first, life, stamp);
+          }
           return { value: hit.value, at: hit.at };
         }
       }
@@ -87,7 +116,7 @@ export async function sharedCopyStampedWith<T>(
   const storedLife = clampLife(Math.min(loaded.life ?? life, options.lifeCap ?? Infinity));
   if (kv && loaded.storable && storedLife > 0) {
     try {
-      const body = JSON.stringify({ at: now, life: storedLife, value: loaded.value } satisfies Stored<T>);
+      const body = JSON.stringify({ at: now, life: storedLife, value: loaded.value, first: now } satisfies Stored<T>);
       const ttl = Math.max(storedLife + COPY_EXPIRY_MARGIN_SECONDS, KV_MIN_TTL_SECONDS);
       await kv.put(key, body, { expirationTtl: ttl });
     } catch (e) {
@@ -95,6 +124,15 @@ export async function sharedCopyStampedWith<T>(
     }
   }
   return { value: loaded.value, at: now };
+}
+
+async function renewStored<T>(kv: CopyKv, key: string, name: string, value: T, first: number, life: number, stamp: number): Promise<void> {
+  try {
+    const body = JSON.stringify({ at: stamp, life, value, first } satisfies Stored<T>);
+    await kv.put(key, body, { expirationTtl: Math.max(life + COPY_EXPIRY_MARGIN_SECONDS, KV_MIN_TTL_SECONDS) });
+  } catch (e) {
+    console.warn(`[copy] ${name}: renewal write failed (${(e as Error).message})`);
+  }
 }
 
 /** Reads one copy, or loads it (see sharedCopyStampedWith). */

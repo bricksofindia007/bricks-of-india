@@ -183,6 +183,43 @@ export async function cachedValueWith<T>(
 }
 
 /** The shared copy of one object, using the site's KV namespace. */
+/** A stored value is renewed without a full read only this long after its last full read (a 4-day cap): see cachedValueRenewable. */
+export const RENEW_CAP_MS = 4 * 24 * HOUR_MS;
+
+/**
+ * A value kept in KV that is renewed, not re-read, while its fingerprint is unchanged. The fingerprint is a few cheap
+ * reads (a row count and the newest change time per table), read BEFORE the full read and stored with the value, so the copy is
+ * never stamped later than the data it holds. Renewal stops after RENEW_CAP_MS since the last full read: an edit to an older row
+ * that moves neither count nor newest time is then read again within 4 days. A failed read throws; nothing partial is stored.
+ */
+export async function cachedValueRenewable<T>(
+  kv: KvLike | null,
+  name: string,
+  maxAgeMs: number,
+  fingerprint: () => Promise<string>,
+  load: () => Promise<{ value: T; storable: boolean }>,
+  now: number = Date.now(),
+): Promise<T> {
+  const key = `site:value:v1:${name}`;
+  const stored = kv ? await kv.get(key, 'json').catch(() => null) as { at?: number; full?: number; fp?: string; value?: unknown } | null : null;
+  if (stored && typeof stored.at === 'number' && stored.value !== undefined && now - stored.at >= 0 && now - stored.at < maxAgeMs) {
+    return stored.value as T;
+  }
+  const fp = await fingerprint();
+  if (kv && stored && stored.value !== undefined && stored.fp === fp && typeof stored.full === 'number'
+      && now - stored.full < RENEW_CAP_MS && now - stored.full >= 0) {
+    // Unchanged since the last full read: renew the copy (same value, same full-read time, new stamp).
+    await kv.put(key, JSON.stringify({ at: now, full: stored.full, fp, value: stored.value })).catch(() => undefined);
+    return stored.value as T;
+  }
+  const { value, storable } = await load();
+  if (kv && storable) {
+    const body = JSON.stringify({ at: now, full: now, fp, value });
+    if (body.length <= KV_LIST_MAX_VALUE_BYTES) await kv.put(key, body).catch(() => undefined);
+  }
+  return value;
+}
+
 export async function cachedValue<T>(name: string, maxAgeMs: number, load: () => Promise<{ value: T; storable: boolean }>): Promise<T> {
   return cachedValueWith(await siteKv(), name, maxAgeMs, load);
 }
