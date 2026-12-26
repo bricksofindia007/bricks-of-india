@@ -16,8 +16,7 @@ import { HomeReads } from '@/components/home/HomeReads';
 import { HomeWatch } from '@/components/home/HomeWatch';
 import { BRAND, THEMES } from '@/lib/brand';
 import { LAB_TOOLS } from '@/lib/lab-tools';
-import { STORIES, storyPath } from '@/content/brick-stories';
-import { storyLabel } from '@/lib/brick-stories';
+import { STORIES } from '@/content/brick-stories';
 import { supabaseRead as supabase, createServerClient } from '@/lib/supabase';
 import { getDeals, storeName } from '@/lib/price-summary';
 import { cachedList, LIST_CLOCKS } from '@/lib/kv-list-cache';
@@ -257,7 +256,7 @@ export default async function HomePage() {
               <h2 className="font-heading text-boi-yellow text-4xl leading-[1.05]">Brick Stories</h2>
               <p className="font-inter text-lg sm:text-xl leading-normal mt-2.5 mb-5">Where every brick tells a story. And for once, it&apos;s NOT going to cost you any money.</p>
               <h3 className="font-heading text-white text-xl sm:text-2xl leading-snug mb-6">{story.title}</h3>
-              <Link href={storyPath(story.slug)} className={CTA} style={RED_CTA}>Read {storyLabel(story.number)}</Link>
+              <Link href="/brick-stories" className={CTA} style={RED_CTA}>Read Brick Stories</Link>
             </div>
             {story.hero && (
               <div className="order-1 min-[800px]:order-2 relative min-h-[220px] min-[800px]:min-h-[380px]">

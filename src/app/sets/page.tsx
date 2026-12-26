@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import Link from 'next/link';
+import { AutoSubmitForm } from '@/components/sets/AutoSubmitForm';
 import Image from 'next/image';
 import { storedCache } from '@/lib/no-storage-render';
 import { createServerClient } from '@/lib/supabase';
@@ -305,7 +306,7 @@ export default async function SetsPage(props: Props) {
       <div className="max-w-site mx-auto px-4 py-6">
 
         {/* ── Filter bar ── */}
-        <form method="get" action="/sets" className="bg-gray-50 border border-border rounded-xl p-4 mb-6">
+        <AutoSubmitForm action="/sets" className="bg-gray-50 border border-border rounded-xl p-4 mb-6">
           <div className="flex flex-wrap gap-3 items-end">
 
             <div className="flex flex-col gap-1">
@@ -367,12 +368,14 @@ export default async function SetsPage(props: Props) {
             </div>
 
             <div className="flex gap-2 items-end">
-              <button
-                type="submit"
-                className="px-5 py-2 bg-[#F7A800] text-[#0F2D6B] font-bold rounded-lg text-sm hover:brightness-95 transition-all"
-              >
-                Apply
-              </button>
+              <noscript>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-[#F7A800] text-[#0F2D6B] font-bold rounded-lg text-sm hover:brightness-95 transition-all"
+                >
+                  Apply
+                </button>
+              </noscript>
               {activeFilters > 0 && (
                 <Link
                   href="/sets"
@@ -383,7 +386,7 @@ export default async function SetsPage(props: Props) {
               )}
             </div>
           </div>
-        </form>
+        </AutoSubmitForm>
 
         {/* ── Results summary ── */}
         <p className="text-sm text-gray-500 mb-4">

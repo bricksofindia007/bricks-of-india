@@ -1,6 +1,6 @@
 'use client';
 
-import { THEME_SORT_OPTIONS, type ThemeSort } from '@/lib/theme-paging';
+import { THEME_SORT_OPTIONS, themeHref, type ThemeSort } from '@/lib/theme-paging';
 
 interface ThemeSortSelectProps {
   slug: string;
@@ -8,7 +8,8 @@ interface ThemeSortSelectProps {
 }
 
 // A GET form: the sort goes in the query string and the page number is left out, so a change of sort starts at page 1.
-// The submit button is for browsers without script; with script, a change of the select submits the form itself.
+// With script, a change of the select goes to the sorted address (page 1). The submit button is for browsers without script:
+// the form then sends ?sort=, which the middleware moves to the same address.
 export function ThemeSortSelect({ slug, sort }: ThemeSortSelectProps) {
   return (
     <form action={`/themes/${slug}`} method="get" className="flex items-center gap-2">
@@ -19,7 +20,7 @@ export function ThemeSortSelect({ slug, sort }: ThemeSortSelectProps) {
         id="theme-sort"
         name="sort"
         defaultValue={sort}
-        onChange={(e) => e.currentTarget.form?.requestSubmit()}
+        onChange={(e) => window.location.assign(themeHref(slug, { sort: e.currentTarget.value as ThemeSort }))}
         className="text-sm border border-border rounded-lg px-3 py-1.5 bg-white text-dark focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
       >
         {THEME_SORT_OPTIONS.map((opt) => (
