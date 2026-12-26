@@ -104,7 +104,8 @@ export function shareReference(baseline, lastWritten) {
 }
 
 /**
- * @returns {{ write: boolean, held: boolean, reasons: string[], metrics: object }}
+ * @param {{ baseline: any, stats: any, rows: any[], storedRows: any[], policy: any, approval: any, lastWritten?: { products: number, available_products: number } | null }} args
+ * @returns {{ write: boolean, held: boolean, reasons: string[], metrics: any }}
  */
 export function planStoreWrite({ baseline, stats, rows, storedRows, policy, approval, lastWritten = null }) {
   if (!baseline) return { write: true, held: false, reasons: [], metrics: {} }; // unguarded store (none today)
