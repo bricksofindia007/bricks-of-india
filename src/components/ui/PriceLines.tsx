@@ -3,13 +3,15 @@ import { formatPrice } from '@/lib/utils';
 import { priceLineOne, priceLineTwo, priceMayShow, type PriceKind } from '@/lib/price-lines';
 
 /** The two price lines on a card. Nothing is shown for a price past the freshness limit (checked on the server and in the browser). */
-export function PriceLines({ price, mrp, pct, kind, names, scrapedAt }: {
+export function PriceLines({ price, mrp, pct, kind, names, scrapedAt, codeLine }: {
   price: number | null | undefined;
   mrp: number | null | undefined;
   pct?: number | null;
   kind: PriceKind;
   names: readonly string[];
   scrapedAt: string | null | undefined;
+  /** The Toycra price with ABHINAV12, when it applies (toycraCodeLine). A third small line. */
+  codeLine?: string | null;
 }) {
   if (!priceMayShow(scrapedAt, names.length > 0)) return null;
   const one = priceLineOne({ price, mrp, pct });
@@ -26,6 +28,7 @@ export function PriceLines({ price, mrp, pct, kind, names, scrapedAt }: {
           {one.mrpAbove != null && <span className="text-xs text-gray-500">MRP {formatPrice(one.mrpAbove)}</span>}
         </div>
         {two && <p className="text-xs text-gray-600 break-words">{two}</p>}
+        {codeLine && <p className="text-xs text-gray-600 break-words">{codeLine}</p>}
       </div>
     </FreshOnly>
   );

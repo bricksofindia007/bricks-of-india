@@ -3,6 +3,7 @@ import { formatPrice, slugify } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import { PriceLines } from '@/components/ui/PriceLines';
 import { isPriceFresh } from '@/lib/price-freshness';
+import { toycraCodeLine } from '@/lib/code-line';
 import { SetImage } from '@/components/sets/SetImage';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import type { LegoSet } from '@/lib/supabase';
@@ -86,6 +87,12 @@ export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
                 kind={label?.kind ?? null}
                 names={(label?.stores ?? []).map(storeName)}
                 scrapedAt={summary?.best_scraped_at}
+                codeLine={toycraCodeLine({
+                  row: (set as any).prices?.find((p: any) => p.store_id === 'toycra') ?? null,
+                  listedLowest: summary?.best_price_inr,
+                  names: (label?.stores ?? []).map(storeName),
+                  mrp: mrpVerified ? mrp : null,
+                })}
               />
             ) : mrp && mrpVerified ? (
               <span className="font-price text-sm text-dark font-bold">

@@ -68,6 +68,8 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
         in_stock: sp.in_stock,
         scraped_at: sp.scraped_at,
         store_name: sp.store_id,
+        store_id: sp.store_id,
+        compare_at_price_inr: sp.compare_at_price_inr ?? null,
         buy_url: sp.product_url,
       });
     }

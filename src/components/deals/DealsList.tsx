@@ -25,6 +25,7 @@ export type DealRow = {
   lab: 'best' | 'tie' | 'only' | null;
   stores: string;        // every store at the best price, names joined
   sn: string[];          // the same stores, as a list (for the second price line)
+  code: string | null;   // the Toycra price with ABHINAV12, when it applies (the third line)
   prim: string | null;   // the one store the Buy link opens
   pid: string | null;    // its id, for the click record
   buy: string | null;    // the store listing address, or none
@@ -75,7 +76,7 @@ function Card({ r }: { r: DealRow }) {
         </h3>
         <p className="text-xs text-gray-600 font-price">{meta}</p>
         <>
-          <PriceLines price={r.price} mrp={r.mrp} pct={r.pct} kind={r.lab === 'best' ? 'best' : r.lab === 'tie' ? 'tie' : r.lab === 'only' ? 'only' : null} names={r.sn} scrapedAt={r.at} />
+          <PriceLines codeLine={r.code} price={r.price} mrp={r.mrp} pct={r.pct} kind={r.lab === 'best' ? 'best' : r.lab === 'tie' ? 'tie' : r.lab === 'only' ? 'only' : null} names={r.sn} scrapedAt={r.at} />
           {r.buy && r.prim && (
             <TrackedLink
               event="click_store_listing"
