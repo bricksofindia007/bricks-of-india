@@ -7,7 +7,8 @@
  *   - robots.txt / agents.md fetched directly don't match the approved sha256
  *     (or answer anything but HTTP 200 without a redirect). Not overridable:
  *     a new fingerprint needs a reviewed baseline change.
- *   - parsed products < 90% of the reference count (the last written run, or the approved baseline). Not overridable.
+ *   - parsed products < 90% of the approved baseline. Not overridable.
+ *   - parsed products < 90% of the last written run: held. An approval of the exact parsed count (approve_products) releases it for that one run.
  *   - available products < half of the approved available count (the fixed
  *     floor). Not overridable, and an approval does not lift it: small steps
  *     cannot add up to a drop nobody sees.
