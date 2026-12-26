@@ -34,6 +34,10 @@ interface SetFilterBarProps {
   onClear?: () => void;
   /** When given, decides whether Clear shows (instead of "something is chosen"). */
   showClear?: boolean;
+  /** A page that has no such box leaves it out: no theme, no sort, no price box. */
+  hideTheme?: boolean;
+  hideSort?: boolean;
+  hidePrice?: boolean;
 }
 
 const SELECT = 'w-full sm:w-auto border border-border rounded-lg px-3 py-2 text-sm bg-white font-body';
@@ -41,7 +45,7 @@ const LABEL = 'text-xs font-bold text-gray-500 tracking-wide';
 
 export function SetFilterBar(p: SetFilterBarProps) {
   const { state } = p;
-  const active = !!state.theme || state.sort !== p.defaultSort || !!state.price || (!!p.showStock && state.instock);
+  const active = (!p.hideTheme && !!state.theme) || (!p.hideSort && state.sort !== p.defaultSort) || (!p.hidePrice && !!state.price) || (!!p.showStock && state.instock);
 
   const readForm = (form: HTMLFormElement): BarState => {
     const fd = new FormData(form);
@@ -73,28 +77,28 @@ export function SetFilterBar(p: SetFilterBarProps) {
         <input key={k} type="hidden" name={k} value={v} />
       ))}
       <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
-        <div className="flex min-w-0 flex-col gap-1">
+        {!p.hideTheme && <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor="sfb-theme" className={LABEL}>Theme</label>
           <select id="sfb-theme" name="theme" defaultValue={state.theme} className={`${SELECT} sm:min-w-[150px]`}>
             <option value="">All themes</option>
             {p.themeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-        </div>
+        </div>}
 
-        <div className="flex min-w-0 flex-col gap-1">
+        {!p.hideSort && <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor="sfb-sort" className={LABEL}>Sort by</label>
           <select id="sfb-sort" name="sort" defaultValue={state.sort} className={`${SELECT} sm:min-w-[170px]`}>
             {p.sortOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-        </div>
+        </div>}
 
-        <div className="flex min-w-0 flex-col gap-1">
+        {!p.hidePrice && <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor="sfb-price" className={LABEL}>Price</label>
           <select id="sfb-price" name="price" defaultValue={state.price} className={`${SELECT} sm:min-w-[160px]`}>
             <option value="">Any price</option>
             {p.priceOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-        </div>
+        </div>}
 
         {p.showStock && (
           <div className="flex min-w-0 flex-col gap-1">

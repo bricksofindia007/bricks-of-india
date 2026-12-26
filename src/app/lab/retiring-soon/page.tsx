@@ -14,6 +14,8 @@ import { slugify } from '@/lib/utils';
 import { getStores, storeLabels } from '@/lib/stores';
 import { abhinav12Price } from '@/lib/abhinav12';
 import { shownTheme } from '@/lib/theme-display';
+import { SetFilterBar } from '@/components/sets/SetFilterBar';
+import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 
 // P10 revalidate audit (29 Sep): this route had no revalidate of its own and was either built
 // once per deploy (its data froze between deploys) or refreshed only as a side effect of a shared
@@ -68,7 +70,7 @@ const loadRetiringBase = storedCache(async () => {
   return { setsRaw: setsRaw ?? [] };
 }, ['retiring_base'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
 
-export default async function RetiringSoonPage() {
+export default async function RetiringSoonPage(props: { searchParams: Promise<{ theme?: string; price?: string }> }) {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
   const STORE_LABELS = storeLabels(await getStores());
   const enabled = await enabledStoreIds();
@@ -93,7 +95,7 @@ export default async function RetiringSoonPage() {
     }
   }
 
-  const results: RetSet[] = sets.map(s => {
+  const allResults: RetSet[] = sets.map(s => {
     const bp = bestPrices.get(s.set_number);
     return {
       set_number:      s.set_number,
@@ -108,6 +110,15 @@ export default async function RetiringSoonPage() {
       compare_at:      bp?.compare_at ?? null,
     };
   });
+
+  // The shared bar's Theme and Price boxes, applied to the list held in the cached copies (no read per click).
+  const searchParams = await props.searchParams;
+  const themeFilter = searchParams.theme || '';
+  const priceBand = (searchParams.price && Object.prototype.hasOwnProperty.call(SETS_PRICE_BANDS, searchParams.price) ? SETS_PRICE_BANDS[searchParams.price] : null);
+  const results = allResults.filter((r) =>
+    (!themeFilter || r.theme === themeFilter) &&
+    (!priceBand || (r.best_price != null && r.best_price >= priceBand.min && r.best_price <= priceBand.max)));
+  const themeNames = Array.from(new Set(allResults.map((r) => r.theme).filter((t): t is string => !!t))).sort();
 
   // Group by retirement date
   const dateGroups = new Map<string, RetSet[]>();
@@ -134,6 +145,19 @@ export default async function RetiringSoonPage() {
         <p style={{ color: '#CBD5E0', fontSize: '0.875rem', margin: 0 }}>
           Sorted by retirement date
         </p>
+      </div>
+
+      <div style={{ padding: '16px 24px 0' }}>
+        <SetFilterBar
+          state={{ theme: themeFilter, sort: 'none', price: searchParams.price && SETS_PRICE_BANDS[searchParams.price] ? searchParams.price : '', instock: false }}
+          themeOptions={themeNames.map((t) => ({ value: t, label: t }))}
+          sortOptions={[]}
+          defaultSort="none"
+          priceOptions={Object.entries(SETS_PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label }))}
+          hideSort
+          submitTo="/lab/retiring-soon"
+          clearTo="/lab/retiring-soon"
+        />
       </div>
 
       {/* Grouped by date */}

@@ -15,6 +15,8 @@ import { BudgetForm } from './BudgetForm';
 import { getStores, storeLabels } from '@/lib/stores';
 import { abhinav12Price } from '@/lib/abhinav12';
 import { shownTheme } from '@/lib/theme-display';
+import { SetFilterBar } from '@/components/sets/SetFilterBar';
+import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Budget Calculator — The Lab',
@@ -75,7 +77,7 @@ async function loadBudgetBase() {
 
 export default async function BudgetCalculatorPage(
   props: {
-    searchParams: Promise<{ min?: string; max?: string }>;
+    searchParams: Promise<{ min?: string; max?: string; theme?: string }>;
   }
 ) {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
@@ -83,6 +85,7 @@ export default async function BudgetCalculatorPage(
   const searchParams = await props.searchParams;
   const min = Math.max(0, parseInt(searchParams.min ?? '1000', 10) || 0);
   const max = Math.max(min, parseInt(searchParams.max ?? '5000', 10) || 5000);
+  const themeFilter = searchParams.theme || '';
 
   // The best in-stock price of every set, from the shared copy (the price clock). The budget range is applied after it.
   const base = await loadBudgetBase();
@@ -121,6 +124,10 @@ export default async function BudgetCalculatorPage(
       ? `above ${fmtInr(min)}`
       : `between ${fmtInr(min)} and ${fmtInr(max)}`;
 
+  // The shared bar's Theme box, applied to the results (already in memory).
+  results = themeFilter ? results.filter((r) => r.theme === themeFilter) : results;
+  const themeNames = Array.from(new Set(base.sets.map((x: any) => x.theme as string | null).filter((t): t is string => !!t))).sort();
+
   return (
     <div style={{ background: '#fff', minHeight: '100vh', fontFamily: 'var(--font-inter), sans-serif', color: 'var(--boi-text)' }}>
 
@@ -146,6 +153,21 @@ export default async function BudgetCalculatorPage(
       </div>
 
       {/* Result count */}
+      <div style={{ padding: '8px 28px 0' }}>
+        <SetFilterBar
+          state={{ theme: themeFilter, sort: 'none', price: '', instock: false }}
+          themeOptions={themeNames.map((t) => ({ value: t, label: t }))}
+          sortOptions={[]}
+          defaultSort="none"
+          priceOptions={[]}
+          hideSort
+          hidePrice
+          submitTo="/lab/budget-calculator"
+          clearTo={`/lab/budget-calculator?min=${min}&max=${max}`}
+          hidden={{ min: String(min), max: String(max) }}
+        />
+      </div>
+
       <div style={{ padding: '8px 28px 0', fontSize: '0.875rem', fontWeight: 700, color: results.length > 0 ? 'var(--boi-saffron)' : '#9AA5B4' }}>
         {results.length > 0
           ? `${results.length} set${results.length !== 1 ? 's' : ''} available ${fmtRange} right now`

@@ -14,6 +14,8 @@ import { baselinePrices, type HistRow } from '@/lib/price-baseline';
 import { getStores, storeLabels } from '@/lib/stores';
 import { abhinav12Price } from '@/lib/abhinav12';
 import { shownTheme } from '@/lib/theme-display';
+import { SetFilterBar } from '@/components/sets/SetFilterBar';
+import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 
 export const metadata: Metadata = buildMetadata({
   title: 'LEGO Price Drops in India — The Lab',
@@ -40,7 +42,7 @@ interface DropRow {
 }
 
 interface Props {
-  searchParams: Promise<{ store?: string; theme?: string; pct?: string }>;
+  searchParams: Promise<{ store?: string; theme?: string; pct?: string; price?: string }>;
 }
 
 // Real bug, found in a Netlify credit-usage audit (2026-08-14): this fetch
@@ -167,6 +169,8 @@ export default async function PriceDropsPage(props: Props) {
   const storeFilter  = searchParams.store  || '';
   const themeFilter  = searchParams.theme  || '';
   const pctFilter    = parseInt(searchParams.pct || '0', 10);
+  const priceKey     = searchParams.price && Object.prototype.hasOwnProperty.call(SETS_PRICE_BANDS, searchParams.price) ? searchParams.price : '';
+  const priceBand    = priceKey ? SETS_PRICE_BANDS[priceKey] : null;
 
   const { allRows: cachedRows, allThemes } = await getPriceDropsData();
   let allRows = cachedRows;
@@ -175,11 +179,14 @@ export default async function PriceDropsPage(props: Props) {
   if (storeFilter) allRows = allRows.filter(r => r.store_id === storeFilter);
   if (themeFilter) allRows = allRows.filter(r => r.theme === themeFilter);
   if (pctFilter)   allRows = allRows.filter(r => r.drop_pct >= pctFilter);
+  if (priceBand)   allRows = allRows.filter(r => r.new_price >= priceBand.min && r.new_price <= priceBand.max);
 
   // Sort: biggest ₹ drop first
   allRows = [...allRows].sort((a, b) => b.drop_inr - a.drop_inr); // a copy: the cached rows are shared between requests
 
-  const hasFilters = !!(storeFilter || themeFilter || pctFilter);
+  const hasFilters = !!(storeFilter || themeFilter || pctFilter || priceKey);
+  const keep = { ...(storeFilter ? { store: storeFilter } : {}), ...(pctFilter ? { pct: String(pctFilter) } : {}) };
+  const keepQuery = new URLSearchParams(keep).toString();
 
   const selectStyle: CSSProperties = {
     padding: '6px 10px', borderRadius: 8, border: '1px solid #E4E7EB',
@@ -207,19 +214,27 @@ export default async function PriceDropsPage(props: Props) {
         </p>
       </div>
 
-      {/* ── Filters ── */}
-      <form method="get" style={{ display: 'flex', gap: 10, padding: '16px 24px', flexWrap: 'wrap', alignItems: 'center' }}>
+      {/* ── Filters: the shared bar (Theme, Price), then the page's own Store and drop boxes ── */}
+      <div style={{ padding: '16px 24px 0' }}>
+        <SetFilterBar
+          state={{ theme: themeFilter, sort: 'none', price: priceKey, instock: false }}
+          themeOptions={allThemes.map((t) => ({ value: t, label: t }))}
+          sortOptions={[]}
+          defaultSort="none"
+          priceOptions={Object.entries(SETS_PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label }))}
+          hideSort
+          submitTo="/lab/price-drops"
+          clearTo={keepQuery ? `/lab/price-drops?${keepQuery}` : '/lab/price-drops'}
+          hidden={keep}
+        />
+      </div>
+      <form method="get" style={{ display: 'flex', gap: 10, padding: '0 24px 16px', flexWrap: 'wrap', alignItems: 'center' }}>
+        {themeFilter && <input type="hidden" name="theme" value={themeFilter} />}
+        {priceKey && <input type="hidden" name="price" value={priceKey} />}
         <select name="store" defaultValue={storeFilter} style={selectStyle}>
           <option value="">All Stores</option>
           {STORE_IDS.map(s => (
             <option key={s} value={s}>{STORE_LABELS[s]}</option>
-          ))}
-        </select>
-
-        <select name="theme" defaultValue={themeFilter} style={selectStyle}>
-          <option value="">All Themes</option>
-          {allThemes.map(t => (
-            <option key={t} value={t}>{t}</option>
           ))}
         </select>
 
