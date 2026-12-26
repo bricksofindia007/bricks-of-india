@@ -19,12 +19,12 @@ function Price({ sum, big }: { sum: SetPriceSummary | null; big?: boolean }) {
   return (
     <FreshOnly scrapedAt={sum.best_scraped_at}>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <strong className={`font-heading text-boi-navy ${big ? 'text-[22px] sm:text-[27px]' : 'text-lg'} leading-none`}>{formatPrice(sum.best_price_inr)}</strong>
+        <strong className={`font-heading text-boi-navy ${big ? 'text-2xl sm:text-3xl' : 'text-lg'} leading-none`}>{formatPrice(sum.best_price_inr)}</strong>
         {big && sum.anchor_mrp_inr != null && sum.anchor_mrp_inr > sum.best_price_inr && (
-          <s className="hidden sm:inline text-[15px] text-gray-600">{formatPrice(sum.anchor_mrp_inr)}</s>
+          <s className="hidden sm:inline text-base text-gray-600">{formatPrice(sum.anchor_mrp_inr)}</s>
         )}
         {sum.deal_tier && sum.discount_pct != null && (
-          <span className="ml-auto rounded-md px-2 py-0.5 text-white text-[13px] font-semibold whitespace-nowrap" style={{ background: '#117a07' }}>
+          <span className="ml-auto rounded-md px-2 py-0.5 text-white text-sm font-semibold whitespace-nowrap" style={{ background: '#117a07' }}>
             {Math.round(sum.discount_pct)}% off
           </span>
         )}
@@ -53,10 +53,10 @@ export function HomeDeals({ sets, summaries }: { sets: DealSet[]; summaries: Map
               <div className="relative h-32 sm:h-48 mt-7 sm:mt-5">
                 <SetImage set={s} className="object-contain" />
               </div>
-              <h3 className="font-heading text-boi-navy text-lg sm:text-[21px] leading-tight mt-3 mb-1">
+              <h3 className="font-heading text-boi-navy text-lg sm:text-xl leading-tight mt-3 mb-1">
                 <Link href={hrefOf(s)} className="after:absolute after:inset-0 after:rounded-2xl hover:underline">{s.name}</Link>
               </h3>
-              <p className="font-inter text-[13px] sm:text-[15px] text-[#4a5568] mb-3">
+              <p className="font-inter text-sm sm:text-base text-[#4a5568] mb-3">
                 {[shownTheme(s.theme), s.pieces ? `${s.pieces} pieces` : null, stores || null].filter(Boolean).join(', ')}
               </p>
               <div className="mt-auto"><Price sum={sum} big /></div>

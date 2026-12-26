@@ -48,7 +48,7 @@ export function BudgetForm({ defaultMin, defaultMax }: { defaultMin: number; def
               borderColor: isQuickActive(r) ? '#F7A800' : '#e5e7eb',
               background: isQuickActive(r) ? '#F7A800' : '#fff',
               color: isQuickActive(r) ? '#fff' : '#374151',
-              fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer',
+              fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer',
               transition: 'all 0.15s',
             }}
           >
@@ -60,7 +60,7 @@ export function BudgetForm({ defaultMin, defaultMax }: { defaultMin: number; def
       {/* Custom range form */}
       <form onSubmit={handleSubmit} style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
         <div>
-          <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6B7280', display: 'block', marginBottom: 4 }}>
+          <label style={{ fontSize: '0.875rem', fontWeight: 700, color: '#6B7280', display: 'block', marginBottom: 4 }}>
             Min (₹)
           </label>
           <input
@@ -72,7 +72,7 @@ export function BudgetForm({ defaultMin, defaultMax }: { defaultMin: number; def
           />
         </div>
         <div>
-          <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6B7280', display: 'block', marginBottom: 4 }}>
+          <label style={{ fontSize: '0.875rem', fontWeight: 700, color: '#6B7280', display: 'block', marginBottom: 4 }}>
             Max (₹)
           </label>
           <input
@@ -87,7 +87,7 @@ export function BudgetForm({ defaultMin, defaultMax }: { defaultMin: number; def
           type="submit"
           style={{
             padding: '10px 24px', background: '#F7A800', color: '#fff',
-            border: 'none', borderRadius: 8, fontWeight: 700, fontSize: '0.95rem',
+            border: 'none', borderRadius: 8, fontWeight: 700, fontSize: '1rem',
             cursor: 'pointer', boxShadow: '0 2px 0 #c87e00',
           }}
         >

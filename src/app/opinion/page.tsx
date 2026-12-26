@@ -52,7 +52,7 @@ export default async function OpinionPage() {
       <div className="py-12 px-4" style={{ background: 'var(--boi-sky)' }}>
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-6xl mb-2" style={{ color: 'var(--boi-navy)' }}>OPINION</h1>
+            <h1 className="font-heading text-6xl mb-2" style={{ color: 'var(--boi-navy)' }}>Opinion</h1>
             <p className="font-body text-lg mb-2" style={{ color: 'var(--boi-navy)', opacity: 0.75 }}>
               Honest takes on LEGO sets, Indian pricing, and the hobby. No fluff. No PR speak. Just whether it&apos;s worth your money.
             </p>
@@ -101,7 +101,7 @@ export default async function OpinionPage() {
                   </div>
                 )}
                 <div className="p-4">
-                  <h3 className="font-bold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
+                  <h3 className="font-semibold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
                     {post.title}
                   </h3>
                   {post.excerpt && (

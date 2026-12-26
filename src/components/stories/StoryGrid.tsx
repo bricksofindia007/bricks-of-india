@@ -48,7 +48,7 @@ export function StoryGrid({ cards }: { cards: StoryCard[] }) {
                 <p className="text-xs font-bold text-primary mb-2">
                   {c.label} · {c.series}
                 </p>
-                <h2 className="font-bold text-dark text-lg leading-tight mb-2">{c.title}</h2>
+                <h2 className="font-semibold text-dark text-lg leading-tight mb-2">{c.title}</h2>
                 <p className="text-sm text-text-secondary line-clamp-2 mb-3">{c.description}</p>
                 <p className="text-xs text-text-secondary">{c.readTime}</p>
               </div>

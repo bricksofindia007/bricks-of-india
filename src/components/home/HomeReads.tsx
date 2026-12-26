@@ -11,16 +11,16 @@ function Card({ title, sub, bg, picture, width, items, all, allHref }: {
   return (
     <section className="flex flex-col rounded-2xl px-6 pt-5 pb-3 overflow-hidden" style={{ background: bg }}>
       <div className="flex items-end justify-between h-[118px] mb-3">
-        <h3 className="font-heading text-boi-navy text-[27px] leading-tight pb-1">{title}</h3>
+        <h3 className="font-heading text-boi-navy text-3xl leading-tight pb-1">{title}</h3>
         {/* eslint-disable-next-line @next/next/no-img-element -- already at the shown size */}
         <img src={picture} alt="" width={width} height={150} loading="lazy" decoding="async" className="h-[150px] w-auto self-start" />
       </div>
-      {sub && <p className="font-inter text-[15px] text-boi-navy mb-3 pr-24">{sub}</p>}
+      {sub && <p className="font-inter text-base text-boi-navy mb-3 pr-24">{sub}</p>}
       <ul className="flex-1 bg-inherit relative">
         {items.map((i) => (
           <li key={i.href} className="border-t border-[rgba(26,35,50,0.18)]">
             <Link href={i.href} className="block py-3 text-boi-navy hover:underline">
-              <strong className="block font-inter font-semibold text-[17px] leading-snug">{i.title}</strong>
+              <strong className="block font-inter font-semibold text-lg leading-snug">{i.title}</strong>
               <span className="font-inter text-sm">{i.meta}</span>
             </Link>
           </li>

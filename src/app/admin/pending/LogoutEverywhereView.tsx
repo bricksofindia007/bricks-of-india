@@ -19,12 +19,12 @@ export function LogoutEverywhereView({
       <button
         type="submit"
         disabled={pending}
-        style={{ padding: '6px 14px', background: 'transparent', color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, fontSize: 12, cursor: pending ? 'wait' : 'pointer', fontFamily: 'inherit' }}
+        style={{ padding: '6px 14px', background: 'transparent', color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, fontSize: '0.875rem', cursor: pending ? 'wait' : 'pointer', fontFamily: 'inherit' }}
       >
         Log out everywhere
       </button>
       {state?.error && (
-        <span role="alert" style={{ fontSize: 12, color: '#FCA5A5' }}>
+        <span role="alert" style={{ fontSize: '0.875rem', color: '#FCA5A5' }}>
           {state.error}
         </span>
       )}

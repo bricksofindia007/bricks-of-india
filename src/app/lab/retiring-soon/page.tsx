@@ -122,16 +122,16 @@ export default async function RetiringSoonPage() {
 
       {/* Header — lab tool pattern */}
       <div style={{ padding: '20px 28px 0', borderLeft: '4px solid #F7A800', margin: '8px 24px 0' }}>
-        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.78rem', fontWeight: 600, textDecoration: 'none' }}>
+        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>
           ← The Lab
         </Link>
-        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.7rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
+        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.75rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
           Retirement Radar
         </h1>
-        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.85rem', margin: '0 0 2px' }}>
+        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', margin: '0 0 2px' }}>
           {results.length} LEGO set{results.length !== 1 ? 's' : ''} retiring in the next 90 days. Buy before they&apos;re gone.
         </p>
-        <p style={{ color: '#CBD5E0', fontSize: '0.72rem', margin: 0 }}>
+        <p style={{ color: '#CBD5E0', fontSize: '0.875rem', margin: 0 }}>
           Sorted by retirement date
         </p>
       </div>
@@ -139,7 +139,7 @@ export default async function RetiringSoonPage() {
       {/* Grouped by date */}
       <div style={{ padding: '24px 24px 48px' }}>
         {results.length === 0 ? (
-          <p style={{ color: '#9AA5B4', fontSize: '0.9rem' }}>No sets retiring in the next 90 days. Check back soon.</p>
+          <p style={{ color: '#9AA5B4', fontSize: '0.875rem' }}>No sets retiring in the next 90 days. Check back soon.</p>
         ) : (
           Array.from(dateGroups.entries()).map(([date, group]) => {
             const days = daysUntil(date);
@@ -155,11 +155,11 @@ export default async function RetiringSoonPage() {
                   <span style={{
                     background: urgencyColor, color: '#fff',
                     borderRadius: 20, padding: '2px 10px',
-                    fontSize: '0.72rem', fontWeight: 700,
+                    fontSize: '0.875rem', fontWeight: 700,
                   }}>
                     {days} day{days !== 1 ? 's' : ''} left
                   </span>
-                  <span style={{ color: '#CBD5E0', fontSize: '0.72rem' }}>
+                  <span style={{ color: '#CBD5E0', fontSize: '0.875rem' }}>
                     {group.length} set{group.length !== 1 ? 's' : ''}
                   </span>
                 </div>
@@ -193,11 +193,11 @@ export default async function RetiringSoonPage() {
                           <div>
                             <Link
                               href={`/sets/${slug}`}
-                              style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--boi-text)', textDecoration: 'none', lineHeight: 1.3, display: 'block' }}
+                              style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--boi-text)', textDecoration: 'none', lineHeight: 1.3, display: 'block' }}
                             >
                               {r.name}
                             </Link>
-                            <div style={{ fontSize: '0.68rem', color: '#9AA5B4', marginTop: 2 }}>
+                            <div style={{ fontSize: '0.875rem', color: '#9AA5B4', marginTop: 2 }}>
                               #{r.set_number}
                               {shownTheme(r.theme) ? ` · ${shownTheme(r.theme)}` : ''}
                               {r.pieces ? ` · ${r.pieces.toLocaleString('en-IN')} pcs` : ''}
@@ -210,7 +210,7 @@ export default async function RetiringSoonPage() {
                               <>
                                 {storeName && (
                                   <div style={{ display: 'inline-flex', alignItems: 'center', background: '#EEF2FF', borderRadius: 6, padding: '1px 7px', marginBottom: 4 }}>
-                                    <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--color-primary-dark)' }}>{storeName}</span>
+                                    <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--color-primary-dark)' }}>{storeName}</span>
                                   </div>
                                 )}
                                 <div>
@@ -219,18 +219,18 @@ export default async function RetiringSoonPage() {
                                   </span>
                                 </div>
                                 {discounted && (
-                                  <div style={{ fontSize: '0.7rem', color: '#16a34a', fontWeight: 700 }}>
+                                  <div style={{ fontSize: '0.875rem', color: '#16a34a', fontWeight: 700 }}>
                                     {fmtInr(discounted)} with ABHINAV12
                                   </div>
                                 )}
                               </>
                             ) : r.lego_mrp_inr ? (
-                              <div style={{ fontSize: '0.75rem', color: '#9AA5B4' }}>
+                              <div style={{ fontSize: '0.875rem', color: '#9AA5B4' }}>
                                 MRP {fmtInr(r.lego_mrp_inr)}
-                                <div style={{ fontSize: '0.65rem', color: '#CBD5E0' }}>Not in stock online</div>
+                                <div style={{ fontSize: '0.875rem', color: '#CBD5E0' }}>Not in stock online</div>
                               </div>
                             ) : (
-                              <div style={{ fontSize: '0.72rem', color: '#CBD5E0' }}>Price unavailable</div>
+                              <div style={{ fontSize: '0.875rem', color: '#CBD5E0' }}>Price unavailable</div>
                             )}
                           </div>
 
@@ -239,7 +239,7 @@ export default async function RetiringSoonPage() {
                             style={{
                               marginTop: 6, display: 'block', textAlign: 'center',
                               background: 'var(--color-primary-dark)', color: '#fff',
-                              fontWeight: 700, fontSize: '0.78rem',
+                              fontWeight: 700, fontSize: '0.875rem',
                               padding: '7px 12px', borderRadius: 8, textDecoration: 'none',
                               boxShadow: '0 2px 0 rgba(0,0,0,0.18)',
                             }}

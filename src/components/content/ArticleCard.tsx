@@ -60,7 +60,7 @@ export function ArticleCard({ article, type }: ArticleCardProps) {
 
       {/* Content */}
       <div className="p-4">
-        <h3 className="font-bold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
+        <h3 className="font-semibold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
           {article.title}
         </h3>
         <p className="text-text-secondary text-sm line-clamp-2 mb-3 font-body">{stripMarkdown(article.excerpt)}</p>
@@ -122,7 +122,7 @@ export function ReviewCard({ review }: ReviewCardProps) {
           <span className="text-accent text-sm">{stars}</span>
           <span className="text-xs text-text-secondary">{`(${review.rating}/5)`}</span>
         </div>
-        <h3 className="font-bold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
+        <h3 className="font-semibold text-dark text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
           {review.title}
         </h3>
         <div className="flex items-center justify-between">
