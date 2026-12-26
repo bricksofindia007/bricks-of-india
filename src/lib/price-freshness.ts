@@ -95,6 +95,15 @@ export function isPriceFresh(scrapedAt: string | null | undefined, now = Date.no
   return h !== null && h <= PRICE_STALE_HOURS;
 }
 
+/**
+ * Within the 48-hour bound on a shown price (PRICE_BOUND_HOURS). A price past it counts as no price on the lists and sorts (order 89,
+ * draft two, B4). Unknown age is not within the bound.
+ */
+export function isWithinPriceBound(scrapedAt: string | null | undefined, now = Date.now()): boolean {
+  const h = priceAgeHours(scrapedAt, now);
+  return h !== null && h <= PRICE_BOUND_HOURS;
+}
+
 /** Cheapest IN-STOCK priced row, or null. Out-of-stock rows never win "best price". */
 export function bestInStock<T extends PriceRow>(rows: readonly T[] | null | undefined): T | null {
   let best: T | null = null;

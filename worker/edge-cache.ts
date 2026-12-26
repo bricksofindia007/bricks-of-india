@@ -125,7 +125,7 @@ export const SETS_LIST_PARAMS: Record<string, (value: string) => boolean> = {
   // the page filters on the theme name as written (e.g. "Star Wars"), so names with spaces are accepted.
   // Length and character set are bounded, so the cache key space stays limited.
   theme: (v) => /^[A-Za-z0-9][A-Za-z0-9 .&'-]{0,79}$/.test(v),
-  sort: (v) => ['newest', 'price_asc', 'price_desc', 'pieces', 'price-asc', 'price-desc'].includes(v),
+  sort: (v) => ['newest', 'price_asc', 'price_desc', 'pieces', 'discount', 'price-asc', 'price-desc'].includes(v),
   instock: (v) => v === '1',
   price: (v) => ['under2k', '2k5k', '5k10k', '10k'].includes(v),
 };

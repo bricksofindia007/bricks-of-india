@@ -81,7 +81,7 @@ export function ThemePageBody({ view }: { view: ThemeView }) {
             <p className="text-text-secondary font-body">We&apos;re syncing the set database. Check back shortly.</p>
           </div>
         ) : (
-          <ThemeGrid slug={theme.slug} sets={sets} total={total} page={page} pages={pages} sort={sort} />
+          <ThemeGrid slug={theme.slug} themeName={theme.name} sets={sets} total={total} page={page} pages={pages} sort={sort} />
         )}
       </div>
       <FootRow links={[{ href: '/reviews', label: 'Reviews' }, { href: '/guides', label: 'Guides' }, { href: '/compare', label: 'Compare prices' }]} />

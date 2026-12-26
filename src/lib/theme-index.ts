@@ -4,7 +4,7 @@ import { requireEnabledStoreIds } from '@/lib/stores';
 // the theme page's sort and paging, so it covers every set in the theme, not the first 200 of them.
 import { createServerClient } from '@/lib/supabase';
 import { storedCache } from '@/lib/no-storage-render';
-import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
+import { READ_REVALIDATE_SECONDS, isWithinPriceBound } from '@/lib/price-freshness';
 import { EXACT_NAME_MATCH, rawThemesFor } from '@/lib/themeMapping';
 import { fetchAllRows, mergeThemeRows } from '@/lib/theme-paging';
 import { cachedThemeIndex } from '@/lib/theme-index-cache';
@@ -24,14 +24,15 @@ export type ThemeIndex = {
  * only in-stock rows with a price count (the same rules as before the shared copy, 23 Dec 2026).
  */
 export function bestPriceFor(
-  priceRows: readonly Pick<StorePriceCopyRow, 'set_id' | 'store_id' | 'price_inr' | 'in_stock'>[],
+  priceRows: readonly Pick<StorePriceCopyRow, 'set_id' | 'store_id' | 'price_inr' | 'in_stock' | 'scraped_at'>[],
   setNumbers: readonly string[],
   enabled: ReadonlySet<string>,
 ): Record<string, number> {
   const wanted = new Set(setNumbers);
   const bestPrice: Record<string, number> = {};
   for (const p of keepEnabled(priceRows.filter((r) => wanted.has(r.set_id)), enabled)) {
-    if (!p.in_stock || !p.price_inr) continue;
+    // A price past its 48-hour bound counts as no price (order 89, B4), as on /sets.
+    if (!p.in_stock || !p.price_inr || !isWithinPriceBound(p.scraped_at)) continue;
     const cur = bestPrice[p.set_id];
     if (cur === undefined || p.price_inr < cur) bestPrice[p.set_id] = p.price_inr;
   }

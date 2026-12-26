@@ -1,15 +1,19 @@
 // Paging and sorting for a theme page. The rules are the ones the theme grid used on the client (sort order, the
 // two-query merge), moved to the server so every set in the theme is reachable, not just the first 200.
 // The page reads ?page=N and ?sort=… the same way /sets does.
+import { orderSets, SET_SORT_LABELS, type SetSort } from './set-sort';
 
 export const THEME_PAGE_SIZE = 48;
 
+// The same words as /sets, with "Oldest first" added (order 89, B2). The path values stay as they were, so old addresses work;
+// "discount" is the new one. The labels come from set-sort.ts, so every page says the same thing.
 export const THEME_SORT_OPTIONS = [
-  { value: 'price-asc', label: 'Price: Low to High' },
-  { value: 'price-desc', label: 'Price: High to Low' },
-  { value: 'year-desc', label: 'Newest First' },
-  { value: 'year-asc', label: 'Oldest First' },
-  { value: 'pieces-desc', label: 'Most Pieces' },
+  { value: 'discount', label: SET_SORT_LABELS.discount },
+  { value: 'price-asc', label: SET_SORT_LABELS.price_asc },
+  { value: 'price-desc', label: SET_SORT_LABELS.price_desc },
+  { value: 'year-desc', label: SET_SORT_LABELS.newest },
+  { value: 'pieces-desc', label: SET_SORT_LABELS.pieces },
+  { value: 'year-asc', label: SET_SORT_LABELS.oldest },
 ] as const;
 
 export type ThemeSort = (typeof THEME_SORT_OPTIONS)[number]['value'];
@@ -56,42 +60,34 @@ export function mergeThemeRows<T extends IndexRow>(byName: T[], mapped: T[]): T[
   return merged.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
 }
 
+const THEME_TO_SET_SORT: Record<ThemeSort, SetSort> = {
+  discount: 'discount',
+  'price-asc': 'price_asc',
+  'price-desc': 'price_desc',
+  'year-desc': 'newest',
+  'year-asc': 'oldest',
+  'pieces-desc': 'pieces',
+};
+
 /**
- * Sort the merged list the way the grid's sort select did. Price uses each set's lowest in-stock price; a set with no
- * price sorts last in both price orders. Equal keys keep their current order (JavaScript's sort is stable).
+ * Sort the merged list by the shared rule (set-sort.ts): a set with no price comes last on every sort (order 89, B3).
+ * `bestPriceOf` is each set's shared price, `discountOf` its shared discount. Equal keys keep the shared tiebreak.
  */
-export function sortThemeRows<T extends IndexRow>(rows: T[], sort: ThemeSort, bestPriceOf: (row: T) => number | null): T[] {
-  const copy = [...rows];
-  switch (sort) {
-    case 'price-asc':
-      return copy.sort((a, b) => {
-        const ap = bestPriceOf(a) ?? Infinity;
-        const bp = bestPriceOf(b) ?? Infinity;
-        return ap - bp;
-      });
-    case 'price-desc':
-      return copy.sort((a, b) => {
-        const ap = bestPriceOf(a) ?? 0;
-        const bp = bestPriceOf(b) ?? 0;
-        return bp - ap;
-      });
-    case 'year-asc':
-      return copy.sort((a, b) => (a.year ?? 0) - (b.year ?? 0));
-    case 'year-desc':
-      return copy.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
-    case 'pieces-desc':
-      // The same field and order as /sets: sets.pieces, most first, sets with no count last.
-      return copy.sort((a, b) => {
-        const ap = a.pieces ?? null;
-        const bp = b.pieces ?? null;
-        if (ap === null && bp === null) return 0;
-        if (ap === null) return 1;
-        if (bp === null) return -1;
-        return bp - ap;
-      });
-    default:
-      return copy;
-  }
+export function sortThemeRows<T extends IndexRow>(
+  rows: T[],
+  sort: ThemeSort,
+  bestPriceOf: (row: T) => number | null,
+  discountOf: (row: T) => number | null = () => null,
+): T[] {
+  const keyed = rows.map((row) => ({
+    row,
+    set_number: row.set_number,
+    year: row.year,
+    pieces: row.pieces ?? null,
+    price: bestPriceOf(row),
+    discount: discountOf(row),
+  }));
+  return orderSets(keyed, THEME_TO_SET_SORT[sort]).map((k) => k.row);
 }
 
 /**

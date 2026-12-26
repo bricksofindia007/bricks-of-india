@@ -4,7 +4,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { mapWithConcurrency } from './concurrency';
 
-export type SetOrderRow = { set_number: string; year: number | null; theme: string | null };
+/** One set's skeleton: no price in it. pieces is here so Most pieces can sort the whole list (order 89, B5). */
+export type SetOrderRow = { set_number: string; year: number | null; theme: string | null; pieces: number | null };
 
 export const SETS_ORDER_PAGE_SIZE = 1000;
 export const SETS_ORDER_CONCURRENCY = 6;
@@ -23,7 +24,7 @@ export async function loadAllSetsOrder(
   const pages = await mapWithConcurrency(offsets, concurrency, async (offset) => {
     const { data, error } = await sb
       .from('sets')
-      .select('set_number, year, theme')
+      .select('set_number, year, theme, pieces')
       .order('year', { ascending: false })
       .order('set_number', { ascending: false })
       .range(offset, offset + pageSize - 1);

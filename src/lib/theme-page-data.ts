@@ -41,7 +41,14 @@ export async function loadThemeView(slug: string, sort: ThemeSort, page: number)
   if (!theme) return null;
 
   const index = await getThemeIndex(theme.name, theme.slug);
-  const sorted = sortThemeRows(index.rows, sort, (r) => index.bestPrice[r.set_number] ?? null);
+  // The discount each set's card shows, from the shared summaries (a read failure gives none, never an error page).
+  const summaries = await getPriceSummaries(null, index.rows.map((r) => r.set_number));
+  const sorted = sortThemeRows(
+    index.rows,
+    sort,
+    (r) => index.bestPrice[r.set_number] ?? null,
+    (r) => summaries.get(r.set_number)?.discount_pct ?? null,
+  );
   const paging = resolveThemePage(sorted.length, String(page));
   if (!paging.ok) return null;
 

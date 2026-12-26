@@ -17,10 +17,13 @@ import { MASCOTS, THEMES } from '@/lib/brand'; // THEMES used as fallback only
 import { JsonLd } from '@/components/JsonLd';
 import { buildItemListSchema } from '@/lib/schemas';
 import { getPriceSummaries } from '@/lib/price-summary';
-import { orderSetsForDefault } from '@/lib/sets-default-order';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 import { readStorePriceRows } from '@/lib/price-index';
 import { rowsBySet as rowsOfSets } from '@/lib/set-price-rows';
+import { orderSets, parseSetSort, SET_SORT_LABELS, SET_SORT_VALUES, type SetSort } from '@/lib/set-sort';
+import { getThemeIndex } from '@/lib/theme-index';
+import { THEMES as CURATED_THEMES } from '@/lib/brand';
+import { isWithinPriceBound } from '@/lib/price-freshness';
 
 export const metadata: Metadata = buildMetadata({
   title: 'All LEGO Sets in India',
@@ -31,24 +34,17 @@ export const metadata: Metadata = buildMetadata({
 
 const PAGE_SIZE = 48;
 
-type SortKey = 'newest' | 'price_asc' | 'price_desc' | 'pieces';
+// The sort words are the shared ones (set-sort.ts). /sets has no "Oldest first" (that one is a theme page sort).
+const SETS_SORT_OPTIONS: { value: SetSort; label: string }[] = SET_SORT_VALUES.map((v) => ({ value: v, label: SET_SORT_LABELS[v] }));
 
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: 'newest',     label: 'Newest' },
-  { value: 'price_asc',  label: 'Price: Low → High' },
-  { value: 'price_desc', label: 'Price: High → Low' },
-  { value: 'pieces',     label: 'Most Pieces' },
-];
-
-const SORT_ALIASES: Record<string, SortKey> = { 'price-asc': 'price_asc', 'price-desc': 'price_desc' };
-
-// The default order's skeleton: every set's number, year and theme, newest first. Read in pages of 1,000 and cached
-// hourly (the same clock as the price read), so a page view does not scan the table.
+// The skeleton of every set: number, year, theme and pieces, newest first. Read in pages of 1,000 and cached hourly
+// (the same clock as the price read), so a page view does not scan the table. The copy's name changed when pieces joined
+// it (order 89, B5): the old copy has no pieces, so it is not read.
 // CF-28: the skeleton is also one shared KV copy, refreshed every 6 h (kv-list-cache.ts). The in-memory copy above it
 // stays as the second layer.
 const getSetsDefaultOrder = storedCache(
-  async () => cachedList('sets-order', LIST_CLOCKS.setsOrder, () => loadAllSetsOrder(createServerClient())),
-  ['sets-default-order'],
+  async () => cachedList('sets-order-pieces', LIST_CLOCKS.setsOrder, () => loadAllSetsOrder(createServerClient())),
+  ['sets-default-order-pieces'],
   { revalidate: READ_REVALIDATE_SECONDS },
 );
 
@@ -117,45 +113,15 @@ const loadSetsByIds = storedCache(async (ids: string[]) => {
   return data ?? [];
 }, ['sets_by_ids'], { revalidate: ARTICLE_COPY_SECONDS }); // set rows hold no price: 24 h
 
-// The set numbers of one theme: shared for 4 hours on the price clock. Only called for a theme in the theme list.
-async function fetchThemeSetNumbers(theme: string): Promise<string[]> {
-  const supabase = createServerClient();
-  const nums: string[] = [];
-  for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await supabase.from('sets').select('set_number').eq('theme', theme).range(offset, offset + 999);
-    if (error) throw new Error(error.message);
-    if (!data || data.length === 0) break;
-    for (const r of data as { set_number: string }[]) nums.push(r.set_number);
-    if (data.length < 1000) break;
-  }
-  return nums;
+// The set numbers a theme page lists (its own membership: the name match plus the mapped subthemes). Read from the cached
+// theme index, so /sets with a theme shows the same sets as that theme's page (order 89, B5). A theme outside the curated
+// list has no theme page, so the caller falls back to the exact theme name on the skeleton.
+async function themeMembership(theme: string): Promise<Set<string> | null> {
+  const curated = CURATED_THEMES.find((t) => t.name === theme);
+  if (!curated) return null;
+  const index = await getThemeIndex(curated.name, curated.slug);
+  return new Set(index.rows.map((r) => r.set_number));
 }
-// The set numbers of one theme: shared for 24 hours (set membership, no prices).
-const loadThemeSetNumbers = storedCache(fetchThemeSetNumbers, ['theme_set_numbers'], { revalidate: ARTICLE_COPY_SECONDS });
-
-// One page of sets, sorted by pieces or by year then set number, with the total: shared for 4 hours, and kept only when the
-// page has rows (a page past the end is read each time, not kept).
-async function fetchSetsSortedPage(theme: string, byPieces: boolean, from: number): Promise<{ data: any[]; count: number }> {
-    const supabase = createServerClient();
-    let q = supabase.from('sets').select(
-      'id, set_number, name, theme, year, pieces, image_url, age_range, lego_mrp_inr, mrp_verified',
-      { count: 'exact' },
-    );
-    if (theme) q = q.eq('theme', theme);
-    q = byPieces
-      ? q.order('pieces', { ascending: false, nullsFirst: false })
-      : q.order('year', { ascending: false }).order('set_number', { ascending: false });
-    const { data, count, error } = await q.range(from, from + PAGE_SIZE - 1);
-    if (error) throw new Error(error.message);
-    return { data: data ?? [], count: count ?? 0 };
-}
-// One page of sets (no prices in it): shared for 24 hours, and kept only when the page has rows.
-const loadSetsSortedPage = storedCache(
-  fetchSetsSortedPage,
-  ['sets_sorted_page'],
-  { revalidate: ARTICLE_COPY_SECONDS },
-  (v) => (v.data.length > 0 ? ARTICLE_COPY_SECONDS : 0),
-);
 
 const getAllSetsStorePrices = async (): Promise<PriceRow[]> => {
   const enabled = await requireEnabledStoreIds();
@@ -166,14 +132,12 @@ export default async function SetsPage(props: Props) {
   const searchParams = await props.searchParams;
   const pageNum     = Math.max(1, parseInt(searchParams.page || '1') || 1);
   const themeFilter = searchParams.theme || '';
-  // The theme pages spell the price sorts with hyphens (price-asc); accept those here too.
-  const sortKey     = (SORT_ALIASES[searchParams.sort || ''] ?? (searchParams.sort || 'newest')) as SortKey;
+  // Both spellings of the price sorts work (price-asc and price_asc); "Oldest first" is a theme sort only, so it reads as Newest here.
+  const sortRead    = parseSetSort(searchParams.sort);
+  const sortKey: SetSort = sortRead === 'oldest' ? 'newest' : sortRead;
   const instockOnly = searchParams.instock === '1';
   const priceBand   = PRICE_BANDS[searchParams.price || ''] ?? null;
   const from        = (pageNum - 1) * PAGE_SIZE;
-
-  const isPriceMode =
-    instockOnly || !!priceBand || sortKey === 'price_asc' || sortKey === 'price_desc';
 
   // ── 0. Distinct themes for dropdown (RPC, fallback to curated list) ───────
   // When the theme list cannot be read, the theme counts as known and nothing is stored for it (the reads run directly).
@@ -202,8 +166,9 @@ export default async function SetsPage(props: Props) {
   const priceMap: Record<string, {
     price_inr: number; store_name: string; buy_url: string | null; in_stock: boolean; scraped_at: string;
   }> = {};
+  // A price past its bound (48 hours) counts as no price: the card, the sort and the price filter all agree (order 89, B4).
   for (const p of allPrices) {
-    if (!p.in_stock || p.price_inr == null) continue;
+    if (!p.in_stock || p.price_inr == null || !isWithinPriceBound(p.scraped_at)) continue;
     const ex = priceMap[p.set_id];
     if (!ex || p.price_inr < ex.price_inr) {
       priceMap[p.set_id] = {
@@ -214,58 +179,45 @@ export default async function SetsPage(props: Props) {
   }
 
   // ── 2. Resolve the page of sets ───────────────────────────────────────────
+  // One order for every sort (set-sort.ts): priced sets first, unpriced last. Everything here comes from shared copies:
+  // the set skeleton (hourly), the price list and the summaries (4 hours). No request reads the database for the order.
+  const order = await getSetsDefaultOrder();
+  const summaries = await getPriceSummaries(null, order.map((r) => r.set_number));
+
+  // The theme's own membership (its page's list), or the exact theme name when the theme is not a curated one.
+  // A theme outside the theme list has no sets, so nothing is listed for it.
+  let scoped = order;
+  if (themeFilter) {
+    if (!themeKnown) {
+      scoped = [];
+    } else {
+      const members = await themeMembership(themeFilter);
+      scoped = members ? order.filter((r) => members.has(r.set_number)) : order.filter((r) => r.theme === themeFilter);
+    }
+  }
+
+  const rows = scoped.map((r) => ({
+    set_number: r.set_number,
+    year: r.year,
+    pieces: r.pieces,
+    price: priceMap[r.set_number]?.price_inr ?? null,
+    discount: summaries.get(r.set_number)?.discount_pct ?? null,
+  }));
+
+  // Price range and "In stock only" narrow the list to priced sets. Otherwise no set is dropped (B3).
+  const filtered = rows.filter((r) =>
+    (!instockOnly || r.price != null) &&
+    (!priceBand || (r.price != null && r.price >= priceBand.min && r.price <= priceBand.max)),
+  );
+  const sorted = orderSets(filtered, sortKey);
+
+  const total = sorted.length;
+  const pageIds = sorted.slice(from, from + PAGE_SIZE).map((r) => r.set_number);
   let sets: any[] = [];
-  let total = 0;
-
-  if (isPriceMode) {
-    // Work from the price side: filter → sort → paginate IDs → fetch sets
-    let entries = Object.entries(priceMap);
-    if (instockOnly) entries = entries.filter(([, v]) => v.in_stock);
-    if (priceBand)   entries = entries.filter(
-      ([, v]) => v.price_inr >= priceBand.min && v.price_inr <= priceBand.max
-    );
-    if (sortKey === 'price_asc')  entries.sort((a, b) => a[1].price_inr - b[1].price_inr);
-    if (sortKey === 'price_desc') entries.sort((a, b) => b[1].price_inr - a[1].price_inr);
-
-    let allIds = entries.map(([id]) => id);
-
-    // Intersect with theme if active
-    if (themeFilter && allIds.length > 0) {
-      // A theme outside the theme list has no sets, so it is not read.
-      const themeNums = new Set<string>(themeKnown ? await (themesFailed ? fetchThemeSetNumbers(themeFilter) : loadThemeSetNumbers(themeFilter)) : []);
-      allIds = allIds.filter(id => themeNums.has(id));
-    }
-
-    total = allIds.length;
-    const pageIds = allIds.slice(from, from + PAGE_SIZE);
-
-    if (pageIds.length > 0) {
-      const data = await loadSetsByIds(pageIds);
-      const byNum = new Map((data ?? []).map((s: any) => [s.set_number, s]));
-      sets = pageIds.map(id => byNum.get(id)).filter(Boolean);
-    }
-
-  } else if (sortKey === 'newest') {
-    // Default order: sets with an in-stock price first (newest first within each group), so page 1 is not only
-    // unpriced sets. The order comes from the hourly cache; this request only slices it.
-    const order = await getSetsDefaultOrder();
-    const ids = orderSetsForDefault(order, (n) => !!priceMap[n], themeFilter);
-    total = ids.length;
-    const pageIds = ids.slice(from, from + PAGE_SIZE);
-    if (pageIds.length > 0) {
-      const data = await loadSetsByIds(pageIds);
-      const byNum = new Map((data ?? []).map((x: any) => [x.set_number, x]));
-      sets = pageIds.map((id) => byNum.get(id)).filter(Boolean);
-    }
-
-  } else {
-    // DB sort: pieces (or an unknown value) — Supabase handles ordering and pagination
-    // A theme outside the theme list has no sets, so it is not read. Sorted by pieces, or by year then set number.
-    const sortedPage = themeKnown
-      ? await (themesFailed ? fetchSetsSortedPage(themeFilter, sortKey === 'pieces', from) : loadSetsSortedPage(themeFilter, sortKey === 'pieces', from))
-      : { data: [], count: 0 };
-    sets  = sortedPage.data;
-    total = sortedPage.count;
+  if (pageIds.length > 0) {
+    const data = await loadSetsByIds(pageIds);
+    const byNum = new Map((data ?? []).map((s: any) => [s.set_number, s]));
+    sets = pageIds.map((id) => byNum.get(id)).filter(Boolean);
   }
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
@@ -281,8 +233,6 @@ export default async function SetsPage(props: Props) {
     searchParams.price || '',
     sortKey !== 'newest' ? sortKey : '',
   ].filter(Boolean).length;
-
-  const summaries = await getPriceSummaries(null, sets.map((x: any) => x.set_number));
 
   return (
     <div className="bg-white min-h-screen">
@@ -311,7 +261,8 @@ export default async function SetsPage(props: Props) {
       <div className="max-w-site mx-auto px-4 py-6">
 
         {/* ── Filter bar ── */}
-        <AutoSubmitForm action="/sets" className="bg-gray-50 border border-border rounded-xl p-4 mb-6">
+        {/* Keyed on the address: the boxes always show what the address says, also after Back and Forward (B7). */}
+        <AutoSubmitForm key={buildUrl(searchParams, {})} action="/sets" className="bg-gray-50 border border-border rounded-xl p-4 mb-6">
           <div className="flex flex-wrap gap-3 items-end">
 
             <div className="flex flex-col gap-1">
@@ -337,7 +288,7 @@ export default async function SetsPage(props: Props) {
                 defaultValue={sortKey}
                 className="border border-border rounded-lg px-3 py-2 text-sm bg-white font-body min-w-[170px]"
               >
-                {SORT_OPTIONS.map(o => (
+                {SETS_SORT_OPTIONS.map(o => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>
