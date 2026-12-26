@@ -1,5 +1,5 @@
 // The one set of sort words and the one ordering rule for every list of sets: /sets, /deals, /compare and the theme pages
-// (order 89, draft two, B2 and B3). Pure: the pages pass in rows that already carry their shared price and discount.
+//. Pure: the pages pass in rows that already carry their shared price and discount.
 //
 // Rule for every sort: a set with no price comes last. Sets with a price come first, in the chosen order; sets without one
 // follow, in newest order. "Biggest discount" has a middle group: a priced set with no discount sits after the discounted ones.

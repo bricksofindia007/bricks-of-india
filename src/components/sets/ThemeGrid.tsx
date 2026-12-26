@@ -7,7 +7,7 @@ import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 
 interface ThemeGridProps {
   slug: string;
-  /** The theme's name. With it, the price and stock boxes open /sets with this theme filled in (order 89, B5). */
+  /** The theme's name. With it, the price and stock boxes open /sets with this theme filled in. */
   themeName?: string;
   /** The sets on this page, already sorted and sliced. */
   sets: any[];

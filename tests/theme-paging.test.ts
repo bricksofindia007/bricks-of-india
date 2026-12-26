@@ -105,7 +105,7 @@ describe('the sort rules, as the grid had them', () => {
   it('price high to low: sets with no price last too', () => {
     expect(sortThemeRows(data, 'price-desc', priceOf).map((r) => r.set_number)).toEqual(['x', 'z', 'y']);
   });
-  it('newest and oldest first by year; a set with no price still comes last (order 89, B3)', () => {
+  it('newest and oldest first by year; a set with no price still comes last', () => {
     expect(sortThemeRows(data, 'year-desc', priceOf).map((r) => r.set_number)).toEqual(['z', 'x', 'y']);
     expect(sortThemeRows(data, 'year-asc', priceOf).map((r) => r.set_number)).toEqual(['x', 'z', 'y']);
   });
@@ -132,7 +132,7 @@ describe('Most Pieces: sets.pieces, most first, sets with no count last (as /set
     ];
     expect(sortThemeRows(rows, 'pieces-desc', () => null).map((r) => r.set_number)).toEqual(['c', 'd', 'a', 'b']);
   });
-  it('equal counts: newest first, the shared tie-break (order 89)', () => {
+  it('equal counts: newest first, the shared tie-break', () => {
     const rows = [{ set_number: 'x', year: 2020, pieces: 50 }, { set_number: 'y', year: 2021, pieces: 50 }];
     expect(sortThemeRows(rows, 'pieces-desc', () => null).map((r) => r.set_number)).toEqual(['y', 'x']);
   });

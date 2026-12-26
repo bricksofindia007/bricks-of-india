@@ -20,7 +20,7 @@ const EXCEPTIONS: Record<string, { count: number; why: string; rows: number }> =
   'src/app/minifig-hq/page.tsx|cmf_figures': { count: 1, why: 'the whole figure list in one read; under 1,000 rows', rows: ROWS.cmf_figures },
   'src/app/lab/price-drops/page.tsx|sets': { count: 1, why: 'in a loop of 150 set numbers', rows: ROWS.sets },
   'src/app/lab/retiring-soon/page.tsx|sets': { count: 1, why: 'the whole retiring list in one read; under 1,000 rows', rows: 340 },
-  'src/app/sets/page.tsx|sets': { count: 1, why: 'one page of 48 set numbers (ids); the order comes from the shared skeleton, not a read (order 89, B5)', rows: ROWS.sets },
+  'src/app/sets/page.tsx|sets': { count: 1, why: 'one page of 48 set numbers (ids); the order comes from the shared skeleton, not a read', rows: ROWS.sets },
   'src/app/sets/[slug]/page.tsx|sets': { count: 2, why: 'at most 4 candidate numbers from one address', rows: ROWS.sets },
   'src/lib/brickmas-bash.ts|sets': { count: 1, why: 'in a loop of 150 set numbers', rows: ROWS.sets },
   'src/lib/gate14-facts.ts|sets': { count: 1, why: 'a write (update), not a read', rows: ROWS.sets },

@@ -31,7 +31,7 @@ export function bestPriceFor(
   const wanted = new Set(setNumbers);
   const bestPrice: Record<string, number> = {};
   for (const p of keepEnabled(priceRows.filter((r) => wanted.has(r.set_id)), enabled)) {
-    // A price past its 48-hour bound counts as no price (order 89, B4), as on /sets.
+    // A price past its 48-hour bound counts as no price, as on /sets.
     if (!p.in_stock || !p.price_inr || !isWithinPriceBound(p.scraped_at)) continue;
     const cur = bestPrice[p.set_id];
     if (cur === undefined || p.price_inr < cur) bestPrice[p.set_id] = p.price_inr;

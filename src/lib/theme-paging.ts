@@ -5,7 +5,7 @@ import { orderSets, SET_SORT_LABELS, type SetSort } from './set-sort';
 
 export const THEME_PAGE_SIZE = 48;
 
-// The same words as /sets, with "Oldest first" added (order 89, B2). The path values stay as they were, so old addresses work;
+// The same words as /sets, with "Oldest first" added. The path values stay as they were, so old addresses work;
 // "discount" is the new one. The labels come from set-sort.ts, so every page says the same thing.
 export const THEME_SORT_OPTIONS = [
   { value: 'discount', label: SET_SORT_LABELS.discount },
@@ -70,7 +70,7 @@ const THEME_TO_SET_SORT: Record<ThemeSort, SetSort> = {
 };
 
 /**
- * Sort the merged list by the shared rule (set-sort.ts): a set with no price comes last on every sort (order 89, B3).
+ * Sort the merged list by the shared rule (set-sort.ts): a set with no price comes last on every sort.
  * `bestPriceOf` is each set's shared price, `discountOf` its shared discount. Equal keys keep the shared tiebreak.
  */
 export function sortThemeRows<T extends IndexRow>(

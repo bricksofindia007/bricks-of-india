@@ -39,7 +39,7 @@ const SETS_SORT_OPTIONS: { value: SetSort; label: string }[] = SET_SORT_VALUES.m
 
 // The skeleton of every set: number, year, theme and pieces, newest first. Read in pages of 1,000 and cached hourly
 // (the same clock as the price read), so a page view does not scan the table. The copy's name changed when pieces joined
-// it (order 89, B5): the old copy has no pieces, so it is not read.
+// it: the old copy has no pieces, so it is not read.
 // CF-28: the skeleton is also one shared KV copy, refreshed every 6 h (kv-list-cache.ts). The in-memory copy above it
 // stays as the second layer.
 const getSetsDefaultOrder = storedCache(
@@ -114,7 +114,7 @@ const loadSetsByIds = storedCache(async (ids: string[]) => {
 }, ['sets_by_ids'], { revalidate: ARTICLE_COPY_SECONDS }); // set rows hold no price: 24 h
 
 // The set numbers a theme page lists (its own membership: the name match plus the mapped subthemes). Read from the cached
-// theme index, so /sets with a theme shows the same sets as that theme's page (order 89, B5). A theme outside the curated
+// theme index, so /sets with a theme shows the same sets as that theme's page. A theme outside the curated
 // list has no theme page, so the caller falls back to the exact theme name on the skeleton.
 async function themeMembership(theme: string): Promise<Set<string> | null> {
   const curated = CURATED_THEMES.find((t) => t.name === theme);
@@ -166,7 +166,7 @@ export default async function SetsPage(props: Props) {
   const priceMap: Record<string, {
     price_inr: number; store_name: string; buy_url: string | null; in_stock: boolean; scraped_at: string;
   }> = {};
-  // A price past its bound (48 hours) counts as no price: the card, the sort and the price filter all agree (order 89, B4).
+  // A price past its bound (48 hours) counts as no price: the card, the sort and the price filter all agree.
   for (const p of allPrices) {
     if (!p.in_stock || p.price_inr == null || !isWithinPriceBound(p.scraped_at)) continue;
     const ex = priceMap[p.set_id];

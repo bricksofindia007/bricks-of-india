@@ -1,4 +1,4 @@
-// The shared sort rule for every list of sets (order 89, draft two, B2 to B4 and B8). Pure: rows carry their shared price and discount.
+// The shared sort rule for every list of sets. Pure: rows carry their shared price and discount.
 import { describe, it, expect } from 'vitest';
 import { orderSets, parseSetSort, SET_SORT_LABELS, SET_SORT_VALUES, type SortableSet, type SetSort } from '../src/lib/set-sort';
 import { THEME_SORT_OPTIONS, sortThemeRows, parseThemeSort } from '../src/lib/theme-paging';

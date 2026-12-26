@@ -22,7 +22,7 @@ function oldBestPrice(all: Row[], setNumbers: string[], enabled: Set<string>): R
 }
 
 // Deterministic fixture: 260 sets, three stores (one switched off), some out of stock, some with no price.
-// Every price was scraped an hour ago, so each one is inside the 48-hour bound (order 89, B4).
+// Every price was scraped an hour ago, so each one is inside the 48-hour bound.
 const FRESH = new Date(Date.now() - 3600 * 1000).toISOString();
 const stores = ['mybrickhouse', 'toycra', 'off-store'];
 const enabled = new Set(['mybrickhouse', 'toycra']);

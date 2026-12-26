@@ -96,8 +96,7 @@ export function isPriceFresh(scrapedAt: string | null | undefined, now = Date.no
 }
 
 /**
- * Within the 48-hour bound on a shown price (PRICE_BOUND_HOURS). A price past it counts as no price on the lists and sorts (order 89,
- * draft two, B4). Unknown age is not within the bound.
+ * Within the 48-hour bound on a shown price (PRICE_BOUND_HOURS). A price past it counts as no price on the lists and sorts. Unknown age is not within the bound.
  */
 export function isWithinPriceBound(scrapedAt: string | null | undefined, now = Date.now()): boolean {
   const h = priceAgeHours(scrapedAt, now);

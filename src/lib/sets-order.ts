@@ -4,7 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { mapWithConcurrency } from './concurrency';
 
-/** One set's skeleton: no price in it. pieces is here so Most pieces can sort the whole list (order 89, B5). */
+/** One set's skeleton: no price in it. pieces is here so Most pieces can sort the whole list. */
 export type SetOrderRow = { set_number: string; year: number | null; theme: string | null; pieces: number | null };
 
 export const SETS_ORDER_PAGE_SIZE = 1000;
