@@ -15,7 +15,7 @@ runs:
         BOI_JOBS_READ_TOKEN: ${{ inputs.token }}
       run: |
         set -euo pipefail
-        BOI_FETCH_OUT="$RUNNER_TEMP/boi-jobs-judge" bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch cdf0b3b371ad9f3c4c30289299f4abd26cf63f94 prompts/coherence-judge.txt prompts/banned-patterns.json prompts/quiet-panic-banned-patterns.json prompts/g19-rule.txt
+        BOI_FETCH_OUT="$RUNNER_TEMP/boi-jobs-judge" bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch aa28c193a26b0d0c3992bbacdf24efec21a2cf45 prompts/coherence-judge.txt prompts/banned-patterns.json prompts/quiet-panic-banned-patterns.json prompts/g19-rule.txt
         D="$RUNNER_TEMP/boi-jobs-judge/prompts"
         echo "BOI_PROVE_JUDGE_DIR=$RUNNER_TEMP/boi-jobs-judge" >> "$GITHUB_ENV"
         echo "BOI_COHERENCE_JUDGE_PATH=$D/coherence-judge.txt" >> "$GITHUB_ENV"
