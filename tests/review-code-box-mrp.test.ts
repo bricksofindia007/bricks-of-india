@@ -1,5 +1,5 @@
-// The code box decides on the same MRP on the review page and the set page (order 89, amendment 8, 1),
-// and the review question takes the year of today (amendment 8, 2).
+// The code box decides on the same MRP on the review page and the set page.
+// The review question takes the year of today.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { codeBoxShows } from '../src/lib/abhinav12';
