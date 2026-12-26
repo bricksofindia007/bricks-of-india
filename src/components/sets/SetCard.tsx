@@ -74,8 +74,8 @@ export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
         </div>
 
         {/* Price */}
-        <div className="flex items-center justify-between gap-2">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+          <div className="min-w-0 max-w-full">
             {shownPrice ? (
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -102,7 +102,7 @@ export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
             )}
 
           </div>
-          <span className="text-xs font-bold text-primary group-hover:underline shrink-0">Compare →</span>
+          <span className="text-xs font-bold text-primary group-hover:underline shrink-0 whitespace-nowrap">Compare →</span>
         </div>
       </div>
     </TrackedNextLink>

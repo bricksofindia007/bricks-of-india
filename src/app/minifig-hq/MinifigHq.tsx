@@ -195,7 +195,7 @@ export function MinifigHq({ seriesList, storeLabels }: { seriesList: SeriesData[
 
       {/* Footer note */}
       <p style={{ fontSize: '0.875rem', color: '#CBD5E0', marginTop: 32, textAlign: 'center' }}>
-        Showing CMF series 2010–2026 · All 29 series · Click any figure to enlarge
+        Showing CMF series 2010–2026 · All {seriesList.length} series · Click any figure to enlarge
       </p>
 
       {lightboxFigure && (
