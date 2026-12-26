@@ -33,5 +33,8 @@ jobs:
       - name: Review/aggregateRating schema integrity check (full, production)
         run: npx tsx scripts/check-review-schema-integrity.ts
 
+      - name: Figure coverage report line (prints only; never fails the run)
+        run: node scripts/check-cmf-coverage.mjs
+
       - name: Set-mention link integrity check (full, production)
         run: npx tsx scripts/check-set-mention-links.ts
