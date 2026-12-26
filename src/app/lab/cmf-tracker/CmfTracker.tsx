@@ -71,7 +71,7 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
                   borderColor: active ? '#F7A800' : '#e5e7eb',
                   background: active ? '#F7A800' : '#fff',
                   color: active ? '#fff' : '#374151',
-                  fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer',
+                  fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer',
                   whiteSpace: 'nowrap', transition: 'all 0.15s',
                 }}
               >
@@ -90,10 +90,10 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
         {/* Title row */}
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.2rem', color: 'var(--boi-text)' }}>
+            <div style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.25rem', color: 'var(--boi-text)' }}>
               {series.theme}
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#9AA5B4', marginTop: 2 }}>
+            <div style={{ fontSize: '0.875rem', color: '#9AA5B4', marginTop: 2 }}>
               {series.year} · {total} figures
             </div>
           </div>
@@ -102,7 +102,7 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
               type="button"
               onClick={reset}
               style={{
-                fontSize: '0.72rem', color: '#9AA5B4', background: 'none',
+                fontSize: '0.875rem', color: '#9AA5B4', background: 'none',
                 border: 'none', cursor: 'pointer', textDecoration: 'underline', padding: 0,
               }}
             >
@@ -114,10 +114,10 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
         {/* Progress bar */}
         <div style={{ marginTop: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: complete ? '#16a34a' : 'var(--boi-text)' }}>
+            <span style={{ fontSize: '0.875rem', fontWeight: 700, color: complete ? '#16a34a' : 'var(--boi-text)' }}>
               {complete ? `Complete set! All ${total} collected` : `${count} of ${total} collected`}
             </span>
-            <span style={{ fontSize: '0.75rem', color: '#9AA5B4' }}>{pct}%</span>
+            <span style={{ fontSize: '0.875rem', color: '#9AA5B4' }}>{pct}%</span>
           </div>
           <div style={{ height: 8, background: '#e5e7eb', borderRadius: 4, overflow: 'hidden' }}>
             <div style={{
@@ -130,7 +130,7 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
         </div>
 
         {/* Store price */}
-        <div style={{ marginTop: 14, fontSize: '0.8rem' }}>
+        <div style={{ marginTop: 14, fontSize: '0.875rem' }}>
           {cheapest ? (
             <span>
               <span style={{ color: '#374151' }}>
@@ -183,7 +183,7 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
                   background: '#F7A800',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                  <span style={{ color: '#fff', fontSize: '0.6rem', fontWeight: 900, lineHeight: 1 }}>✓</span>
+                  <span style={{ color: '#fff', fontSize: '0.875rem', fontWeight: 900, lineHeight: 1 }}>✓</span>
                 </div>
               )}
 
@@ -191,14 +191,14 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
               <div style={{ width: 52, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 {visitorPictureSrcs([fig.image_url])[0]
                   ? <img src={visitorPictureSrcs([fig.image_url])[0]!} alt={fig.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
-                  : <span style={{ fontSize: '1.8rem', lineHeight: 1 }}>🧍</span>}
+                  : <span style={{ fontSize: '1.75rem', lineHeight: 1 }}>🧍</span>}
               </div>
 
               {/* Name + number */}
-              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--boi-text)', lineHeight: 1.3 }}>
+              <div style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--boi-text)', lineHeight: 1.3 }}>
                 {fig.name}
               </div>
-              <div style={{ fontSize: '0.6rem', color: '#9AA5B4' }}>#{fig.set_number}</div>
+              <div style={{ fontSize: '0.875rem', color: '#9AA5B4' }}>#{fig.set_number}</div>
             </button>
           );
           // Flag off: the cell is unchanged. Flag on: the save heart sits beside it, saved by figure id.
@@ -213,7 +213,7 @@ export function CmfTracker({ seriesList, storeLabels }: { seriesList: SeriesData
       </div>
 
       {/* Footer note */}
-      <p style={{ fontSize: '0.72rem', color: '#CBD5E0', marginTop: 32, textAlign: 'center' }}>
+      <p style={{ fontSize: '0.875rem', color: '#CBD5E0', marginTop: 32, textAlign: 'center' }}>
         Showing CMF series 2010–2026 · All 29 series · Progress resets on refresh
       </p>
     </div>

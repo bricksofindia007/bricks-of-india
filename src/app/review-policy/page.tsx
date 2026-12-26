@@ -54,7 +54,7 @@ export default function ReviewPolicyPage() {
   if (!FEATURE_FLAGS.reviewPolicyPage) notFound();
   return (
     <div className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="font-heading text-dark text-4xl mb-6">Review policy</h1>
+      <h1 className="font-heading text-dark text-5xl mb-6">Review policy</h1>
       {SECTIONS.map((s) => (
         <section key={s.id} id={s.id} className="mb-8">
           <h2 className="font-heading text-dark text-2xl mb-2">{s.heading}</h2>

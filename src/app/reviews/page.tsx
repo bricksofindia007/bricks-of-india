@@ -43,7 +43,7 @@ export default async function ReviewsPage() {
       <div className="py-12 px-4" style={{ background: "var(--boi-sky)" }}>
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-6xl mb-2" style={{ color: "var(--boi-navy)" }}>LEGO REVIEWS</h1>
+            <h1 className="font-heading text-6xl mb-2" style={{ color: "var(--boi-navy)" }}>LEGO reviews</h1>
             <p className="font-body text-lg" style={{ color: "var(--boi-navy)", opacity: 0.75 }}>
               Honest. Opinionated. Wallet-aware. We tell you exactly what&apos;s worth buying in India — and what isn&apos;t.
               No corporate speak. No fence-sitting. On that note, let&apos;s begin.
@@ -57,7 +57,7 @@ export default async function ReviewsPage() {
         {!reviews || reviews.length === 0 ? (
           <div className="text-center py-20">
             <Image src={MASCOTS.blue.phone} alt="Coming soon" width={150} height={150} className="mx-auto mb-4 object-contain" />
-            <h2 className="font-heading text-dark text-3xl mb-2">REVIEWS LOADING</h2>
+            <h2 className="font-heading text-dark text-3xl mb-2">Reviews loading</h2>
             <p className="text-gray-400 font-body">We&apos;re building sets as fast as our wallets allow. Reviews coming soon.</p>
           </div>
         ) : (

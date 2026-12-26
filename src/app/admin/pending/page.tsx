@@ -51,15 +51,15 @@ function LoginPage() {
   return (
     <div style={{ minHeight: '100vh', background: '#0F2D6B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ background: '#fff', borderRadius: 12, padding: '40px 36px', width: '100%', maxWidth: 360, boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }}>
-        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontSize: 24, fontWeight: 700, color: '#0F2D6B', marginBottom: 4 }}>BOI Admin</h1>
-        <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 24 }}>Pending Drafts</p>
+        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontSize: '1.5rem', fontWeight: 700, color: '#0F2D6B', marginBottom: 4 }}>BOI Admin</h1>
+        <p style={{ fontSize: '0.875rem', color: '#6B7280', marginBottom: 24 }}>Pending Drafts</p>
         <form action={login}>
           <TurnstileWidget />
           <input
             type="password" name="password" placeholder="Admin password" required autoFocus
-            style={{ width: '100%', padding: '10px 12px', border: '2px solid #E4E7EB', borderRadius: 8, fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box', marginBottom: 12, outline: 'none' }}
+            style={{ width: '100%', padding: '10px 12px', border: '2px solid #E4E7EB', borderRadius: 8, fontSize: '0.875rem', fontFamily: 'inherit', boxSizing: 'border-box', marginBottom: 12, outline: 'none' }}
           />
-          <button type="submit" style={{ width: '100%', padding: '10px 12px', background: '#0F2D6B', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 700, fontFamily: 'var(--font-fredoka)', cursor: 'pointer' }}>
+          <button type="submit" style={{ width: '100%', padding: '10px 12px', background: '#0F2D6B', color: '#fff', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, fontFamily: 'var(--font-fredoka)', cursor: 'pointer' }}>
             Enter →
           </button>
         </form>
@@ -75,7 +75,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
     <Link
       href={href}
       style={{
-        display: 'inline-block', padding: '4px 12px', borderRadius: 16, fontSize: 12,
+        display: 'inline-block', padding: '4px 12px', borderRadius: 16, fontSize: '0.875rem',
         fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap',
         background: active ? '#0F2D6B' : '#fff',
         color: active ? '#fff' : '#374151',
@@ -99,7 +99,7 @@ const FORMAT_COLOUR: Record<string, { bg: string; color: string }> = {
 function FormatBadge({ format }: { format: string | null }) {
   const style = FORMAT_COLOUR[format ?? ''] ?? { bg: '#F3F4F6', color: '#4B5563' };
   return (
-    <span style={{ ...style, display: 'inline-block', padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+    <span style={{ ...style, display: 'inline-block', padding: '2px 8px', borderRadius: 12, fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
       {format ?? 'unknown'}
     </span>
   );
@@ -113,7 +113,7 @@ function ProviderBadge({ provider }: { provider: string | null }) {
     ? { bg: '#DCFCE7', color: '#166534' }
     : { bg: '#FEF3C7', color: '#92400E' };
   return (
-    <span style={{ background: style.bg, color: style.color, display: 'inline-block', padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 700, letterSpacing: '0.04em' }}>
+    <span style={{ background: style.bg, color: style.color, display: 'inline-block', padding: '2px 8px', borderRadius: 12, fontSize: '0.875rem', fontWeight: 700, letterSpacing: '0.04em' }}>
       {provider.toUpperCase()}
     </span>
   );
@@ -137,42 +137,42 @@ function DraftCard({ draft, filters, redirectTo }: { draft: any; filters: Filter
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
             <FormatBadge format={draft.draft_format} />
-            <span style={{ fontSize: 11, color: '#9CA3AF', background: '#F3F4F6', padding: '1px 6px', borderRadius: 8 }}>{domain}</span>
-            {pubDate && <span style={{ fontSize: 12, color: '#9CA3AF' }}>{pubDate}</span>}
+            <span style={{ fontSize: '0.875rem', color: '#9CA3AF', background: '#F3F4F6', padding: '1px 6px', borderRadius: 8 }}>{domain}</span>
+            {pubDate && <span style={{ fontSize: '0.875rem', color: '#9CA3AF' }}>{pubDate}</span>}
             {draft.status !== 'draft' && (
-              <span style={{ fontSize: 11, fontWeight: 700, padding: '1px 8px', borderRadius: 12, background: draft.status === 'approved' ? '#DCFCE7' : '#FEE2E2', color: draft.status === 'approved' ? '#166534' : '#991B1B', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '0.875rem', fontWeight: 700, padding: '1px 8px', borderRadius: 12, background: draft.status === 'approved' ? '#DCFCE7' : '#FEE2E2', color: draft.status === 'approved' ? '#166534' : '#991B1B', textTransform: 'uppercase' }}>
                 {draft.status}
               </span>
             )}
             {awaitingGeneration && (
-              <span style={{ fontSize: 11, fontWeight: 700, padding: '1px 8px', borderRadius: 12, background: '#FEF9C3', color: '#854D0E', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '0.875rem', fontWeight: 700, padding: '1px 8px', borderRadius: 12, background: '#FEF9C3', color: '#854D0E', textTransform: 'uppercase' }}>
                 Awaiting Generation
               </span>
             )}
             <ProviderBadge provider={draft.provider} />
             {draft.requires_manual_approval && (
-              <span style={{ fontSize: 11, fontWeight: 700, padding: '1px 8px', borderRadius: 12, background: '#FEF3C7', color: '#92400E', textTransform: 'uppercase', border: '1px solid #F59E0B' }}>
+              <span style={{ fontSize: '0.875rem', fontWeight: 700, padding: '1px 8px', borderRadius: 12, background: '#FEF3C7', color: '#92400E', textTransform: 'uppercase', border: '1px solid #F59E0B' }}>
                 Manual Review Required
               </span>
             )}
           </div>
-          <h2 style={{ fontSize: 16, fontWeight: 700, color: '#1F2937', margin: 0, lineHeight: 1.4 }}>{title}</h2>
+          <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#1F2937', margin: 0, lineHeight: 1.4 }}>{title}</h2>
         </div>
       </div>
 
       <a href={draft.source_url} target="_blank" rel="noopener noreferrer"
-        style={{ fontSize: 12, color: '#006CB7', wordBreak: 'break-all', display: 'block', marginBottom: 10 }}>
+        style={{ fontSize: '0.875rem', color: '#006CB7', wordBreak: 'break-all', display: 'block', marginBottom: 10 }}>
         {draft.source_url}
       </a>
 
       {awaitingGeneration ? (
-        <p style={{ fontSize: 13, color: '#92400E', margin: '0 0 16px', background: '#FFFBEB', padding: '10px 12px', borderRadius: 8, borderLeft: '3px solid #FCD34D' }}>
+        <p style={{ fontSize: '0.875rem', color: '#92400E', margin: '0 0 16px', background: '#FFFBEB', padding: '10px 12px', borderRadius: 8, borderLeft: '3px solid #FCD34D' }}>
           Body not yet generated — run RADAR-04 (generate-drafts.js) or wait for the next nightly cron tick.
         </p>
       ) : draft.draft_body ? (
         <DraftBodyExpander body={draft.draft_body} />
       ) : preview ? (
-        <p style={{ fontSize: 13, color: '#4B5563', lineHeight: 1.6, margin: '0 0 16px', background: '#F9FAFB', padding: '10px 12px', borderRadius: 8, borderLeft: '3px solid #E4E7EB' }}>
+        <p style={{ fontSize: '0.875rem', color: '#4B5563', lineHeight: 1.6, margin: '0 0 16px', background: '#F9FAFB', padding: '10px 12px', borderRadius: 8, borderLeft: '3px solid #E4E7EB' }}>
           {preview}{preview.length >= 300 && ' …'}
         </p>
       ) : null}
@@ -184,7 +184,7 @@ function DraftCard({ draft, filters, redirectTo }: { draft: any; filters: Filter
 <CsrfField action="approveDraft" />
             <input type="hidden" name="id" value={draft.id} />
             <input type="hidden" name="redirectTo" value={redirectTo} />
-            <button type="submit" style={{ padding: '7px 18px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+            <button type="submit" style={{ padding: '7px 18px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
               ✓ Approve signal
             </button>
           </form>
@@ -192,7 +192,7 @@ function DraftCard({ draft, filters, redirectTo }: { draft: any; filters: Filter
 <CsrfField action="rejectDraft" />
             <input type="hidden" name="id" value={draft.id} />
             <input type="hidden" name="redirectTo" value={redirectTo} />
-            <button type="submit" style={{ padding: '7px 18px', background: '#fff', color: '#DC2626', border: '2px solid #DC2626', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+            <button type="submit" style={{ padding: '7px 18px', background: '#fff', color: '#DC2626', border: '2px solid #DC2626', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
               ✗ Reject
             </button>
           </form>
@@ -206,7 +206,7 @@ function DraftCard({ draft, filters, redirectTo }: { draft: any; filters: Filter
 <CsrfField action="approveDraft" />
             <input type="hidden" name="id" value={draft.id} />
             <input type="hidden" name="redirectTo" value={redirectTo} />
-            <button type="submit" style={{ padding: '7px 18px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+            <button type="submit" style={{ padding: '7px 18px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
               ✓ Approve article
             </button>
           </form>
@@ -214,7 +214,7 @@ function DraftCard({ draft, filters, redirectTo }: { draft: any; filters: Filter
 <CsrfField action="rejectDraft" />
             <input type="hidden" name="id" value={draft.id} />
             <input type="hidden" name="redirectTo" value={redirectTo} />
-            <button type="submit" style={{ padding: '7px 18px', background: '#fff', color: '#DC2626', border: '2px solid #DC2626', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+            <button type="submit" style={{ padding: '7px 18px', background: '#fff', color: '#DC2626', border: '2px solid #DC2626', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
               ✗ Reject
             </button>
           </form>
@@ -227,7 +227,7 @@ function DraftCard({ draft, filters, redirectTo }: { draft: any; filters: Filter
 <CsrfField action="generateArticle" />
           <input type="hidden" name="id" value={draft.id} />
           <input type="hidden" name="redirectTo" value={redirectTo} />
-          <button type="submit" style={{ padding: '7px 18px', background: '#F7A800', color: '#0F2D6B', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button type="submit" style={{ padding: '7px 18px', background: '#F7A800', color: '#0F2D6B', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
             ✦ Generate Article
           </button>
         </form>
@@ -239,7 +239,7 @@ function DraftCard({ draft, filters, redirectTo }: { draft: any; filters: Filter
 <CsrfField action="publishDraft" />
           <input type="hidden" name="id" value={draft.id} />
           <input type="hidden" name="redirectTo" value={redirectTo} />
-          <button type="submit" style={{ padding: '7px 18px', background: '#006CB7', color: '#fff', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button type="submit" style={{ padding: '7px 18px', background: '#006CB7', color: '#fff', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
             ↑ Publish
           </button>
         </form>
@@ -305,9 +305,9 @@ export default async function AdminPendingPage(props: Props) {
       {/* Header */}
       <div style={{ background: '#0F2D6B', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <span style={{ fontFamily: 'var(--font-fredoka)', fontSize: 20, fontWeight: 700, color: '#F7A800' }}>BOI Admin</span>
-          <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginLeft: 12 }}>Pending Drafts</span>
-          <Link href="/admin/pending/newsletter" style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginLeft: 16 }}>Newsletter →</Link>
+          <span style={{ fontFamily: 'var(--font-fredoka)', fontSize: '1.25rem', fontWeight: 700, color: '#F7A800' }}>BOI Admin</span>
+          <span style={{ fontSize: '0.875rem', color: 'rgba(255,255,255,0.6)', marginLeft: 12 }}>Pending Drafts</span>
+          <Link href="/admin/pending/newsletter" style={{ fontSize: '0.875rem', color: 'rgba(255,255,255,0.6)', marginLeft: 16 }}>Newsletter →</Link>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <LogoutEverywhereButton>
@@ -315,7 +315,7 @@ export default async function AdminPendingPage(props: Props) {
           </LogoutEverywhereButton>
           <form action={logout} style={{ margin: 0 }}>
             <CsrfField action="logout" />
-            <button type="submit" style={{ padding: '6px 14px', background: 'transparent', color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
+            <button type="submit" style={{ padding: '6px 14px', background: 'transparent', color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, fontSize: '0.875rem', cursor: 'pointer', fontFamily: 'inherit' }}>
               Log out
             </button>
           </form>
@@ -327,8 +327,8 @@ export default async function AdminPendingPage(props: Props) {
         {/* ── Generation error banner ── */}
         {genError && (
           <div style={{ background: '#FEE2E2', border: '2px solid #DC2626', borderRadius: 10, padding: '14px 18px', marginBottom: 16 }}>
-            <p style={{ margin: 0, fontWeight: 700, color: '#991B1B', fontSize: 13 }}>Generation failed:</p>
-            <pre style={{ margin: '6px 0 0', color: '#7F1D1D', fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontFamily: 'monospace' }}>{genError}</pre>
+            <p style={{ margin: 0, fontWeight: 700, color: '#991B1B', fontSize: '0.875rem' }}>Generation failed:</p>
+            <pre style={{ margin: '6px 0 0', color: '#7F1D1D', fontSize: '0.875rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontFamily: 'monospace' }}>{genError}</pre>
           </div>
         )}
 
@@ -337,7 +337,7 @@ export default async function AdminPendingPage(props: Props) {
 
           {/* Status */}
           <div style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Status</div>
+            <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Status</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {['draft', 'approved', 'rejected'].map(s => (
                 <Chip key={s} href={buildUrl(filters, { status: s, format: formatFilter || undefined, domain: domainFilter || undefined })} active={statusFilter === s}>
@@ -349,7 +349,7 @@ export default async function AdminPendingPage(props: Props) {
 
           {/* Format */}
           <div style={{ marginBottom: domains.length > 0 ? 10 : 0 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Format</div>
+            <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Format</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               <Chip href={buildUrl(filters, { format: undefined })} active={!formatFilter}>All</Chip>
               {['news', 'review', 'opinion'].map(f => (
@@ -363,7 +363,7 @@ export default async function AdminPendingPage(props: Props) {
           {/* Domain */}
           {domains.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Source</div>
+              <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Source</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 <Chip href={buildUrl(filters, { domain: undefined })} active={!domainFilter}>All</Chip>
                 {domains.map(d => (
@@ -386,13 +386,13 @@ export default async function AdminPendingPage(props: Props) {
             : 0;
           return (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-              <p style={{ fontSize: 14, color: '#6B7280', margin: 0 }}>
+              <p style={{ fontSize: '0.875rem', color: '#6B7280', margin: 0 }}>
                 {error ? `Error: ${error.message}` : `${draftsToShow.length} ${statusFilter} draft${draftsToShow.length !== 1 ? 's' : ''}`}
                 {awaitingCount > 0 && (
-                  <span style={{ marginLeft: 8, fontSize: 12, color: '#92400E' }}>({awaitingCount} awaiting generation)</span>
+                  <span style={{ marginLeft: 8, fontSize: '0.875rem', color: '#92400E' }}>({awaitingCount} awaiting generation)</span>
                 )}
                 {readyCount > 0 && (
-                  <span style={{ marginLeft: 8, fontSize: 12, color: '#16A34A' }}>({readyCount} ready to publish)</span>
+                  <span style={{ marginLeft: 8, fontSize: '0.875rem', color: '#16A34A' }}>({readyCount} ready to publish)</span>
                 )}
               </p>
               {statusFilter === 'draft' && draftsToShow.length > 0 && (
@@ -401,7 +401,7 @@ export default async function AdminPendingPage(props: Props) {
                   {formatFilter && <input type="hidden" name="format" value={formatFilter} />}
                   {domainFilter && <input type="hidden" name="domain" value={domainFilter} />}
                   <input type="hidden" name="redirectTo" value={redirectTo} />
-                  <button type="submit" style={{ padding: '7px 16px', background: '#0F2D6B', color: '#fff', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  <button type="submit" style={{ padding: '7px 16px', background: '#0F2D6B', color: '#fff', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                     ✓ Approve all {draftsToShow.length}
                   </button>
                 </form>
@@ -418,7 +418,7 @@ export default async function AdminPendingPage(props: Props) {
 
         {/* ── Draft list ── */}
         {draftsToShow.length === 0 && !error ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: '#9CA3AF', fontSize: 14 }}>
+          <div style={{ textAlign: 'center', padding: '60px 0', color: '#9CA3AF', fontSize: '0.875rem' }}>
             {statusFilter === 'draft' ? 'No drafts pending. Check back after the next radar run.' : `No ${statusFilter} drafts.`}
           </div>
         ) : (
