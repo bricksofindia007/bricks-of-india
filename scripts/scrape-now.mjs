@@ -305,9 +305,14 @@ async function main() {
         if (data.length < 1000) break;
       }
       const policy = await checkPolicy(baseline.policy);
+      // The share rule compares with the last run that WROTE (its own feed counts). No record = approved baseline.
+      const { data: lastWrittenRow, error: lastWrittenErr } = await supabase.from('store_scrape_written')
+        .select('products, available_products').eq('store_id', store.id).maybeSingle();
+      const lastWritten = lastWrittenErr ? null : lastWrittenRow;
+      if (lastWrittenErr) console.warn(`  [last-written] could not read: ${lastWrittenErr.message} (using the approved baseline)`);
       const plan = storedErr
         ? { write: false, held: true, reasons: [`could not read stored rows: ${storedErr.message}`], metrics: {} }
-        : planStoreWrite({ baseline, stats, rows: storePricesRows, storedRows, policy, approval });
+        : planStoreWrite({ baseline, stats, rows: storePricesRows, storedRows, policy, approval, lastWritten });
       const { tags, ...counts } = stats;
       console.log(`  Feed: ${pages.map((p) => `${p.finalUrl} ${p.status}${p.redirected ? ' (redirected)' : ''}`).join(' | ')}`);
       console.log(`  Feed facts: products ${counts.products}, variants ${counts.variants}, available products ${counts.available_products}, available variants ${counts.available_variants}/${counts.variants}, compare_at ${JSON.stringify(counts.compare_at)}, sale-tagged products ${counts.sale_tagged_products}, payload sha256 ${payloadSha}`);
@@ -356,6 +361,14 @@ async function main() {
         console.error(`  ${upsertErrors} batch(es) failed — store_prices may be incomplete for ${store.name}`);
       } else {
         console.log(`  Upserted ${upsertedCount} rows to store_prices`);
+        // This run WROTE: keep its feed counts as the reference for the next run's share rule.
+        if (baseline) {
+          const writtenStats = feedStats(allProducts);
+          const { error: recErr } = await supabase.from('store_scrape_written').upsert({
+            store_id: store.id, products: writtenStats.products, available_products: writtenStats.available_products, written_at: now,
+          }, { onConflict: 'store_id' });
+          if (recErr) console.error(`  Could not record the written counts: ${recErr.message} (next run uses the approved baseline)`);
+        }
       }
     }
 
