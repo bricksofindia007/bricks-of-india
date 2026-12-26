@@ -18,7 +18,7 @@ function Player({ video, onClose }: { video: Video; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 px-4" role="dialog" aria-modal="true" aria-label={video.title} onClick={onClose}>
       <div className="relative w-full max-w-3xl" onClick={(e) => e.stopPropagation()}>
-        <button ref={close} type="button" onClick={onClose} className="absolute -top-12 right-0 min-h-[44px] px-3 text-white font-bold">x Close</button>
+        <button ref={close} type="button" onClick={onClose} className="absolute -top-12 right-0 min-h-[44px] px-3 text-white font-semibold">x Close</button>
         <div className="relative rounded-xl overflow-hidden" style={{ aspectRatio: '16/9' }}>
           <iframe
             src={`https://www.youtube.com/embed/${video.id}?autoplay=1`}
@@ -68,7 +68,7 @@ export function HomeWatch({ newest, picks }: { newest: Video | null; picks: Vide
             </span>
           </a>
           <div>
-            <h2 className="font-heading text-boi-navy text-[31px] sm:text-[44px] leading-[1.08]">Watch before you buy</h2>
+            <h2 className="font-heading text-boi-navy text-4xl leading-[1.08]">Watch before you buy</h2>
             <p className="font-inter text-boi-navy text-lg sm:text-xl mt-2">
               Set reviews, unboxings, and honest opinions on LEGO in India. No fluff. Just bricks.
             </p>

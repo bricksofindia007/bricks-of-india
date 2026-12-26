@@ -62,7 +62,7 @@ export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
       {/* Info */}
       <div className="p-3">
         <p className="text-xs text-gray-600 font-price mb-1">{set.set_number}</p>
-        <h3 className="font-bold text-dark text-sm leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
+        <h3 className="font-semibold text-dark text-sm leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
           {set.name}
         </h3>
 

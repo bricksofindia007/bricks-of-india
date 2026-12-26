@@ -29,7 +29,7 @@ export function ThemeSortSelect({ slug, sort }: ThemeSortSelectProps) {
         ))}
       </select>
       <noscript>
-        <button type="submit" className="text-sm font-bold text-primary underline">Apply</button>
+        <button type="submit" className="text-sm font-semibold text-primary underline">Apply</button>
       </noscript>
     </form>
   );

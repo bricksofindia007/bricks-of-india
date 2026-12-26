@@ -14,7 +14,7 @@ const SRC = join(ROOT, 'src');
 const PRIVATE = /\/(admin|api|account|auth|actions)\//;
 
 /** Calls that take a function and keep its result in a copy (memory, KV or the storing build's data cache). */
-const COPY_CALL = /\b(storedCache|changeCheckedCache|sharedCopy|sharedCopyStamped|sharedCopyWith|sharedCopyStampedWith|cachedList|cachedListWith|cachedValue|cachedValueWith|memoryWindow|readChangeList|readPriceIndex|readStorePriceRows|readSummaryRows|readSetFacts)(?:<[^>]*>)?\s*\(/g;
+const COPY_CALL = /\b(storedCache|changeCheckedCache|sharedCopy|sharedCopyStamped|sharedCopyWith|sharedCopyStampedWith|cachedList|cachedListWith|cachedValue|cachedValueWith|cachedValueRenewable|memoryWindow|readChangeList|readPriceIndex|readStorePriceRows|readSummaryRows|readSetFacts)(?:<[^>]*>)?\s*\(/g;
 
 /** A direct database call. */
 const DB_CALL = /(?<![\w.])(?:createServerClient|createPublicClient|supabaseRead)\s*\((?!\s*\)\s*\{)|(?<![\w.])(?!(?:Array|Buffer|Object|Promise)\.)\w+\??\.(?:from|rpc)\(/g;

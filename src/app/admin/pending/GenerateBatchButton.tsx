@@ -27,7 +27,7 @@ export function GenerateBatchButton({ count }: Props) {
 
   if (state === 'started') {
     return (
-      <span style={{ fontSize: 13, color: '#16A34A', fontWeight: 700 }}>
+      <span style={{ fontSize: '0.875rem', color: '#16A34A', fontWeight: 700 }}>
         ✓ Generation started — check back in ~40 minutes
       </span>
     );
@@ -35,7 +35,7 @@ export function GenerateBatchButton({ count }: Props) {
 
   if (state === 'error') {
     return (
-      <span style={{ fontSize: 13, color: '#DC2626' }} title={errorMsg}>
+      <span style={{ fontSize: '0.875rem', color: '#DC2626' }} title={errorMsg}>
         ✗ Dispatch failed — check GH_DISPATCH_TOKEN
       </span>
     );
@@ -47,7 +47,7 @@ export function GenerateBatchButton({ count }: Props) {
       disabled={state === 'loading'}
       style={{
         padding: '7px 16px', background: '#F7A800', color: '#0F2D6B',
-        border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 700,
+        border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700,
         cursor: state === 'loading' ? 'not-allowed' : 'pointer',
         fontFamily: 'inherit', opacity: state === 'loading' ? 0.6 : 1,
       }}

@@ -56,7 +56,7 @@ export function GuestWishlist() {
 
   return (
     <section className="max-w-6xl mx-auto px-4 py-8">
-      <h1 className="font-heading text-dark text-4xl mb-2">{SHARE_TEXT.guestWishlistHeading}</h1>
+      <h1 className="font-heading text-dark text-5xl mb-2">{SHARE_TEXT.guestWishlistHeading}</h1>
       <p className="text-sm text-gray-500 mb-6">{SHARE_TEXT.guestWishlistNote}</p>
       {FEATURE_FLAGS.myCollectionPage && (
         <p className="text-sm mb-6 -mt-4"><Link href="/my" className="underline text-primary">My Collection</Link></p>

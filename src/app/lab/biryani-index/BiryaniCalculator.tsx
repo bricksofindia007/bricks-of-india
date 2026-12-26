@@ -24,7 +24,7 @@ export function BiryaniCalculator() {
       {/* Header */}
       <div className="bg-dark py-12 px-4">
         <div className="max-w-site mx-auto text-center">
-          <h1 className="font-heading text-primary text-5xl md:text-6xl mb-3">
+          <h1 className="font-heading text-primary text-5xl mb-3">
             The Biryani Index
           </h1>
           <p className="text-gray-300 font-body text-lg max-w-xl mx-auto">

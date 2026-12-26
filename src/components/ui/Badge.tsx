@@ -10,7 +10,7 @@ export function Badge({ children, variant = 'primary', className }: BadgeProps) 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide',
+        'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide',
         {
           'bg-primary text-white': variant === 'primary',
           'bg-secondary text-white': variant === 'secondary',
