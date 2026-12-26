@@ -64,7 +64,7 @@ const loadMinifigRows = storedCache(async () => {
     .order('series_set_number', { ascending: true })
     .order('figure_index',       { ascending: true }));
   return data ?? [];
-}, ['minifig_rows'], { revalidate: ARTICLE_COPY_SECONDS });
+}, ['minifig_rows_v2'], { revalidate: ARTICLE_COPY_SECONDS });
 
 
 export default async function MinifigHqPage() {
