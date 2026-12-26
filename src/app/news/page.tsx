@@ -11,11 +11,13 @@ import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { Badge } from '@/components/ui/Badge';
 import { MASCOTS } from '@/lib/brand';
 
-export const metadata: Metadata = buildMetadata({
-  title: `LEGO News India ${titleYear()} — New Sets, Deals & Launches`,
-  description: 'Latest LEGO news for Indian buyers. New set releases, India price updates, deals, and everything happening in the LEGO world in 2026.',
-  path: '/news',
-});
+export function generateMetadata(): Metadata {
+  return buildMetadata({
+    title: `LEGO News India ${titleYear()} — New Sets, Deals & Launches`,
+    description: 'Latest LEGO news for Indian buyers. New set releases, India price updates, deals, and everything happening in the LEGO world in 2026.',
+    path: '/news',
+  });
+}
 
 const NEWS_CATEGORIES = ['New Sets', 'Deals', 'India Launches', 'Rumours', 'Community'];
 

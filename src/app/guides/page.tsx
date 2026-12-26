@@ -10,11 +10,13 @@ import { LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
 import { formatDate } from '@/lib/utils';
 import { MASCOTS } from '@/lib/brand';
 
-export const metadata: Metadata = buildMetadata({
-  title: `LEGO Buying Guides India ${titleYear()} — Tips, Deals & Advice`,
-  description: 'Expert LEGO buying guides for Indian collectors. Learn how to buy LEGO in India, find the best deals, avoid import traps, and build your collection smartly.',
-  path: '/guides',
-});
+export function generateMetadata(): Metadata {
+  return buildMetadata({
+    title: `LEGO Buying Guides India ${titleYear()} — Tips, Deals & Advice`,
+    description: 'Expert LEGO buying guides for Indian collectors. Learn how to buy LEGO in India, find the best deals, avoid import traps, and build your collection smartly.',
+    path: '/guides',
+  });
+}
 
 // Nav & Content Overhaul (2026-08-09): these chips previously listed
 // 'Getting Started' / 'India Specific' / 'Advanced' -- categories that

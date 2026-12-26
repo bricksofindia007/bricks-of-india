@@ -52,64 +52,66 @@ const inter = localFont({
 
 const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://bricksofindia.com"),
-  title: {
-    default: "Bricks of India — LEGO Price Comparison & Reviews in India 2026",
-    template: "%s | Bricks of India",
-  },
-  description:
-    `Compare LEGO prices across India's top stores. Plus honest reviews and guides. ${BRAND.tagline}.`,
-  keywords: [
-    "LEGO India",
-    "LEGO price comparison India",
-    "buy LEGO India",
-    "LEGO sets price India",
-    "LEGO reviews India",
-    "best LEGO deals India",
-  ],
-  authors: [{ name: "Bricks of India" }],
-  creator: "Bricks of India",
-  openGraph: {
-    type: "website",
-    locale: "en_IN",
-    // No `url` here (#208): a layout-level og:url was inherited by every
-    // static route, pointing all of them at the homepage. Each route now
-    // sets og:url = its own canonical via buildMetadata() (src/lib/metadata.ts).
-    siteName: "Bricks of India",
-    title: `Bricks of India — LEGO Price Comparison & Reviews in India ${titleYear()}`,
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL("https://bricksofindia.com"),
+    title: {
+      default: "Bricks of India — LEGO Price Comparison & Reviews in India 2026",
+      template: "%s | Bricks of India",
+    },
     description:
-      `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
-    images: [
-      {
-        url: "/assets/share-default.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Bricks of India — LEGO Price Comparison India",
-      },
+      `Compare LEGO prices across India's top stores. Plus honest reviews and guides. ${BRAND.tagline}.`,
+    keywords: [
+      "LEGO India",
+      "LEGO price comparison India",
+      "buy LEGO India",
+      "LEGO sets price India",
+      "LEGO reviews India",
+      "best LEGO deals India",
     ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Bricks of India — LEGO Price Comparison India",
-    description: `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
-    images: ["/assets/share-default.jpg"],
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: { index: true, follow: true },
-  },
-  icons: {
-    icon: [
-      { url: "/favicon.ico" },
-      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
-    ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
-  },
-  manifest: "/site.webmanifest",
-};
+    authors: [{ name: "Bricks of India" }],
+    creator: "Bricks of India",
+    openGraph: {
+      type: "website",
+      locale: "en_IN",
+      // No `url` here (#208): a layout-level og:url was inherited by every
+      // static route, pointing all of them at the homepage. Each route now
+      // sets og:url = its own canonical via buildMetadata() (src/lib/metadata.ts).
+      siteName: "Bricks of India",
+      title: `Bricks of India — LEGO Price Comparison & Reviews in India ${titleYear()}`,
+      description:
+        `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
+      images: [
+        {
+          url: "/assets/share-default.jpg",
+          width: 1200,
+          height: 630,
+          alt: "Bricks of India — LEGO Price Comparison India",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "Bricks of India — LEGO Price Comparison India",
+      description: `Compare LEGO prices across India's top stores. ${BRAND.tagline}.`,
+      images: ["/assets/share-default.jpg"],
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true },
+    },
+    icons: {
+      icon: [
+        { url: "/favicon.ico" },
+        { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+        { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      ],
+      apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+    },
+    manifest: "/site.webmanifest",
+  };
+}
 
 export default function RootLayout({
   children,

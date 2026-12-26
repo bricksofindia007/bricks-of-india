@@ -1,0 +1,44 @@
+// Order 89 amendment 2, 2(a): a page's title is made for each page render, so the year follows the clock.
+// The same page is asked twice, with the clock moved from 31 Dec to 1 Jan in India.
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import type { Metadata } from 'next';
+
+vi.mock('@/lib/supabase', () => ({ supabase: {} }));
+
+const PAGES: Array<[string, () => Promise<{ generateMetadata: () => Metadata | Promise<Metadata> }>]> = [
+  ['home', () => import('@/app/page')],
+  ['blog', () => import('@/app/blog/page')],
+  ['guides', () => import('@/app/guides/page')],
+  ['news', () => import('@/app/news/page')],
+  ['opinion', () => import('@/app/opinion/page')],
+  ['themes', () => import('@/app/themes/page')],
+];
+
+function titleOf(m: Metadata): string {
+  const t = m.title;
+  if (typeof t === 'string') return t;
+  if (t && typeof t === 'object') return String((t as { default?: string; absolute?: string }).absolute ?? (t as { default?: string }).default ?? '');
+  return '';
+}
+
+describe('page title year follows the clock, page by page', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(PAGES)('%s: the same page asked before and after New Year in India', async (_name, load) => {
+    const mod = await load();
+    vi.useFakeTimers({ toFake: ['Date'] });
+
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z')); // 17:30 on 31 Dec in India
+    const before = await mod.generateMetadata();
+
+    vi.setSystemTime(new Date('2027-01-01T00:30:00Z')); // 06:00 on 1 Jan in India
+    const after = await mod.generateMetadata();
+
+    expect(titleOf(before)).toContain('2026');
+    expect(titleOf(before)).not.toContain('2027');
+    expect(titleOf(after)).toContain('2027');
+    expect(titleOf(after)).not.toContain('2026');
+  });
+});
