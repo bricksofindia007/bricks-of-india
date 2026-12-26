@@ -126,10 +126,17 @@ export function planStoreWrite({ baseline, stats, rows, storedRows, policy, appr
   };
 
   if (!policy?.ok) reasons.push(`policy: robots/agents hash or status differs from the approved fingerprint (${(policy?.results ?? []).filter((r) => !r.match).map((r) => `${r.url} status=${r.status} sha256=${r.sha256 ?? r.error ?? ''}`).join('; ')})`);
-  if (stats.products < RULES.minParsedRatio * ref.products) reasons.push(`parsed ${stats.products} < 90% of ${ref.source} ${ref.products}`);
+  // Under 90% of the APPROVED baseline: a hard stop, an approval does not lift it.
+  if (stats.products < RULES.minParsedRatio * baseline.approved_products) reasons.push(`parsed ${stats.products} < 90% of the approved baseline ${baseline.approved_products}: stops always, an approval does not lift it`);
+  // Under 90% of the LAST WRITTEN run: held, and an approval of this exact parsed count releases it (order 71, point 3).
+  const parsedHold = Boolean(lastWritten && lastWritten.products > 0 && stats.products < RULES.minParsedRatio * lastWritten.products);
+  const parsedReleased = Boolean(approval && approval.store === baseline.approve_key && Number.isFinite(approval.products) && approval.products === stats.products);
+  if (parsedHold && !parsedReleased) reasons.push(`parsed ${stats.products} < 90% of the last written run ${lastWritten.products}: held until approved with this exact count (approve_products ${stats.products})`);
+  if (parsedHold) metrics.parsed_hold = { last_written: lastWritten.products, released_by_exact_count: parsedReleased };
   if (stats.available_products < floor) reasons.push(`available ${stats.available_products} is under half of the approved ${baseline.approved_available} (floor ${floor}): stops always, an approval does not lift it`);
 
   const approved = approval && approval.store === baseline.approve_key && Number.isFinite(approval.available) && approval.available > 0;
+  if (parsedReleased && !approved) reasons.push('approval: approve_products needs approve_available too');
   if (approved) {
     const tol = Math.abs(stats.available_products - approval.available) <= RULES.approvalTolerance * approval.available;
     metrics.approval = { store: approval.store, available: approval.available, within_2pct: tol };
@@ -159,10 +166,13 @@ export function planReconcile({ baseline, staleCount }) {
 }
 
 /** Workflow inputs -> approval object, or null. */
+/** @param {Record<string, string | undefined>} [env] */
 export function approvalFromEnv(env = process.env) {
   const store = (env.APPROVE_STORE ?? '').trim();
   const available = Number((env.APPROVE_AVAILABLE ?? '').trim());
-  return store && Number.isFinite(available) && available > 0 ? { store, available } : null;
+  const products = Number((env.APPROVE_PRODUCTS ?? '').trim());
+  if (!(store && Number.isFinite(available) && available > 0)) return null;
+  return Number.isFinite(products) && products > 0 ? { store, available, products } : { store, available };
 }
 
 /**
@@ -184,6 +194,12 @@ export function explainHold(storeName, reasons, approveKey = 'the store') {
   } else if (/under half of the approved/.test(text)) {
     cause = "The store's available count fell under half of the approved count. Nothing was written. This is a hard floor: an approval cannot release it.";
     action = "Check the store's site and feed. If the store has really lost that many listings, the approved baseline must change in a reviewed code change; the approval input is not enough.";
+  } else if (/< 90% of the approved baseline/.test(text)) {
+    cause = "The store's catalogue returned far fewer products than the approved count. Nothing was written. This is a hard floor: an approval cannot release it.";
+    action = "Check the store's site and feed. The approved count must change in a reviewed code change; the approval input is not enough.";
+  } else if (/< 90% of the last written run/.test(text)) {
+    cause = "The store's catalogue returned far fewer products than the last run that was written. Nothing was written.";
+    action = `Check the store's site. If the drop is real, approve one run with the exact parsed count: dispatch scrape-prices.yml with approve_store=${approveKey}, approve_available=<the expected available count> and approve_products=<the parsed product count shown in the log>.`;
   } else if (/< 90% of (approved|last written)/.test(text)) {
     cause = "The store's catalogue returned far fewer products than usual. Nothing was written.";
     action = `Check the store's site. If the drop is real, ${approve}`;
