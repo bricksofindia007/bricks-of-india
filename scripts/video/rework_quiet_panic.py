@@ -128,7 +128,6 @@ def fetch_rejected_queue(sb) -> list:
         .select('*')
         .eq('status', 'rejected')
         .eq('reworked', False)
-        .not_.is_('rejection_reason', 'null')
         .order('created_at')
         .execute()
         .data
