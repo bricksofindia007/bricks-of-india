@@ -24,7 +24,7 @@ import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { getHomeCopy } from '@/lib/home-copy';
 import { formatPrice, slugify } from '@/lib/utils';
 
-export const revalidate = 3600; // = LIST_PAGE_REVALIDATE_SECONDS (src/lib/route-cadence.ts): the home copy is hourly, so the page is never older than it
+export const revalidate = 86400; // re-fetch from Supabase at most once a day
 // Supabase reads here expire hourly via per-read `next.revalidate`
 // (supabaseRead / createServerClient({ revalidate }) -- src/lib/supabase.ts),
 // NOT fetchCache='default-cache', which cached them until the next deploy.

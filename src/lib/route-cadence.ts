@@ -13,8 +13,6 @@ import { READ_REVALIDATE_SECONDS, SET_PAGE_REVALIDATE_SECONDS, UNPRICED_SET_REVA
 export const STATIC = 'static' as const;
 export const DYNAMIC = 'dynamic' as const;
 export const SITEMAP_REVALIDATE_SECONDS = 86400;
-/** Pages that show a shared list (home, reviews, opinion, author news): the list's own hourly clock, so the page is never older than its list (order 89 amendment 2, 2(d)). */
-export const LIST_PAGE_REVALIDATE_SECONDS = 3600;
 /** Publish class (5 minutes): the Brick-Mas Bash prices refresh quickly (D-2026-12-20-05). Matches its page segment. */
 export const PUBLISH_REVALIDATE_SECONDS = 300;
 /** Theme pages list sets with prices and deal badges: the price cadence (6 h). */
@@ -23,7 +21,7 @@ export const THEME_PAGE_REVALIDATE_SECONDS = SET_PAGE_REVALIDATE_SECONDS;
 export type Cadence = number | typeof STATIC | typeof DYNAMIC | { priced: number; unpriced: number };
 
 export const ROUTE_CADENCE: Record<string, Cadence> = {
-  '/': LIST_PAGE_REVALIDATE_SECONDS,
+  '/': READ_REVALIDATE_SECONDS,
   '/_not-found': STATIC,
   '/about': STATIC,
   '/bot': STATIC,
@@ -55,8 +53,8 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/lab/retiring-soon': READ_REVALIDATE_SECONDS,
   '/lab/which-set': READ_REVALIDATE_SECONDS,
   '/minifig-hq': READ_REVALIDATE_SECONDS,
-  '/reviews': LIST_PAGE_REVALIDATE_SECONDS,
-  '/opinion': LIST_PAGE_REVALIDATE_SECONDS,
+  '/reviews': READ_REVALIDATE_SECONDS,
+  '/opinion': READ_REVALIDATE_SECONDS,
   '/community': READ_REVALIDATE_SECONDS,
 
   // detail pages
@@ -69,7 +67,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/news/[slug]': READ_REVALIDATE_SECONDS,
   '/reviews/[slug]': READ_REVALIDATE_SECONDS,
   '/guides/[slug]': READ_REVALIDATE_SECONDS,
-  '/author/[slug]': LIST_PAGE_REVALIDATE_SECONDS,
+  '/author/[slug]': READ_REVALIDATE_SECONDS,
   // retired: next.config.mjs 301s every /blog/:slug before the page is reached
   '/blog/[slug]': DYNAMIC,
   '/community/[slug]': READ_REVALIDATE_SECONDS,

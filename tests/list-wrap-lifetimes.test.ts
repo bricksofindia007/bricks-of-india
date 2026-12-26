@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LIST_CLOCKS } from '@/lib/kv-list-cache';
 import { LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
-import { LIST_PAGE_REVALIDATE_SECONDS, ROUTE_CADENCE } from '@/lib/route-cadence';
+import { ROUTE_CADENCE } from '@/lib/route-cadence';
 import { READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 
 const SRC = join(process.cwd(), 'src');
@@ -18,11 +18,10 @@ const literal = (rel: string) => {
 };
 
 // Table of every list wrapped twice, with the route it shows on. Inner lives are in seconds.
+// Home, reviews, opinion and author are NOT in this table: order 89 amendment 3, point 3 put their page lives
+// back to main's (86400). The live build renders those pages on request, so the number changes nothing there,
+// and the outer-life rule is not asserted for them here.
 const ROUTE_LISTS: Array<{ route: string; file: string; innerSeconds: number; inner: string }> = [
-  { route: '/', file: 'app/page.tsx', innerSeconds: LIST_CLOCKS.home / 1000, inner: 'home copy (LIST_CLOCKS.home)' },
-  { route: '/reviews', file: 'app/reviews/page.tsx', innerSeconds: LIST_CLOCKS.reviews / 1000, inner: 'reviews list (LIST_CLOCKS.reviews)' },
-  { route: '/opinion', file: 'app/opinion/page.tsx', innerSeconds: LIST_PAGE_COPY_SECONDS, inner: 'opinion list (life 1 h by lifeFor)' },
-  { route: '/author/[slug]', file: 'app/author/[slug]/page.tsx', innerSeconds: LIST_PAGE_COPY_SECONDS, inner: 'author news list (life 1 h by lifeFor)' },
   { route: '/upcoming-sets', file: 'app/upcoming-sets/page.tsx', innerSeconds: LIST_CLOCKS.upcomingSets / 1000, inner: 'upcoming sets (LIST_CLOCKS.upcomingSets)' },
 ];
 
@@ -33,11 +32,6 @@ describe('a page is never older than the shared list it shows', () => {
 
   it.each(ROUTE_LISTS)('$route: route registry matches the page export', ({ route, file }) => {
     expect(ROUTE_CADENCE[route]).toBe(literal(file));
-  });
-
-  it('the list pages use the hourly list constant', () => {
-    expect(LIST_PAGE_REVALIDATE_SECONDS).toBe(LIST_PAGE_COPY_SECONDS);
-    expect(LIST_PAGE_REVALIDATE_SECONDS).toBeLessThanOrEqual(LIST_CLOCKS.news / 1000);
   });
 
   it('news: the list wrapper lives no longer than its hourly copy, under a new copy name', () => {
