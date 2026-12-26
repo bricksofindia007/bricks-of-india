@@ -1,3 +1,4 @@
+-- boi:issue 1260
 -- Rollback for data fix 1260 (Shrek Series single figures, 71053).
 -- Removes exactly the twelve rows that 1260 added, found by their figure numbers. Nothing else changes.
 -- boi:backup-tables public.cmf_figures
