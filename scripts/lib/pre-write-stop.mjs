@@ -8,9 +8,12 @@
  *     (or answer anything but HTTP 200 without a redirect). Not overridable:
  *     a new fingerprint needs a reviewed baseline change.
  *   - parsed products < 90% of the approved baseline. Not overridable.
+ *   - available products < half of the approved available count (the fixed
+ *     floor). Not overridable, and an approval does not lift it: small steps
+ *     cannot add up to a drop nobody sees.
  *   - without approval: the available share moves > 25 points from the last
- *     APPROVED run (store-baselines.json, never the stored rows, which can be
- *     wrong -- the rule that holds an all-unavailable payload), OR > 25% of
+ *     WRITTEN run (its own feed counts, stored by that run in store_scrape_written;
+ *     the approved baseline only while no such record exists), OR > 25% of
  *     the rows compared with store_prices change price or stock.
  * Approval (workflow_dispatch inputs approve_store + approve_available) lets
  * that one run write only if its own available count is within +-2% of the
@@ -25,7 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const RULES = { minParsedRatio: 0.9, maxShareMovePts: 25, maxChangedRatio: 0.25, approvalTolerance: 0.02 };
+export const RULES = { minParsedRatio: 0.9, maxShareMovePts: 25, maxChangedRatio: 0.25, approvalTolerance: 0.02, minAvailableFloorRatio: 0.5 };
 const BOT_UA = 'BricksOfIndiaBot/1.0 (+https://bricksofindia.com/bot; bot@bricksofindia.com)';
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 
@@ -89,24 +92,41 @@ export function changedRatio(rows, storedRows) {
 }
 
 /**
+ * The reference for the share rule: the last run that WROTE (its own feed counts, stored by that run),
+ * or the approved baseline while no such record exists (first run after deploy, or no record).
+ * `lastWritten` is { products, available_products } or null.
+ */
+export function shareReference(baseline, lastWritten) {
+  if (lastWritten && lastWritten.products > 0 && Number.isFinite(lastWritten.available_products)) {
+    return { products: lastWritten.products, available: lastWritten.available_products, source: 'last written run' };
+  }
+  return { products: baseline.approved_products, available: baseline.approved_available, source: 'approved baseline' };
+}
+
+/**
  * @returns {{ write: boolean, held: boolean, reasons: string[], metrics: object }}
  */
-export function planStoreWrite({ baseline, stats, rows, storedRows, policy, approval }) {
+export function planStoreWrite({ baseline, stats, rows, storedRows, policy, approval, lastWritten = null }) {
   if (!baseline) return { write: true, held: false, reasons: [], metrics: {} }; // unguarded store (none today)
   const reasons = [];
   const share = stats.products ? stats.available_products / stats.products : 0;
-  const baseShare = baseline.approved_available / baseline.approved_products;
+  const ref = shareReference(baseline, lastWritten);
+  const refShare = ref.available / ref.products;
   const ch = changedRatio(rows, storedRows);
+  const floor = RULES.minAvailableFloorRatio * baseline.approved_available;
   const metrics = {
     parsed: stats.products, approved_products: baseline.approved_products,
     available: stats.available_products, approved_available: baseline.approved_available,
-    share_pts: +(share * 100).toFixed(2), approved_share_pts: +(baseShare * 100).toFixed(2),
+    share_pts: +(share * 100).toFixed(2), reference_share_pts: +(refShare * 100).toFixed(2),
+    share_reference: ref.source, reference_products: ref.products, reference_available: ref.available,
+    available_floor: floor,
     changed: ch.changed, compared: ch.compared, changed_pct: +(ch.ratio * 100).toFixed(2),
     policy_ok: policy?.ok ?? false,
   };
 
   if (!policy?.ok) reasons.push(`policy: robots/agents hash or status differs from the approved fingerprint (${(policy?.results ?? []).filter((r) => !r.match).map((r) => `${r.url} status=${r.status} sha256=${r.sha256 ?? r.error ?? ''}`).join('; ')})`);
   if (stats.products < RULES.minParsedRatio * baseline.approved_products) reasons.push(`parsed ${stats.products} < 90% of approved ${baseline.approved_products}`);
+  if (stats.available_products < floor) reasons.push(`available ${stats.available_products} is under half of the approved ${baseline.approved_available} (floor ${floor}): stops always, an approval does not lift it`);
 
   const approved = approval && approval.store === baseline.approve_key && Number.isFinite(approval.available) && approval.available > 0;
   if (approved) {
@@ -117,7 +137,7 @@ export function planStoreWrite({ baseline, stats, rows, storedRows, policy, appr
     // A8: a feed that lists in-stock products only (Toycra's collection) is 100% available by
     // construction, so the share rule says nothing there; its sell-outs are guarded by
     // planReconcile below instead.
-    if (!baseline.feed_lists_in_stock_only && Math.abs(share - baseShare) * 100 > RULES.maxShareMovePts) reasons.push(`available share ${metrics.share_pts}% moved > 25 points from the last approved ${metrics.approved_share_pts}%`);
+    if (!baseline.feed_lists_in_stock_only && Math.abs(share - refShare) * 100 > RULES.maxShareMovePts) reasons.push(`available share ${metrics.share_pts}% moved > 25 points from the ${ref.source} ${metrics.reference_share_pts}%`);
     if (ch.ratio > RULES.maxChangedRatio) reasons.push(`${ch.changed}/${ch.compared} rows (${metrics.changed_pct}%) change price or stock (> 25%)`);
   }
   return { write: reasons.length === 0, held: reasons.length > 0, reasons, metrics };

@@ -1,0 +1,85 @@
+/**
+ * Pre-write stop: the share rule compares with the last run that WROTE, and a fixed floor
+ * (half of the approved available count) stops always. Numbers are the real ones:
+ *  - lego.in approved 873 products, 842 available (store-baselines.json).
+ *  - the sale shop's counts of 23-26 Dec (714, 704, 691 available of 985), which the old rule held.
+ */
+import { describe, it, expect } from 'vitest';
+import { planStoreWrite, shareReference, loadBaselines } from '../scripts/lib/pre-write-stop.mjs';
+
+const baseline = loadBaselines().mybrickhouse;
+const POLICY_OK = { ok: true, results: [] };
+const stats = (products: number, available: number) => ({ products, available_products: available });
+const run = (products: number, available: number, lastWritten: { products: number; available_products: number } | null, approval: any = null) =>
+  planStoreWrite({ baseline, stats: stats(products, available), rows: [], storedRows: [], policy: POLICY_OK, approval, lastWritten });
+
+describe('share reference', () => {
+  it('uses the last written run when there is one', () => {
+    expect(shareReference(baseline, { products: 985, available_products: 714 })).toEqual({ products: 985, available: 714, source: 'last written run' });
+  });
+  it('falls back to the approved baseline with no record (first run after deploy)', () => {
+    expect(shareReference(baseline, null).source).toBe('approved baseline');
+    expect(shareReference(baseline, { products: 0, available_products: 0 }).source).toBe('approved baseline');
+  });
+});
+
+describe('the sale-shop counts that the old rule held (23 and 26 Dec)', () => {
+  it('714 -> 704 -> 691 of 985, each compared with the run before, all write', () => {
+    const a = run(985, 704, { products: 985, available_products: 714 });
+    expect(a.write).toBe(true);
+    const b = run(985, 691, { products: 985, available_products: 704 });
+    expect(b.write).toBe(true);
+  });
+  it('the same 691 with no written record is held on the approved baseline (the old behaviour, kept for the first run)', () => {
+    const plan = run(985, 691, null);
+    expect(plan.write).toBe(false);
+    expect(plan.reasons.join()).toMatch(/share/);
+    expect(plan.metrics.share_reference).toBe('approved baseline');
+  });
+});
+
+describe('a sudden drop', () => {
+  it('842 of 873 written, then 300 of 873 in one run -> held (share and floor)', () => {
+    const plan = run(873, 300, { products: 873, available_products: 842 });
+    expect(plan.write).toBe(false);
+    expect(plan.reasons.join()).toMatch(/moved > 25 points from the last written run/);
+    expect(plan.reasons.join()).toMatch(/floor 421/);
+  });
+  it('an approval for the new count does not lift the floor', () => {
+    const plan = run(873, 300, { products: 873, available_products: 842 }, { store: 'lego.in', available: 300 });
+    expect(plan.write).toBe(false);
+    expect(plan.reasons.join()).toMatch(/stops always/);
+  });
+});
+
+describe('a slow slide', () => {
+  it('ten fewer available per run, each compared with the last WRITTEN run: stops at the floor, not before', () => {
+    let written = { products: 873, available_products: 842 };
+    let held: { at: number; reasons: string[] } | null = null;
+    for (let available = 832; available >= 0; available -= 10) {
+      const plan = run(873, available, written);
+      if (!plan.write) { held = { at: available, reasons: plan.reasons }; break; }
+      written = { products: 873, available_products: available };
+    }
+    expect(held).not.toBeNull();
+    expect(held!.at).toBe(412); // 422 was the last to write (floor 421)
+    expect(held!.reasons.join()).toMatch(/under half of the approved 842/);
+    expect(written.available_products).toBe(422);
+  });
+  it('a slide with no floor would pass each step: the share rule alone never sees it', () => {
+    // 842 -> 422 in steps of 10: every step is under 25 points from the one before.
+    expect(run(873, 832, { products: 873, available_products: 842 }).write).toBe(true);
+    expect(run(873, 422, { products: 873, available_products: 432 }).write).toBe(true);
+  });
+});
+
+describe('unchanged rules', () => {
+  it('an approved count within 2% still writes, when the floor is clear', () => {
+    expect(run(873, 842, { products: 873, available_products: 842 }, { store: 'lego.in', available: 842 }).write).toBe(true);
+  });
+  it('parsed below 90% of approved is still held', () => {
+    const plan = run(700, 700, { products: 873, available_products: 842 });
+    expect(plan.write).toBe(false);
+    expect(plan.reasons.join()).toMatch(/parsed 700 < 90%/);
+  });
+});
