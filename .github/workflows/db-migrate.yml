@@ -74,6 +74,7 @@ jobs:
           SCOPE: ${{ inputs.scope }}
           FIXES: ${{ inputs.fixes }}
           ONLY_VERSION: ${{ inputs.only_version }}
+          GH_TOKEN: ${{ github.token }}
           DATABASE_URL: ${{ secrets.MIGRATE_DB_URL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           OUT_DIR: db-migrate-out
@@ -104,7 +105,6 @@ jobs:
       - name: Evidence to linked issues
         if: always() && inputs.mode == 'apply'
         env:
-          GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           f=db-migrate-out/evidence-production.json
@@ -112,4 +112,5 @@ jobs:
           issues=$(node -e "const e=require('./$f'); if(!e.applied.length && !e.failed) process.exit(0); console.log(e.issues.join(' '))")
           [ -n "$issues" ] || { echo "nothing applied; no comment"; exit 0; }
           echo "Database update applied." > comment.md
-          for n in $issues; do gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -F body=@comment.md --silent; done  # REST works for issues AND PRs (e.g. #433)
+          # REST works for issues AND PRs (e.g. #433). A comment that cannot be written is a warning: the run stays green and the other numbers still get theirs.
+          for n in $issues; do gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -F body=@comment.md --silent || echo "::warning::could not write the evidence comment to #$n; the other numbers still get theirs"; done

@@ -27,6 +27,7 @@ import { spawnSync } from 'node:child_process';
 import { compareParity, fixesScopeParity, versionOf } from './migration-parity.mjs';
 import { selectOnlyVersion, onlyVersionParity } from './only-version.mjs';
 import { PROD_REF } from './prod-reference.mjs';
+import { checkNumbers } from './issue-numbers.mjs';
 
 // Staging safety check. Runs before any connection. A staging address must not contain the
 // production project reference. That covers both address forms: the direct form has it in the host,
@@ -272,6 +273,12 @@ async function main() {
   if (alreadyApplied.length) say(`already applied on ${TARGET} (skipped): ${alreadyApplied.map((f) => `fix ${f}`).join('; ')}`);
   if (problems.length) throw new Error(`lint:\n- ${problems.join('\n- ')}`);
   if (p.pendingFixes.length && !hasLedger && !p.pendingMigrations.some((f) => f.includes('data_fix_ledger'))) throw new Error('data-fix ledger (supabase_migrations.data_fix_log) missing and not pending');
+  // Test part only, before anything is applied: every number must be an issue or a pull request of this repository.
+  if (TARGET === 'staging' && items.length) {
+    const { refused } = await checkNumbers(items.map((i) => i.header.issue), { repo: process.env.GITHUB_REPOSITORY, token: process.env.GH_TOKEN });
+    if (refused.length) throw new Error(`data-file numbers refused, nothing applied:\n- ${refused.map((r) => `${r.number}: ${r.reason}`).join('\n- ')}`);
+    say(`data-file numbers checked: ${[...new Set(items.map((i) => i.header.issue))].join(', ')}`);
+  }
   const evidence = { target: TARGET, mode: MODE, applied: [], backups: [], issues: [...new Set(items.map((i) => i.header.issue))] };
 
   if (MODE === 'apply' && items.length) {
