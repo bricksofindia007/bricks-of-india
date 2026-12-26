@@ -28,7 +28,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/brick-stories': STATIC,
   '/brick-stories/[slug]': STATIC,
   // The upcoming sets page refreshes by itself every hour (its export is a literal 3600).
-  '/upcoming-sets': 3600,
+  '/upcoming-sets': DYNAMIC,
   '/contact': STATIC,
   '/lab': STATIC,
   '/lab/biryani-index': STATIC,
@@ -50,7 +50,7 @@ export const ROUTE_CADENCE: Record<string, Cadence> = {
   '/brickmas-bash': PUBLISH_REVALIDATE_SECONDS,
   '/corrections': READ_REVALIDATE_SECONDS,
   '/lab/cmf-tracker': READ_REVALIDATE_SECONDS,
-  '/lab/retiring-soon': READ_REVALIDATE_SECONDS,
+  '/lab/retiring-soon': DYNAMIC,
   '/lab/which-set': READ_REVALIDATE_SECONDS,
   '/minifig-hq': READ_REVALIDATE_SECONDS,
   '/reviews': READ_REVALIDATE_SECONDS,
