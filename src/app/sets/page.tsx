@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import Link from 'next/link';
+import { AutoSubmitForm } from '@/components/sets/AutoSubmitForm';
 import Image from 'next/image';
 import { storedCache } from '@/lib/no-storage-render';
 import { createServerClient } from '@/lib/supabase';
@@ -19,6 +20,7 @@ import { getPriceSummaries } from '@/lib/price-summary';
 import { orderSetsForDefault } from '@/lib/sets-default-order';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 import { readStorePriceRows } from '@/lib/price-index';
+import { rowsBySet as rowsOfSets } from '@/lib/set-price-rows';
 
 export const metadata: Metadata = buildMetadata({
   title: 'All LEGO Sets in India',
@@ -93,6 +95,7 @@ function buildUrl(
 type PriceRow = {
   set_id: string; price_inr: number;
   in_stock: boolean; store_id: string; product_url: string | null; scraped_at: string;
+  compare_at_price_inr?: number | null;
 };
 // the whole price list is one shared KV copy (LIST_CLOCKS.priceList, 4 h: the 48-hour bound on a shown price, see
 // price-freshness.ts). The enabled-store filter runs on every read. A failed read throws, so a partial list is never stored.
@@ -190,6 +193,9 @@ export default async function SetsPage(props: Props) {
   // ── 1. All store_prices (filtering + card display) ────────────────────────
   const allPrices = await getAllSetsStorePrices();
 
+  // Every store row of each set, from the same list (no second read): each card gets its own rows for the code line.
+  const rowsBySet = rowsOfSets(allPrices);
+
   // Best-price map: one row per set, cheapest IN-STOCK row only (PR-A). A
   // sold-out listing's price is not shown as the set's price; such sets
   // fall back to the MRP line on the card.
@@ -286,7 +292,7 @@ export default async function SetsPage(props: Props) {
       <div className="bg-dark py-10 px-4">
         <div className="max-w-site mx-auto flex flex-col md:flex-row items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-primary text-5xl md:text-6xl mb-2">ALL LEGO SETS</h1>
+            <h1 className="font-heading text-primary text-5xl mb-2">All LEGO sets</h1>
             <p className="text-gray-300 font-body">
               {themeFilter ? `${themeFilter} · ` : ''}
               {total.toLocaleString()} sets{instockOnly ? ' in stock' : ''}
@@ -305,11 +311,11 @@ export default async function SetsPage(props: Props) {
       <div className="max-w-site mx-auto px-4 py-6">
 
         {/* ── Filter bar ── */}
-        <form method="get" action="/sets" className="bg-gray-50 border border-border rounded-xl p-4 mb-6">
+        <AutoSubmitForm action="/sets" className="bg-gray-50 border border-border rounded-xl p-4 mb-6">
           <div className="flex flex-wrap gap-3 items-end">
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Theme</label>
+              <label className="text-xs font-bold text-gray-500 tracking-wide">Theme</label>
               <select
                 aria-label="Filter by theme"
                 name="theme"
@@ -324,7 +330,7 @@ export default async function SetsPage(props: Props) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Sort by</label>
+              <label className="text-xs font-bold text-gray-500 tracking-wide">Sort by</label>
               <select
                 aria-label="Sort by"
                 name="sort"
@@ -338,7 +344,7 @@ export default async function SetsPage(props: Props) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Price</label>
+              <label className="text-xs font-bold text-gray-500 tracking-wide">Price</label>
               <select
                 aria-label="Filter by price"
                 name="price"
@@ -353,7 +359,7 @@ export default async function SetsPage(props: Props) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Stock</label>
+              <label className="text-xs font-bold text-gray-500 tracking-wide">Stock</label>
               <label className="flex items-center gap-2 border border-border rounded-lg px-3 bg-white cursor-pointer text-sm font-body h-[38px]">
                 <input
                   type="checkbox"
@@ -367,12 +373,14 @@ export default async function SetsPage(props: Props) {
             </div>
 
             <div className="flex gap-2 items-end">
-              <button
-                type="submit"
-                className="px-5 py-2 bg-[#F7A800] text-[#0F2D6B] font-bold rounded-lg text-sm hover:brightness-95 transition-all"
-              >
-                Apply
-              </button>
+              <noscript>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-[#F7A800] text-[#0F2D6B] font-bold rounded-lg text-sm hover:brightness-95 transition-all"
+                >
+                  Apply
+                </button>
+              </noscript>
               {activeFilters > 0 && (
                 <Link
                   href="/sets"
@@ -383,7 +391,7 @@ export default async function SetsPage(props: Props) {
               )}
             </div>
           </div>
-        </form>
+        </AutoSubmitForm>
 
         {/* ── Results summary ── */}
         <p className="text-sm text-gray-500 mb-4">
@@ -396,7 +404,7 @@ export default async function SetsPage(props: Props) {
         {/* ── Grid ── */}
         {sets.length === 0 ? (
           <div className="text-center py-20">
-            <p className="font-heading text-dark text-3xl mb-2">NO SETS FOUND</p>
+            <p className="font-heading text-dark text-3xl mb-2">No sets found</p>
             <p className="text-gray-400 font-body mb-4">Try loosening your filters.</p>
             <Link
               href="/sets"
@@ -410,7 +418,7 @@ export default async function SetsPage(props: Props) {
             {sets.map((set: any) => (
               <SetCard
                 key={set.id}
-                set={set}
+                set={{ ...set, prices: rowsBySet.get(set.set_number) ?? [] }}
                 bestPrice={priceMap[set.set_number] ?? null}
                 priceCount={priceMap[set.set_number] ? 1 : 0}
                 summary={summaries.get(set.set_number)}

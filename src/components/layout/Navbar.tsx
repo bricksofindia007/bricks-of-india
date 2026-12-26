@@ -44,16 +44,16 @@ function Wordmark() {
   const line = { fontFamily: 'var(--font-fredoka)', fontWeight: 700, textShadow: outline, lineHeight: 1 } as const;
   return (
     <Link href="/" className="shrink-0 block" aria-label={`Bricks of India. ${BRAND.tagline}`}>
-      <span className="block" style={{ ...line, fontSize: '23px', color: 'var(--boi-yellow)' }}>BRICKS</span>
-      <span className="block" style={{ ...line, fontSize: '16.5px', color: '#fff' }}>OF INDIA</span>
-      <span className="block whitespace-nowrap" style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 500, fontSize: '11.5px', color: '#005a99', lineHeight: 1, marginTop: '4px' }}>
+      <span className="block" style={{ ...line, fontSize: '1.5rem', color: 'var(--boi-yellow)' }}>BRICKS</span>
+      <span className="block" style={{ ...line, fontSize: '1rem', color: '#fff' }}>OF INDIA</span>
+      <span className="block whitespace-nowrap" style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 500, fontSize: '0.875rem', color: '#005a99', lineHeight: 1, marginTop: '4px' }}>
         {BRAND.tagline}
       </span>
     </Link>
   );
 }
 
-const ITEM = 'inline-flex items-center gap-1 min-h-[44px] px-[clamp(6px,0.85vw,13px)] whitespace-nowrap font-inter font-semibold text-boi-navy text-[clamp(15px,1.25vw,17px)] hover:underline decoration-2 underline-offset-4 decoration-[var(--boi-red)]';
+const ITEM = 'inline-flex items-center gap-1 min-h-[44px] px-[clamp(6px,0.85vw,13px)] whitespace-nowrap font-inter font-semibold text-boi-navy text-base hover:underline decoration-2 underline-offset-4 decoration-[var(--boi-red)]';
 
 /** A menu entry that opens a list. The list is always in the page, closed; it opens by pointer, click, touch or keyboard. */
 function Drop({ label, active, children, wide }: { label: string; active: boolean; children: React.ReactNode; wide?: boolean }) {
@@ -141,7 +141,7 @@ export function Navbar() {
               {READ_LINKS.map(({ href, label, sub }) => (
                 <Link key={href} href={href} className="block rounded-[10px] px-4 py-2.5 hover:bg-[#eaf3fa] text-boi-navy">
                   <span className="block font-heading text-lg leading-tight">{label}</span>
-                  <span className="block font-inter text-[15px] text-[#4a5568]">{sub}</span>
+                  <span className="block font-inter text-base text-[#4a5568]">{sub}</span>
                 </Link>
               ))}
             </Drop>

@@ -14,6 +14,7 @@ import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { MASCOTS, THEMES, PRICE_RANGES } from '@/lib/brand';
 import { getPriceSummaries } from '@/lib/price-summary';
 import { getStores, storeLabels } from '@/lib/stores';
+import { mergeRebrickableHits, mergedTotal, stripVariantSuffix } from '@/lib/search-merge';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Compare LEGO Prices in India',
@@ -41,9 +42,6 @@ function buildUrl(current: SearchParams, overrides: Partial<SearchParams>): stri
   return qs ? `/compare?${qs}` : '/compare';
 }
 
-function stripSuffix(setNum: string): string {
-  return setNum.replace(/-\d+$/, '');
-}
 
 export default async function ComparePage(props: Props) {
   const searchParams = await props.searchParams;
@@ -68,27 +66,29 @@ export default async function ComparePage(props: Props) {
     try {
       const rbResult = await searchSets(q, page, PAGE_SIZE);
       if (rbResult.results.length > 0) {
-        const setNumbers = rbResult.results.map((s) => stripSuffix(s.set_num));
+        const setNumbers = rbResult.results.map((s) => stripVariantSuffix(s.set_num));
         const supabaseSets = await loadCardsFor(setNumbers);
 
         const supabaseMap = new Map<string, any>(
           supabaseSets.map((x) => [x.set_number, x]),
         );
 
-        sets = rbResult.results.map((rb) => {
-          const sn  = stripSuffix(rb.set_num);
+        // Variants of one set (the same number once the suffix is cut) are one entry; see lib/search-merge.ts.
+        const merged = mergeRebrickableHits(rbResult.results, new Map(supabaseSets.map((x) => [x.set_number, x])));
+        sets = merged.map((m) => {
+          const sn  = m.set_number;
           const sup = supabaseMap.get(sn);
           return {
-            id:             sup?.id ?? rb.set_num,
+            id:             sup?.id ?? m.rebrickable_id,
             set_number:     sn,
-            rebrickable_id: rb.set_num,
-            name:           rb.name,
-            year:           rb.year,
+            rebrickable_id: m.rebrickable_id,
+            name:           m.name,
+            year:           m.year,
             theme:          sup?.theme ?? '',
             subtheme:       sup?.subtheme ?? null,
-            pieces:         rb.num_parts ?? null,
+            pieces:         m.pieces,
             minifigs:       sup?.minifigs ?? null,
-            image_url:      rb.set_img_url ?? null,
+            image_url:      m.image_url,
             description:    null,
             age_range:      sup?.age_range ?? null,
             lego_mrp_inr:   sup?.lego_mrp_inr ?? null,
@@ -96,7 +96,7 @@ export default async function ComparePage(props: Props) {
             updated_at:     '',
           };
         });
-        total           = rbResult.count;
+        total           = mergedTotal(rbResult.count, rbResult.results.length, merged.length);
         usedRebrickable = true;
       }
     } catch (err) {
@@ -186,8 +186,8 @@ export default async function ComparePage(props: Props) {
         <div className="max-w-site mx-auto">
           <div className="flex flex-col md:flex-row items-center gap-6">
             <div className="flex-1">
-              <h1 className="font-heading text-primary text-5xl md:text-6xl mb-2">
-                COMPARE LEGO PRICES IN INDIA
+              <h1 className="font-heading text-primary text-5xl mb-2">
+                Compare LEGO prices in India
               </h1>
               <p className="text-gray-300 font-body">
                 {total > 0

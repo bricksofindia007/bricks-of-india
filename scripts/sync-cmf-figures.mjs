@@ -7,6 +7,8 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { protectCorrected } from './lib/cmf-corrected.mjs';
+import { CMF_SERIES } from './lib/cmf-series.mjs';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -28,40 +30,7 @@ const sb     = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SU
 const RB_KEY = process.env.REBRICKABLE_API_KEY;
 const UA     = 'BricksOfIndia-CMFSync/1.0 (+https://bricksofindia.com)';
 
-const CMF_SERIES = [
-  { base: '8683',  name: 'Series 1 Minifigures',  year: 2010 },
-  { base: '8684',  name: 'Series 2 Minifigures',  year: 2011 },
-  { base: '8803',  name: 'Series 3 Minifigures',  year: 2011 },
-  { base: '8804',  name: 'Series 4 Minifigures',  year: 2012 },
-  { base: '8805',  name: 'Series 5 Minifigures',  year: 2012 },
-  { base: '8827',  name: 'Series 6 Minifigures',  year: 2012 },
-  { base: '8831',  name: 'Series 7 Minifigures',  year: 2013 },
-  { base: '8833',  name: 'Series 8 Minifigures',  year: 2013 },
-  { base: '71000', name: 'Series 9 Minifigures',  year: 2013 },
-  { base: '71001', name: 'Series 10 Minifigures', year: 2013 },
-  { base: '71002', name: 'Series 11 Minifigures', year: 2014 },
-  { base: '71007', name: 'Series 12 Minifigures', year: 2014 },
-  { base: '71008', name: 'Series 13 Minifigures', year: 2015 },
-  { base: '71010', name: 'Series 14 Minifigures', year: 2015 },
-  { base: '71011', name: 'Series 15 Minifigures', year: 2016 },
-  { base: '71013', name: 'Series 16 Minifigures', year: 2016 },
-  { base: '71018', name: 'Series 17 Minifigures', year: 2017 },
-  { base: '71021', name: 'Series 18 Minifigures', year: 2018 },
-  { base: '71025', name: 'Series 19 Minifigures', year: 2019 },
-  { base: '71027', name: 'Series 20 Minifigures', year: 2020 },
-  { base: '71029', name: 'Series 21 Minifigures', year: 2021 },
-  { base: '71032', name: 'Series 22 Minifigures', year: 2022 },
-  { base: '71034', name: 'Series 23 Minifigures', year: 2022 },
-  { base: '71037', name: 'Series 24 Minifigures', year: 2023 },
-  { base: '71045', name: 'Series 25 Minifigures', year: 2024 },
-  { base: '71047', name: 'Series 26 Minifigures', year: 2024 },
-  { base: '71048', name: 'Series 27 Minifigures', year: 2024 },
-  // The four official names, as the product pages give them (25 Dec 2026).
-  { base: '71051', name: 'Animals Series 28', year: 2026 },
-  { base: '71052', name: 'Series 29', year: 2026 },
-  { base: '71053', name: 'Shrek Series', year: 2026 },
-  { base: '71054', name: 'Series 30', year: 2027 },
-];
+
 
 async function fetchFigures(series) {
   const url = `https://rebrickable.com/api/v3/lego/sets/?search=${series.base}&page_size=50`;
@@ -69,7 +38,7 @@ async function fetchFigures(series) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   return (data.results ?? [])
-    .filter(s => new RegExp(`^${series.base}-\\d+$`).test(s.set_num) && !/sealed|box|pack|complete|random/i.test(s.name))
+        .filter(s => new RegExp(`^${series.base}-\\d+$`).test(s.set_num) && !/\b(sealed|box|pack|complete|random|all sets)\b/i.test(s.name) && !/^\d+-\d+$/.test(s.name))
     .map(s => ({
       figure_number:     s.set_num,
       series_set_number: series.base,
@@ -90,7 +59,7 @@ async function main() {
   for (const series of CMF_SERIES) {
     try {
       const figures = await fetchFigures(series);
-      const { error } = await sb.from('cmf_figures').upsert(figures, { onConflict: 'figure_number' });
+      const { error } = await sb.from('cmf_figures').upsert(protectCorrected(figures), { onConflict: 'figure_number' });
       if (error) throw error;
       console.log(`✓ ${series.name}: ${figures.length} figures`);
       total += figures.length;

@@ -21,7 +21,7 @@ export default function BrickStoriesPage() {
     <div className="bg-white min-h-screen">
       <div className="py-12 px-4" style={{ background: '#FBF3DF' }}>
         <div className="max-w-site mx-auto">
-          <h1 className="font-heading text-5xl md:text-6xl mb-3" style={{ color: 'var(--boi-navy)' }}>
+          <h1 className="font-heading text-5xl mb-3" style={{ color: 'var(--boi-navy)' }}>
             Brick Stories
           </h1>
           <p className="font-body text-xl italic mb-4" style={{ color: 'var(--boi-navy)' }}>

@@ -41,10 +41,11 @@ export default async function CorrectionsPage() {
   return (
     <div className="bg-white min-h-screen">
       <div className="max-w-3xl mx-auto px-4 py-12">
-        <h1 className="font-heading text-dark text-5xl mb-2">CORRECTIONS</h1>
+        <h1 className="font-heading text-dark text-5xl mb-2">Corrections</h1>
         <div className="font-body text-gray-600 leading-relaxed space-y-4 mb-10">
           <p>We get things wrong sometimes. When we do, we fix the page itself, leave a dated note on it saying what changed, and list it here. No quiet edits, no pretending it never happened.</p>
           <p>Spotted something we got wrong? <Link href="/contact" className="underline hover:no-underline">Tell us</Link> and we&apos;ll fix it.</p>
+          <p>Every group has a friend who says, &quot;I got it for much less.&quot; Our older reviews are that friend: they keep the price from the day they were written. For today&apos;s price, check the set&apos;s own page.</p>
         </div>
         {renameCount > 0 && renameDate && (
           <div className="border-2 border-border rounded-xl p-4 mb-6">

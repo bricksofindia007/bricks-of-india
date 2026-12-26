@@ -8,6 +8,7 @@ loader, and checks the loaded text equals the file (line endings and outer space
 A file that did not load falls back to the public text and fails the check.
 """
 import importlib
+import json
 import os
 import sys
 from pathlib import Path
@@ -24,9 +25,14 @@ CHECKS = [
     ('prompts/quiet-panic-persona.txt', 'BOI_QUIET_PANIC_PERSONA_PATH', 'quiet_panic_script_gen', 'PERSONA_RULES'),
     ('prompts/caption-scope-note.txt', 'BOI_SOCIAL_SCOPE_PATH', 'caption_writer', 'CAPTION_SCOPE_NOTE'),
     ('prompts/caption-disclaimer.txt', 'BOI_SOCIAL_DISCLAIMER_PATH', 'caption_writer', 'DISCLAIMER'),
+    ('prompts/quiet-panic-reference-scripts.json', 'BOI_QP_REFERENCE_SCRIPTS_PATH', 'quiet_panic_script_gen', '_load_reference_scripts()'),
     ('codex/BOI_Codex_v2.md', 'BOI_CODEX_PATH', 'caption_writer', '_load_codex()'),
     ('codex/BOI_Codex_v2_qp_condensed.md', 'BOI_CODEX_QP_CONDENSED_PATH', 'quiet_panic_script_gen', '_load_codex()'),
     ('codex/BOI_Codex_v2_qp_trimmed.md', 'BOI_CODEX_QP_TRIMMED_PATH', 'quiet_panic_script_gen', '_load_trimmed_codex()'),
+    ('prompts/coherence-judge.txt', 'BOI_COHERENCE_JUDGE_PATH', 'coherence_judge', 'judge_prompt()'),
+    ('prompts/banned-patterns.json', 'BOI_BANNED_PATTERNS_PATH', 'gates', 'banned_patterns()'),
+    ('prompts/quiet-panic-banned-patterns.json', 'BOI_QP_BANNED_PATTERNS_PATH', 'qp_banned_patterns', 'banned_patterns()'),
+    ('prompts/g19-rule.txt', 'BOI_G19_RULE_PATH', 'config.g19', 'g19_rule()'),
 ]
 
 
@@ -39,10 +45,14 @@ def main() -> int:
         print('usage: prove_private_files.py <fetched dir>', file=sys.stderr)
         return 2
     base = Path(sys.argv[1])
+    # The judge texts come from their own fetch folder (BOI_PROVE_JUDGE_DIR, set by the fetch action), not the main one.
+    judge_base = Path(os.environ.get('BOI_PROVE_JUDGE_DIR') or base)
+    def where(rel):
+        return judge_base / rel if rel.startswith(('prompts/coherence-judge', 'prompts/banned-patterns', 'prompts/quiet-panic-banned-patterns', 'prompts/g19-rule')) else base / rel
     failures = 0
     # Set every variable first: the modules read them when imported.
     for rel, env, _, _ in CHECKS:
-        path = base / rel
+        path = where(rel)
         if not path.is_file() or path.stat().st_size == 0:
             print(f'{rel}: missing or empty')
             failures += 1
@@ -60,13 +70,18 @@ def main() -> int:
                 print(f'{mod}: import failed ({type(exc).__name__})')
                 return 1
     for rel, env, mod, attr in CHECKS:
-        expected = norm((base / rel).read_text(encoding='utf-8'))
+        expected = norm(where(rel).read_text(encoding='utf-8'))
         module = modules[mod]
         if attr.endswith('()'):
             loaded = getattr(module, attr[:-2])()
         else:
             loaded = getattr(module, attr)
-        ok = bool(expected) and norm(loaded) == expected
+        if isinstance(loaded, str):  # a text: compare the normalised text
+            ok = bool(expected) and norm(loaded) == expected
+        elif loaded and isinstance(loaded[0], tuple):  # a list of (label, text) pairs: compare the parsed JSON
+            ok = bool(expected) and json.loads(expected) == [{'label': a, 'text': b} for a, b in loaded]
+        else:  # a list of strings (the banned patterns): compare the parsed JSON
+            ok = bool(expected) and json.loads(expected) == list(loaded)
         print(f'{rel} via {mod}.{attr.rstrip("()")}: {"ok" if ok else "FAILED"}')
         if not ok:
             failures += 1

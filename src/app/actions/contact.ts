@@ -46,13 +46,19 @@ export async function submitContact(
 
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
-    await resend.emails.send({
+    // The provider reports a refused message in the result, it does not throw: that is a failure too.
+    const { error } = await resend.emails.send({
       from:    'Bricks of India <abhinav@bricksofindia.com>',
       to:      recipientFor(topic, FEATURE_FLAGS.privacyRequestOption, CONTACT_EMAIL),
       replyTo: email,
       subject: `[Contact] ${subject}`,
       text:    `From: ${name} <${email}>\n\n${message}`,
     })
+    if (error) {
+      // Only the provider's error name is logged: never the visitor's name, email, subject or message.
+      console.error('[contact] send refused', error.name)
+      return { ok: false, error: 'Could not send your message. Please try again later.' }
+    }
     return { ok: true }
   } catch (err) {
     console.error('[contact] send failed', err)

@@ -16,9 +16,10 @@ import { formatPrice, whatsappShareUrl, socialCardImage, setMetaDescription } fr
 import { HERO_FALLBACK_PICTURE } from '@/lib/visitor-pictures';
 import { MASCOTS } from '@/lib/brand';
 import { resolveThemeSlug } from '@/lib/themeMapping';
-import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge, LowestIn90Badge } from '@/components/ui/Badge';
+import { Badge, LowestIn90Badge } from '@/components/ui/Badge';
+import { priceLineTwo, discountPercent } from '@/lib/price-lines';
 import { lowestTagsFor, HISTORY_ROW_LIMIT } from '@/lib/lowest-90';
-import { priceLabel, normalise, type SetPriceSummary } from '@/lib/price-summary';
+import { priceLabel, normalise, storeName, type SetPriceSummary } from '@/lib/price-summary';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { setRobotsNoindex } from '@/lib/indexing-price';
@@ -443,7 +444,7 @@ export default async function SetPage(props: Props) {
               {set.age_range && <Badge variant="grey">Ages {set.age_range}</Badge>}
               {set.pieces != null && set.pieces > 0 ? <Badge variant="grey">{set.pieces.toLocaleString()} pcs</Badge> : null}
             </div>
-            <h1 className="font-heading text-dark text-4xl md:text-5xl leading-tight mb-2">{set.name}</h1>
+            <h1 className="font-heading text-dark text-5xl leading-tight mb-2">{set.name}</h1>
             <p className="text-gray-600 font-price text-sm mb-4">Set #{set.set_number}</p>
             {FEATURE_FLAGS.myCollectionHearts && (
               <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -458,14 +459,16 @@ export default async function SetPage(props: Props) {
             {(anchorMrp || (set.lego_mrp_inr && set.mrp_verified)) && (
               <div className="bg-light-grey rounded-xl p-4 mb-6 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs text-gray-400 uppercase tracking-wide font-bold">
+                  <p className="text-xs text-gray-400 tracking-wide font-bold">
                     MRP
                   </p>
                   <p className="font-price text-2xl font-bold text-dark">{formatPrice(anchorMrp ?? set.lego_mrp_inr!)}</p>
                 </div>
                 {summary?.deal_tier ? (
                   <FreshOnly scrapedAt={summary.best_scraped_at} fallback={<span className="text-3xl">🏷️</span>}>
-                    <DealBadge tier={summary.deal_tier} pct={summary.discount_pct} />
+                    {discountPercent(summary.discount_pct)! >= 10 && (
+                      <span className="rounded-md px-2 py-0.5 text-white text-sm font-semibold whitespace-nowrap" style={{ background: '#117a07' }}>{discountPercent(summary.discount_pct)}% off</span>
+                    )}
                   </FreshOnly>
                 ) : <span className="text-3xl">🏷️</span>}
               </div>
@@ -474,7 +477,7 @@ export default async function SetPage(props: Props) {
             {/* ── PRICE COMPARISON TABLE ────────────────────────────────────── */}
             <div className="border-2 border-dark rounded-2xl overflow-hidden mb-2">
               <div className="bg-dark px-5 py-3 flex items-center justify-between">
-                <h2 className="font-heading text-primary text-xl">COMPARE PRICES IN INDIA</h2>
+                <h2 className="font-heading text-primary text-xl">Compare prices in India</h2>
               </div>
 
               <div className="divide-y divide-border">
@@ -504,8 +507,9 @@ export default async function SetPage(props: Props) {
                       <div className="flex items-center justify-between gap-3 flex-wrap">
                         <div className="flex items-center gap-3">
                           <FreshOnly scrapedAt={summary?.best_scraped_at}>
-                            {atBest && label?.kind === 'best' && <BestPriceBadge />}
-                            {atBest && label?.kind === 'only' && <OnlyAtBadge store={store.name} />}
+                            {atBest && store.id === label?.stores[0] && priceLineTwo(label?.kind ?? null, (label?.stores ?? []).map((id) => storeName(id))) && (
+                              <span className="text-xs text-gray-600">{priceLineTwo(label?.kind ?? null, (label?.stores ?? []).map((id) => storeName(id)))}</span>
+                            )}
                             {lowest90Ids.has(store.id) && <LowestIn90Badge />}
                           </FreshOnly>
                           <span className="font-bold text-dark">{store.name}</span>
@@ -596,7 +600,7 @@ export default async function SetPage(props: Props) {
             {/* Set Description */}
             {set.description && (
               <div className="mb-6">
-                <h2 className="font-heading text-dark text-2xl mb-3">SET DETAILS</h2>
+                <h2 className="font-heading text-dark text-2xl mb-3">Set details</h2>
                 <p className="text-gray-600 font-body leading-relaxed">{set.description}</p>
               </div>
             )}
@@ -607,7 +611,7 @@ export default async function SetPage(props: Props) {
                 <div className="flex items-start gap-4">
                   <Image src={MASCOTS.red.judging} alt="Verdict" width={80} height={80} className="object-contain shrink-0" />
                   <div>
-                    <h2 className="font-heading text-dark text-2xl mb-1">BRICKS OF INDIA VERDICT</h2>
+                    <h2 className="font-heading text-dark text-2xl mb-1">Bricks of India verdict</h2>
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-primary text-lg">{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span>
                       <span className="text-sm text-gray-400">{`(${review.rating}/5)`}</span>
@@ -634,7 +638,7 @@ export default async function SetPage(props: Props) {
 
             {/* FAQ */}
             <div className="mb-6">
-              <h2 className="font-heading text-dark text-2xl mb-4">FREQUENTLY ASKED QUESTIONS</h2>
+              <h2 className="font-heading text-dark text-2xl mb-4">Frequently asked questions</h2>
               <div className="space-y-3">
                 {(() => { const faqs = [
                   ...answerItems,
@@ -705,7 +709,7 @@ export default async function SetPage(props: Props) {
         {/* Related Coverage (GEO-05b Phase 3) */}
         {relatedCoverage.length > 0 && (
           <div className="mt-12">
-            <h2 className="font-heading text-dark text-3xl mb-6">RELATED COVERAGE</h2>
+            <h2 className="font-heading text-dark text-3xl mb-6">Related coverage</h2>
             <div className="flex flex-col gap-3">
               {relatedCoverage.map((a) => (
                 <Link

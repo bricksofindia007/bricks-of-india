@@ -1,0 +1,12 @@
+{
+  "_note": "Synthetic rules for tests only. The real rules are in the private repository and are never kept here.",
+  "foreign_price": "ZZ(\\d[\\d,]*(?:\\.\\d+)?)",
+  "named_source": "\\bTestShop\\b",
+  "forecast": "\\b(will zorp|zorp in \\d+ days)\\b",
+  "not_news": [
+    {"pattern": "greet party", "flags": "i", "why": "greeting"},
+    {"pattern": "listing page", "flags": "i", "why": "site listing"},
+    {"pattern": "press drop", "flags": "i", "why": "press release"},
+    {"pattern": "their own scheme", "flags": "i", "why": "another site’s own programme"}
+  ]
+}

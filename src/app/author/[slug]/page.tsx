@@ -66,7 +66,7 @@ export default async function AuthorPage(props: Props) {
 
   return (
     <div className="max-w-site mx-auto px-4 py-10">
-      <h1 className="font-heading text-dark text-4xl mb-2">{author.name}</h1>
+      <h1 className="font-heading text-dark text-5xl mb-2">{author.name}</h1>
       {author.role && <p className="text-gray-600 mb-6">{author.role}, Bricks of India</p>}
       {bio && <p className="text-gray-800 leading-relaxed mb-10 max-w-prose">{bio}</p>}
       {news && news.length > 0 && (

@@ -1,4 +1,5 @@
 import { inStockPriceRows } from '@/lib/price-index';
+import { compareSeries, totalWords, unitOf, yearRange } from '@/lib/cmf-units';
 import { must } from '@/lib/read-result';
 import { keepEnabled } from '@/lib/store-filter';
 import { enabledStoreIds } from '@/lib/stores';
@@ -48,6 +49,7 @@ export type PriceData = {
 };
 
 export type SeriesData = {
+  setNumber: string;
   theme:   string;
   year:    number;
   figures: FigureData[];
@@ -62,7 +64,7 @@ const loadMinifigRows = storedCache(async () => {
     .order('series_set_number', { ascending: true })
     .order('figure_index',       { ascending: true }));
   return data ?? [];
-}, ['minifig_rows'], { revalidate: ARTICLE_COPY_SECONDS });
+}, ['minifig_rows_v2'], { revalidate: ARTICLE_COPY_SECONDS });
 
 
 export default async function MinifigHqPage() {
@@ -79,6 +81,7 @@ export default async function MinifigHqPage() {
   for (const row of (rawRows ?? []) as CmfRow[]) {
     if (!bySeriesMap.has(row.series_set_number)) {
       bySeriesMap.set(row.series_set_number, {
+        setNumber: row.series_set_number,
         theme:   row.series_name,
         year:    row.year ?? 0,
         figures: [],
@@ -95,7 +98,7 @@ export default async function MinifigHqPage() {
   // Build SeriesData[], newest year first; track series_set_number → index for price mapping
   const seriesSetToIdx = new Map<string, number>();
   const seriesList: SeriesData[] = Array.from(bySeriesMap.entries())
-    .sort(([, a], [, b]) => b.year - a.year || b.theme.localeCompare(a.theme))
+    .sort(([, a], [, b]) => compareSeries(a, b))
     .map(([key, val], i) => { seriesSetToIdx.set(key, i); return val; });
 
   // Fetch store prices by base series set_number (blind-bag level, not individual figures)
@@ -109,21 +112,22 @@ export default async function MinifigHqPage() {
     }
   }
 
-  const totalFigures = seriesList.reduce((sum, s) => sum + s.figures.length, 0);
+  const totalFigures = seriesList.reduce((sum, s) => sum + (unitOf(s.setNumber) === 'figures' ? s.figures.length : 0), 0);
+  const totalCars = seriesList.reduce((sum, s) => sum + (unitOf(s.setNumber) === 'cars' ? s.figures.length : 0), 0);
 
   return (
     <div style={{ background: '#fff', minHeight: '100vh', fontFamily: 'var(--font-inter), sans-serif', color: 'var(--boi-text)' }}>
 
       {/* Header — top-level page pattern (no longer a /lab tool) */}
       <div style={{ padding: '20px 28px 0', borderLeft: '4px solid #F7A800', margin: '8px 24px 0' }}>
-        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.7rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
+        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.75rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
           Minifig HQ — LEGO CMF Collectible Minifigures
         </h1>
-        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.85rem', margin: '0 0 2px' }}>
+        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', margin: '0 0 2px' }}>
           Every Collectible Minifigures (CMF) series, browsable by figure. Click any figure to see it larger.
         </p>
-        <p style={{ color: '#CBD5E0', fontSize: '0.72rem', margin: 0 }}>
-          {seriesList.length} series · {totalFigures} figures · 2010–2026
+        <p style={{ color: '#CBD5E0', fontSize: '0.875rem', margin: 0 }}>
+          {seriesList.length} series · {totalWords(totalFigures, totalCars)} · {yearRange(seriesList)}
         </p>
       </div>
 

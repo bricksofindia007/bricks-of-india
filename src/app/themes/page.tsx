@@ -18,7 +18,7 @@ export default function ThemesPage() {
       <div className="bg-dark py-12 px-4">
         <div className="max-w-site mx-auto flex items-center gap-6">
           <div className="flex-1">
-            <h1 className="font-heading text-primary text-6xl mb-2">BROWSE BY THEME</h1>
+            <h1 className="font-heading text-primary text-6xl mb-2">Browse by theme</h1>
             <p className="text-gray-300 font-body text-lg">
               From Technic to Botanical — whatever destroys your wallet, we&apos;ve got it covered.
               Pick a theme and find the best prices in India.

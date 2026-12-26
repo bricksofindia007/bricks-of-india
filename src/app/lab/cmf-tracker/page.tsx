@@ -61,7 +61,7 @@ const loadCmfTrackerRows = storedCache(async () => {
     .order('series_set_number', { ascending: true })
     .order('figure_index',       { ascending: true }));
   return data ?? [];
-}, ['cmf_tracker_rows'], { revalidate: ARTICLE_COPY_SECONDS });
+}, ['cmf_tracker_rows_v2'], { revalidate: ARTICLE_COPY_SECONDS });
 
 
 export default async function CmfTrackerPage() {
@@ -115,16 +115,16 @@ export default async function CmfTrackerPage() {
 
       {/* Header — lab tool pattern */}
       <div style={{ padding: '20px 28px 0', borderLeft: '4px solid #F7A800', margin: '8px 24px 0' }}>
-        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.78rem', fontWeight: 600, textDecoration: 'none' }}>
+        <Link href="/lab" style={{ color: 'var(--boi-blue)', fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>
           ← The Lab
         </Link>
-        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.7rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
+        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontWeight: 700, fontSize: '1.75rem', color: 'var(--boi-text)', margin: '4px 0 2px' }}>
           CMF Tracker
         </h1>
-        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.85rem', margin: '0 0 2px' }}>
+        <p style={{ color: 'var(--boi-text-secondary)', fontSize: '0.875rem', margin: '0 0 2px' }}>
           Browse every Collectible Minifigures series and track what you own.
         </p>
-        <p style={{ color: '#CBD5E0', fontSize: '0.72rem', margin: 0 }}>
+        <p style={{ color: '#CBD5E0', fontSize: '0.875rem', margin: 0 }}>
           {seriesList.length} series · {totalFigures} figures · 2010–2026
         </p>
       </div>

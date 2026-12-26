@@ -44,7 +44,7 @@ load_dotenv(BASE_DIR / '.env')
 # repo-root utility, not engine.py/publish.py-specific.
 sys.path.insert(0, str((BASE_DIR.parent.parent).resolve()))
 from config.feature_flags import FEATURE_FLAGS  # noqa: E402
-from config.g19 import PROMPT_RULE as G19_RULE, g19_hits  # noqa: E402  (G19, 1 Oct 2026)
+from config.g19 import g19_hits  # noqa: E402  (G19, 1 Oct 2026)
 
 
 def get_secret(name: str, default: str = '') -> str:
@@ -63,7 +63,7 @@ CEREBRAS_API_KEY = get_secret('CEREBRAS_API_KEY')
 # and exactly what was kept/cut. Added 2026-08-19: the full codex (~9,573
 # est. tokens) was the confirmed dominant driver of Cerebras token cost for
 # this pipeline, most of it article-format mechanics VID-QP's own gates
-# never check (India Paragraph, affiliate codes, article lint gates, etc.).
+# never check (the article-format blocks, the partner-code lines, the article lint gates, etc.).
 
 # Groq-fallback-path-only codex, added 2026-08-22 (qwen rollout). The full
 # condensed codex document above exceeds Groq's free-tier 8,000 TPM cap (confirmed
@@ -156,7 +156,7 @@ def _gemini_pace() -> None:
 # Confirmed by sweeping every integer price Rs.1,000-99,999 through
 # price_to_words(): EVERY price under Rs.21,121 fits in <=7 words with no
 # exception; from Rs.21,121 up, 58.3% of prices need 8 words. (The two
-# five-digit reference scripts in REFERENCE_SCRIPTS above, Rs.34,900 and
+# five-digit reference scripts in the private reference file, Rs.34,900 and
 # Rs.6,900, dodge this only because they're round numbers with no
 # tens/ones remainder -- coincidence, not evidence 5-digit prices are
 # safe.) Since the price phrase is a HARD GATE reproduced verbatim (see
@@ -319,51 +319,12 @@ def check_caption_length_budget(segments: list) -> dict:
     return {'pass': False, 'detail': detail, 'estimated_total': estimated_total, 'segments': segment_breakdown}
 
 
-# Few-shot reference scripts -- the 3 originally operator-approved tone
-# examples from the VID-QP-01 brief (private repository) section 12, plus RB20 and WALL-E's
-# real operator-approved final scripts (quiet_panic_posts rows d6531082
-# and 443b9159, fetched and confirmed live 2026-07-31, not re-derived from
-# a draft/test json). Kept as a fixed module constant -- these are curated
-# few-shot anchors, not something meant to drift as new videos get
-# approved; update this list deliberately, by hand, if the operator wants
-# a fresher example set.
-REFERENCE_SCRIPTS = [
-    ('WhatsApp Group set (original brief example)',
-     'This is not a LEGO set. This is a family WhatsApp group waiting to '
-     'happen. Two thousand two hundred pieces. Sharma ji\'s son doesn\'t '
-     'have this many achievements. Six thousand nine hundred rupees. '
-     'That\'s one full month of Swiggy. Gone. Verdict: buy it. Swiggy can '
-     'wait. This cannot.'),
-    ('Concorde set (original brief example)',
-     'The real Concorde flew faster than sound. This one flies straight '
-     'into your credit card statement. Thirty four thousand nine hundred '
-     'rupees. That\'s a Goa trip. Round trip. With snacks. The real '
-     'Concorde retired in 2003. This one isn\'t going anywhere. Verdict: '
-     'buy it. Some flights you only get once.'),
-    ('9000-piece set (original brief example)',
-     'Nine thousand pieces. This is not a set. This is a relationship. '
-     'No-cost EMI available. Emphasis on \'no cost.\' Emotionally, this '
-     'will cost everything. Your mother will ask why you bought this. You '
-     'will not have an answer. Verdict: buy it. Some questions don\'t '
-     'need answers.'),
-    ('Oracle Red Bull Racing RB20 (77243) -- real approved+posted script, '
-     'quiet_panic_posts d6531082',
-     'Two hundred fifty one pieces. This is a Formula One team\'s '
-     'marketing budget... on your coffee table. Red Bull\'s real pit crew '
-     'changes all four tyres in under two seconds. You will take twenty '
-     'minutes. And call it engineering. Two thousand nine hundred ninety '
-     'nine rupees. One Swiggy order. No guilt. Verdict: buy it. The real '
-     'RB20 needs a garage. This needs a shelf... and no self-control.'),
-    ('WALL-E and EVE (43279) -- real operator-approved script, '
-     'quiet_panic_posts 443b9159',
-     'Two robots. One wasteland. Zero people asking if you\'re single. '
-     'Eight hundred eleven pieces. WALL-E waited seven hundred years '
-     'alone. You get one weekend... also alone. Seven thousand seven '
-     'hundred forty nine rupees. That\'s one month\'s phone EMI... for a '
-     'robot who found love before you did. Verdict: buy it. The real '
-     'WALL-E waited seven hundred years for love. Your shelf just needs a '
-     'corner.'),
-]
+# Few-shot reference scripts: the private copy named by BOI_QP_REFERENCE_SCRIPTS_PATH
+# (a JSON list of {"label", "text"} objects). No example text is kept in this repository.
+# Loaded when the reference block is built, so a missing file stops the job before any model call.
+def _load_reference_scripts() -> list:
+    raw = json.loads(_load_text_qp('BOI_QP_REFERENCE_SCRIPTS_PATH'))
+    return [(item['label'], item['text']) for item in raw]
 
 
 # ---------------------------------------------------------------------------
@@ -454,7 +415,7 @@ PERSONA_RULES = _load_text_qp('BOI_QUIET_PANIC_PERSONA_PATH')
 
 def _build_reference_block() -> str:
     blocks = []
-    for label, text in REFERENCE_SCRIPTS:
+    for label, text in _load_reference_scripts():
         blocks.append(f'[{label}]\n{text}')
     return '\n\n'.join(blocks)
 

@@ -28,15 +28,15 @@ function LoginPage() {
   return (
     <div style={{ minHeight: '100vh', background: '#0F2D6B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ background: '#fff', borderRadius: 12, padding: '40px 36px', width: '100%', maxWidth: 360, boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }}>
-        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontSize: 24, fontWeight: 700, color: '#0F2D6B', marginBottom: 4 }}>BOI Admin</h1>
-        <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 24 }}>Newsletter</p>
+        <h1 style={{ fontFamily: 'var(--font-fredoka)', fontSize: '1.5rem', fontWeight: 700, color: '#0F2D6B', marginBottom: 4 }}>BOI Admin</h1>
+        <p style={{ fontSize: '0.875rem', color: '#6B7280', marginBottom: 24 }}>Newsletter</p>
         <form action={login}>
           <TurnstileWidget />
           <input
             type="password" name="password" placeholder="Admin password" required autoFocus
-            style={{ width: '100%', padding: '10px 12px', border: '2px solid #E4E7EB', borderRadius: 8, fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box', marginBottom: 12, outline: 'none' }}
+            style={{ width: '100%', padding: '10px 12px', border: '2px solid #E4E7EB', borderRadius: 8, fontSize: '0.875rem', fontFamily: 'inherit', boxSizing: 'border-box', marginBottom: 12, outline: 'none' }}
           />
-          <button type="submit" style={{ width: '100%', padding: '10px 12px', background: '#0F2D6B', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 700, fontFamily: 'var(--font-fredoka)', cursor: 'pointer' }}>
+          <button type="submit" style={{ width: '100%', padding: '10px 12px', background: '#0F2D6B', color: '#fff', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, fontFamily: 'var(--font-fredoka)', cursor: 'pointer' }}>
             Enter →
           </button>
         </form>
@@ -86,43 +86,43 @@ function DraftCard({ draft }: { draft: NewsletterDraft }) {
   return (
     <div style={{ background: '#fff', border: '1px solid #E4E7EB', borderRadius: 12, padding: '18px 20px', marginBottom: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 4 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#F7A800', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+        <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#F7A800', textTransform: 'uppercase', letterSpacing: 0.5 }}>
           Issue #{draft.issue_number ?? '?'}
         </span>
-        <span style={{ fontSize: 11, color: '#9CA3AF' }}>
+        <span style={{ fontSize: '0.875rem', color: '#9CA3AF' }}>
           created {new Date(draft.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
         </span>
       </div>
-      <h2 style={{ fontSize: 16, fontWeight: 700, color: '#1F2937', margin: '0 0 12px' }}>{draft.subject}</h2>
+      <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#1F2937', margin: '0 0 12px' }}>{draft.subject}</h2>
 
       {copy.boi_take && (
-        <p style={{ fontSize: 13, color: '#374151', lineHeight: 1.5, marginBottom: 10 }}>
+        <p style={{ fontSize: '0.875rem', color: '#374151', lineHeight: 1.5, marginBottom: 10 }}>
           <strong>Opener: </strong>{copy.boi_take}
         </p>
       )}
       {copy.big_one_blurb && (
-        <p style={{ fontSize: 13, color: '#374151', lineHeight: 1.5, marginBottom: 10 }}>
+        <p style={{ fontSize: '0.875rem', color: '#374151', lineHeight: 1.5, marginBottom: 10 }}>
           <strong>Big one: </strong>{copy.big_one_blurb}
         </p>
       )}
       {priceRadar.length > 0 && (
         <div style={{ marginBottom: 10 }}>
-          <strong style={{ fontSize: 13, color: '#374151' }}>Price radar:</strong>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 13, color: '#4B5563' }}>
+          <strong style={{ fontSize: '0.875rem', color: '#374151' }}>Price radar:</strong>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: '0.875rem', color: '#4B5563' }}>
             {priceRadar.map((line, i) => <li key={i}>{line}</li>)}
           </ul>
         </div>
       )}
       {verdicts.length > 0 && (
         <div style={{ marginBottom: 10 }}>
-          <strong style={{ fontSize: 13, color: '#374151' }}>Verdict digest:</strong>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 13, color: '#4B5563' }}>
+          <strong style={{ fontSize: '0.875rem', color: '#374151' }}>Verdict digest:</strong>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: '0.875rem', color: '#4B5563' }}>
             {verdicts.map((line, i) => <li key={i}>{line}</li>)}
           </ul>
         </div>
       )}
       {copy.featured_set_spotlight && (
-        <p style={{ fontSize: 13, color: '#374151', lineHeight: 1.5, marginBottom: 14 }}>
+        <p style={{ fontSize: '0.875rem', color: '#374151', lineHeight: 1.5, marginBottom: 14 }}>
           <strong>Featured spotlight: </strong>{copy.featured_set_spotlight}
         </p>
       )}
@@ -131,19 +131,19 @@ function DraftCard({ draft }: { draft: NewsletterDraft }) {
         <form action={approveNewsletterDraft} style={{ margin: 0 }}>
 <CsrfField action="approveNewsletterDraft" />
           <input type="hidden" name="id" value={draft.id} />
-          <button type="submit" style={{ padding: '8px 16px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button type="submit" style={{ padding: '8px 16px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
             ✓ Approve
           </button>
         </form>
         <form action={dismissNewsletterDraft} style={{ margin: 0 }}>
 <CsrfField action="dismissNewsletterDraft" />
           <input type="hidden" name="id" value={draft.id} />
-          <button type="submit" style={{ padding: '8px 16px', background: 'transparent', color: '#991B1B', border: '1px solid #FCA5A5', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button type="submit" style={{ padding: '8px 16px', background: 'transparent', color: '#991B1B', border: '1px solid #FCA5A5', borderRadius: 8, fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
             ✕ Dismiss
           </button>
         </form>
       </div>
-      <p style={{ fontSize: 11, color: '#9CA3AF', marginTop: 10, marginBottom: 0 }}>
+      <p style={{ fontSize: '0.875rem', color: '#9CA3AF', marginTop: 10, marginBottom: 0 }}>
         Approving only changes status to &apos;approved&apos; — sending still requires a manual
         <code style={{ background: '#F3F4F6', padding: '1px 5px', borderRadius: 4, marginLeft: 4 }}>growth-newsletter-send.yml</code> dispatch with this draft&apos;s id.
       </p>
@@ -180,13 +180,13 @@ export default async function NewsletterAdminPage() {
     <div style={{ minHeight: '100vh', background: '#F7F8FA' }}>
       <div style={{ background: '#0F2D6B', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <span style={{ fontFamily: 'var(--font-fredoka)', fontSize: 20, fontWeight: 700, color: '#F7A800' }}>BOI Admin</span>
-          <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginLeft: 12 }}>Newsletter</span>
-          <Link href="/admin/pending" style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginLeft: 16 }}>← Pending Drafts</Link>
+          <span style={{ fontFamily: 'var(--font-fredoka)', fontSize: '1.25rem', fontWeight: 700, color: '#F7A800' }}>BOI Admin</span>
+          <span style={{ fontSize: '0.875rem', color: 'rgba(255,255,255,0.6)', marginLeft: 12 }}>Newsletter</span>
+          <Link href="/admin/pending" style={{ fontSize: '0.875rem', color: 'rgba(255,255,255,0.6)', marginLeft: 16 }}>← Pending Drafts</Link>
         </div>
         <form action={logout} style={{ margin: 0 }}>
         <CsrfField action="logout" />
-          <button type="submit" style={{ padding: '6px 14px', background: 'transparent', color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button type="submit" style={{ padding: '6px 14px', background: 'transparent', color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, fontSize: '0.875rem', cursor: 'pointer', fontFamily: 'inherit' }}>
             Log out
           </button>
         </form>
@@ -196,17 +196,17 @@ export default async function NewsletterAdminPage() {
 
         {/* ── Subscribers ── */}
         <div style={{ background: '#fff', border: '1px solid #E4E7EB', borderRadius: 12, padding: '16px 20px', marginBottom: 24 }}>
-          <h2 style={{ fontSize: 14, fontWeight: 700, color: '#1F2937', margin: '0 0 4px' }}>
+          <h2 style={{ fontSize: '0.875rem', fontWeight: 700, color: '#1F2937', margin: '0 0 4px' }}>
             Subscribers — {activeSubs.length} active {subs.length !== activeSubs.length && `(${subs.length} total)`}
           </h2>
-          {subErr && <p style={{ fontSize: 12, color: '#991B1B' }}>Failed to load — see server logs.</p>}
+          {subErr && <p style={{ fontSize: '0.875rem', color: '#991B1B' }}>Failed to load — see server logs.</p>}
           {subs.length === 0 && !subErr && (
-            <p style={{ fontSize: 13, color: '#6B7280', margin: '8px 0 0' }}>No subscribers yet.</p>
+            <p style={{ fontSize: '0.875rem', color: '#6B7280', margin: '8px 0 0' }}>No subscribers yet.</p>
           )}
           {subs.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10, fontSize: 13 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10, fontSize: '0.875rem' }}>
               <thead>
-                <tr style={{ textAlign: 'left', color: '#6B7280', fontSize: 11, textTransform: 'uppercase' }}>
+                <tr style={{ textAlign: 'left', color: '#6B7280', fontSize: '0.875rem', textTransform: 'uppercase' }}>
                   <th style={{ paddingBottom: 6 }}>Email</th>
                   <th style={{ paddingBottom: 6 }}>Subscribed</th>
                   <th style={{ paddingBottom: 6 }}>Status</th>
@@ -220,7 +220,7 @@ export default async function NewsletterAdminPage() {
                       {new Date(s.subscribed_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
                     <td style={{ padding: '6px 0' }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: s.is_active ? '#166534' : '#991B1B' }}>
+                      <span style={{ fontSize: '0.875rem', fontWeight: 700, color: s.is_active ? '#166534' : '#991B1B' }}>
                         {s.is_active ? 'active' : 'inactive'}
                       </span>
                     </td>
@@ -232,18 +232,18 @@ export default async function NewsletterAdminPage() {
         </div>
 
         {/* ── Pending newsletter drafts ── */}
-        <h2 style={{ fontSize: 14, fontWeight: 700, color: '#1F2937', margin: '0 0 4px' }}>
+        <h2 style={{ fontSize: '0.875rem', fontWeight: 700, color: '#1F2937', margin: '0 0 4px' }}>
           Newsletter drafts awaiting review ({pendingDrafts.length})
         </h2>
-        <p style={{ fontSize: 12, color: '#6B7280', margin: '0 0 14px' }}>
+        <p style={{ fontSize: '0.875rem', color: '#6B7280', margin: '0 0 14px' }}>
           Generated automatically by the growth-engine pipeline. Reads/writes growth.newsletter_drafts directly —
           the same table the real send workflow uses, not a separate system.
         </p>
         {draftErr && (
-          <p style={{ fontSize: 12, color: '#991B1B' }}>Failed to load drafts — see server logs.</p>
+          <p style={{ fontSize: '0.875rem', color: '#991B1B' }}>Failed to load drafts — see server logs.</p>
         )}
         {pendingDrafts.length === 0 && !draftErr ? (
-          <p style={{ fontSize: 13, color: '#6B7280' }}>No drafts pending review right now.</p>
+          <p style={{ fontSize: '0.875rem', color: '#6B7280' }}>No drafts pending review right now.</p>
         ) : (
           pendingDrafts.map((draft) => <DraftCard key={draft.id} draft={draft} />)
         )}

@@ -79,7 +79,7 @@ export default function AboutPage() {
               style={{
                 fontFamily: 'var(--font-fredoka)',
                 fontWeight: 700,
-                fontSize: 'clamp(2.2rem, 5vw, 3.5rem)',
+                fontSize: '2.75rem',
                 color: 'var(--boi-navy)',
                 lineHeight: 1.1,
                 marginBottom: '6px',
@@ -91,7 +91,7 @@ export default function AboutPage() {
               style={{
                 fontFamily: 'var(--font-fredoka)',
                 fontWeight: 700,
-                fontSize: '1.2rem',
+                fontSize: '1.25rem',
                 color: 'var(--boi-red)',
                 marginBottom: '6px',
               }}
@@ -150,7 +150,7 @@ export default function AboutPage() {
               className="space-y-5 leading-relaxed"
               style={{
                 fontFamily: 'var(--font-inter)',
-                fontSize: '1.05rem',
+                fontSize: '1rem',
                 color: 'var(--boi-text)',
                 lineHeight: 1.8,
               }}
@@ -172,7 +172,7 @@ export default function AboutPage() {
 
           {/* ── LEGO Origin Story ── */}
           <section className="mb-12">
-            <div className="space-y-5 leading-relaxed" style={{ fontFamily: 'var(--font-inter)', fontSize: '1.05rem', color: 'var(--boi-text)', lineHeight: 1.8 }}>
+            <div className="space-y-5 leading-relaxed" style={{ fontFamily: 'var(--font-inter)', fontSize: '1rem', color: 'var(--boi-text)', lineHeight: 1.8 }}>
               <figure style={{ float: 'right', margin: '0 0 20px 28px', width: '280px', flexShrink: 0 }}>
                 <div className="rounded-xl overflow-hidden" style={{ border: '2px solid rgba(0,0,0,0.08)' }}>
                   <img
@@ -181,7 +181,7 @@ export default function AboutPage() {
                     style={{ width: '100%', display: 'block' }}
                   />
                 </div>
-                <figcaption style={{ marginTop: '8px', fontSize: '0.78rem', color: 'var(--boi-text-secondary)', fontStyle: 'italic', textAlign: 'center', fontFamily: 'var(--font-inter)' }}>
+                <figcaption style={{ marginTop: '8px', fontSize: '0.875rem', color: 'var(--boi-text-secondary)', fontStyle: 'italic', textAlign: 'center', fontFamily: 'var(--font-inter)' }}>
                   <strong>The car that started all of this. No doors. No regrets.</strong>
                 </figcaption>
               </figure>
@@ -256,7 +256,7 @@ export default function AboutPage() {
                       style={{
                         fontFamily: 'var(--font-fredoka)',
                         fontWeight: 700,
-                        fontSize: '16px',
+                        fontSize: '1rem',
                         color: 'var(--boi-navy)',
                       }}
                     >
@@ -266,7 +266,7 @@ export default function AboutPage() {
                       <div
                         style={{
                           fontFamily: 'var(--font-inter)',
-                          fontSize: '14px',
+                          fontSize: '0.875rem',
                           color: 'var(--boi-text-secondary)',
                           marginTop: '2px',
                         }}
@@ -300,7 +300,7 @@ export default function AboutPage() {
                   background: '#FF0000',
                   color: '#fff',
                   fontFamily: 'var(--font-fredoka)',
-                  fontSize: '1.1rem',
+                  fontSize: '1.125rem',
                 }}
               >
                 <YouTubeIcon />

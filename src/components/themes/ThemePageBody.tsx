@@ -52,7 +52,7 @@ export function ThemePageBody({ view }: { view: ThemeView }) {
             <div>
               <h1
                 className="font-heading text-white"
-                style={{ fontSize: 'clamp(2rem, 5vw, 3rem)', lineHeight: 1.1 }}
+                style={{ fontSize: '2.75rem', lineHeight: 1.1 }}
               >
                 LEGO {theme.name.toUpperCase()}
               </h1>

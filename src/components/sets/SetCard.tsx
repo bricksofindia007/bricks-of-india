@@ -1,6 +1,9 @@
 import { TrackedNextLink } from '@/components/analytics/TrackedNextLink';
 import { formatPrice, slugify } from '@/lib/utils';
-import { Badge, BestPriceBadge, OnlyAtBadge, DealBadge } from '@/components/ui/Badge';
+import { Badge } from '@/components/ui/Badge';
+import { PriceLines } from '@/components/ui/PriceLines';
+import { isPriceFresh } from '@/lib/price-freshness';
+import { toycraCodeLine } from '@/lib/code-line';
 import { SetImage } from '@/components/sets/SetImage';
 import { FreshOnly } from '@/components/ui/FreshOnly';
 import type { LegoSet } from '@/lib/supabase';
@@ -62,7 +65,7 @@ export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
       {/* Info */}
       <div className="p-3">
         <p className="text-xs text-gray-600 font-price mb-1">{set.set_number}</p>
-        <h3 className="font-bold text-dark text-sm leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
+        <h3 className="font-semibold text-dark text-sm leading-tight line-clamp-2 group-hover:text-primary transition-colors mb-2">
           {set.name}
         </h3>
 
@@ -74,25 +77,23 @@ export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
         </div>
 
         {/* Price */}
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            {shownPrice ? (
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <FreshOnly scrapedAt={summary?.best_scraped_at}>
-                    {(label?.kind === 'best' || label?.kind === 'tie') && <BestPriceBadge />}
-                    {label?.kind === 'only' && <OnlyAtBadge store={storeName(label.stores[0])} />}
-                  </FreshOnly>
-                  <span className={`font-price font-bold text-sm ${freshPrice ? 'text-deal-green' : 'text-dark'}`}>
-                    {formatPrice(shownPrice)}
-                  </span>
-                </div>
-                {summary?.deal_tier && (
-                  <FreshOnly scrapedAt={summary.best_scraped_at}>
-                    <DealBadge tier={summary.deal_tier} pct={summary.discount_pct} />
-                  </FreshOnly>
-                )}
-              </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+          <div className="min-w-0 max-w-full">
+            {shownPrice && isPriceFresh(summary?.best_scraped_at) ? (
+              <PriceLines
+                price={shownPrice}
+                mrp={mrpVerified ? mrp : null}
+                pct={summary?.discount_pct}
+                kind={label?.kind ?? null}
+                names={(label?.stores ?? []).map(storeName)}
+                scrapedAt={summary?.best_scraped_at}
+                codeLine={toycraCodeLine({
+                  row: (set as any).prices?.find((p: any) => p.store_id === 'toycra') ?? null,
+                  listedLowest: summary?.best_price_inr,
+                  names: (label?.stores ?? []).map(storeName),
+                  mrp: mrpVerified ? mrp : null,
+                })}
+              />
             ) : mrp && mrpVerified ? (
               <span className="font-price text-sm text-dark font-bold">
                 MRP: {formatPrice(mrp)}
@@ -102,7 +103,7 @@ export function SetCard({ set, priceCount, summary, trackAs }: SetCardProps) {
             )}
 
           </div>
-          <span className="text-xs font-bold text-primary group-hover:underline shrink-0">Compare →</span>
+          <span className="text-xs font-bold text-primary group-hover:underline shrink-0 whitespace-nowrap">Compare →</span>
         </div>
       </div>
     </TrackedNextLink>

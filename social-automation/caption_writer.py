@@ -6,7 +6,7 @@ Voice: Jeremy Clarkson meets Indian wallet anxiety.
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
-from config.g19 import PROMPT_RULE as G19_RULE, g19_hits  # noqa: E402  (G19, 1 Oct 2026)
+from config.g19 import g19_rule, g19_hits  # noqa: E402  (G19, 1 Oct 2026)
 _sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "scripts" / "lib"))
 from ai_guard import AiLimitError, gemini_generate, run_budget  # noqa: E402  (safety limits on every Gemini call)
 import os
@@ -168,7 +168,7 @@ End the caption with exactly this text, no modifications:
             # untouched by this change. CAPTION_SCOPE_NOTE appended
             # last (Phase 4d) so its "don't do X" constraint has
             # recency over the codex's own verdict-system material.
-            system_text = _load_codex() + '\n\n---\n\n' + SYSTEM_PROMPT + '\n\n' + CAPTION_SCOPE_NOTE + '\n\nG19: ' + G19_RULE
+            system_text = _load_codex() + '\n\n---\n\n' + SYSTEM_PROMPT + '\n\n' + CAPTION_SCOPE_NOTE + '\n\nG19: ' + g19_rule()
             res = gemini_generate(
                 client, site='caption', model=MODEL_NAME, system=system_text, user=user_prompt,
                 config=types.GenerateContentConfig(system_instruction=system_text),

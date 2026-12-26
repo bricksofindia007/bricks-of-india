@@ -31,7 +31,7 @@ describe('the four new series names show as they are', () => {
     }
   });
   it('the collector list: 71053 is 2026, 71054 is 2027 and carries the new name', () => {
-    const s = readFileSync('scripts/sync-cmf-figures.mjs', 'utf8');
+    const s = readFileSync('scripts/lib/cmf-series.mjs', 'utf8');
     expect(s).toContain("{ base: '71053', name: 'Shrek Series', year: 2026 }");
     expect(s).toContain("{ base: '71054', name: 'Series 30', year: 2027 }");
   });

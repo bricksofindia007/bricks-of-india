@@ -2,18 +2,35 @@ import { describe, it, expect } from 'vitest';
 import { nameMatchesText, canonicalSetSlug } from '../src/lib/set-identity';
 import { unverifiedSetCitations, citationFeedback, resolveSourceSet } from '../src/lib/set-identity-read';
 
-// Minimal stand-in for sb.from('sets').select().in() -- catalogue rows keyed by set_number.
-function fakeSb(catalog: Record<string, string>) {
+// Minimal stand-in for sb.from(table).select().in() and .eq().in(): `sets` rows are the catalogue,
+// `set_launches` rows (India) are the launch list. Any other table has no rows.
+function fakeSb(catalog: Record<string, string>, launches: Record<string, string> = {}) {
+  const rows = (table: string, nums: string[]) => {
+    const src = table === 'sets' ? catalog : table === 'set_launches' ? launches : {};
+    return nums.filter((n) => src[n]).map((n) => ({ set_number: n, name: src[n] }));
+  };
   return {
-    from: () => ({
+    from: (table: string) => ({
       select: () => ({
-        in: async (_c: string, nums: string[]) => ({
-          data: nums.filter((n) => catalog[n]).map((n) => ({ set_number: n, name: catalog[n] })),
-        }),
+        in: async (_c: string, nums: string[]) => ({ data: rows(table, nums) }),
+        eq: () => ({ in: async (_c: string, nums: string[]) => ({ data: rows(table, nums) }) }),
       }),
     }),
   } as any;
 }
+
+describe('catalogue names (set_launches fallback)', () => {
+  it('a launch-only set (no catalogue row) is named from set_launches', async () => {
+    const sb = fakeSb({}, { '77777': 'Test Launch Set' });
+    const r = await resolveSourceSet(sb, 'https://example.com/a', 'Test Launch Set 77777 is coming', null);
+    expect(r?.setNumber).toBe('77777');
+  });
+  it('a catalogue row wins over a launch row with the same number', async () => {
+    const sb = fakeSb({ '77777': 'Catalogue Name' }, { '77777': 'Test Launch Set' });
+    const r = await resolveSourceSet(sb, 'https://example.com/a', 'Test Launch Set 77777 is coming', null);
+    expect(r).toBeNull(); // the catalogue name does not appear in the text, so no identification
+  });
+});
 
 describe('nameMatchesText', () => {
   it('matches when half the significant tokens appear', () => {
