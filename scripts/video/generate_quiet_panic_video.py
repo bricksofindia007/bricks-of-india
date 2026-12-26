@@ -171,7 +171,7 @@ READING_SPEED_CPS = 15.0
 # Quiet Panic's own private copy, not the general list in
 # scripts/video/gates.py, not imported, per this build's isolation precedent.
 # Quiet Panic is a spoken-script format like VID-P4, so the same spoken-word bans apply.
-from qp_banned_patterns import banned_patterns  # noqa: E402  (the private 24-pattern list)
+from qp_banned_patterns import banned_patterns  # noqa: E402  (the private list)
 
 # New for Quiet Panic -- small manually curated list per the VID-QP-01 brief (private repository)
 # section 2's rule ("no words like 'hubris' that need a dictionary") and
