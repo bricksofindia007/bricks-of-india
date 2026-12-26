@@ -1,4 +1,4 @@
--- boi:issue draft I-N17 (no issue number yet)
+-- boi:issue 1275
 -- Rollback for 20261226230000_set_page_data_priced_related.sql: restores the four-newest related sets (the definition in
 -- 20261222110000_set_page_data_enabled_stores.sql).
 CREATE OR REPLACE FUNCTION public.set_page_data(p_set_number text, p_slug text) RETURNS jsonb
