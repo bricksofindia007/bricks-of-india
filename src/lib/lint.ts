@@ -5,6 +5,7 @@
 
 import { unverifiedSetCitations } from './set-identity-read';
 import { INDIA_COMPARISON_PATTERN } from './india-comparisons';
+import { hasNoIndiaShopSentence } from './news-writer-mends';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { reusedOpener, levenshtein as _levenshtein, normalizeOpenerForSimilarity as _normalizeOpener, OPENER_SIMILARITY_THRESHOLD } from './opener-pattern';
@@ -544,7 +545,11 @@ export async function lintDraft(draft: LintInput, options: LintOptions = {}): Pr
   } else {
     const indiaSeg = body.slice(markerIdx);
     // "Official Indian pricing hasn't been announced yet." stands in for a ₹ figure (G19 + chat, 1 Oct 2026: no US-price estimates).
-    if (!/₹[\d,]+/.test(indiaSeg) && !/official indian pricing hasn['’]?t been announced/i.test(indiaSeg)) {
+    // "No Indian shop we follow has this set yet." stands in for a ₹ figure too, and then no store or comparison is needed.
+    const noIndiaShop = hasNoIndiaShopSentence(indiaSeg);
+    if (noIndiaShop) {
+      indiaParagraphGate = { pass: true, severity: 'ok' };
+    } else if (!/₹[\d,]+/.test(indiaSeg) && !/official indian pricing hasn['’]?t been announced/i.test(indiaSeg)) {
       if (isCommunity) {
         indiaParagraphGate = { pass: false, severity: 'warn', reason: 'No ₹ price found in India paragraph (community content)' };
         warnings.push('[Gate 2 WARN] No INR price in India Paragraph (community content)');

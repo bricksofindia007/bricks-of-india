@@ -2,6 +2,8 @@
 // (scripts/generate-approved-drafts.ts). Pure rules sit in news-writer-checks.ts; this file reads our tables.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { refuseTopic, foreignPriceFindings, forecastFindings, writerSourceText, type WriterFinding } from './news-writer-checks';
+import { noneVerdictFindings, readerAttributionFindings, saleFactsFrom } from './news-writer-mends';
+import { getDeals } from './price-summary';
 
 export type { WriterFinding };
 
@@ -44,10 +46,22 @@ export function writerPostcheck(args: {
   fullBody: string | null;
   excerpt: string | null;
   setName: string | null;
+  verdict?: string | null;
 }): WriterFinding[] {
   const sourceText = writerSourceText({ body: args.fullBody ?? args.excerpt ?? '' });
   return [
     ...foreignPriceFindings(args.body, sourceText),
     ...forecastFindings(args.body, sourceText),
+    ...noneVerdictFindings(args.body, args.verdict ?? null),
+    ...readerAttributionFindings(args.body, sourceText),
   ];
+}
+
+/** Three facts for a sale story from our own stored deal lists. Null when there are none (nothing is invented). */
+export async function saleFactsForWriter(): Promise<string | null> {
+  try {
+    return saleFactsFrom(await getDeals(null));
+  } catch {
+    return null;
+  }
 }
