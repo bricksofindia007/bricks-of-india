@@ -140,6 +140,19 @@ jobs:
 
       - run: npm ci
 
+      - name: Fetch the private news writer rules (pinned)
+        env:
+          BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private news writer rules (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch aa28c193a26b0d0c3992bbacdf24efec21a2cf45 prompts/news-writer-rules.json
+          QUIET
+
+      - name: Write the private news writer rules into the build
+        env:
+          BOI_NEWS_WRITER_RULES_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/news-writer-rules.json
+        run: node scripts/build/write-news-writer-rules.mjs
+
       - name: Next.js build
         run: npm run build
 

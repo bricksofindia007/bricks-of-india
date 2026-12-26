@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { readPageText, readPageJson } from '../src/lib/page-read';
 /**
  * RADAR-04 (batch) — Generate article bodies for all approved pending_drafts
@@ -23,6 +24,8 @@ dotenv.config({ path: '.env.local' });
 
 import { createClient } from '@supabase/supabase-js';
 import { generateWithFailover, BothProvidersFailedError, type DraftGenerationInput, type GenerationOutcome } from '../src/lib/generate-with-failover';
+import { writerPreflight, writerPostcheck, otherRecentSetNames, WriterHeld, type WriterFinding } from '../src/lib/writer-guard';
+import { paidCallCount, setPaidCallCap, PaidCallCapReached } from '../src/lib/paid-calls';
 import { getSecret } from '../src/lib/get-secret';
 import { passesAutoPublishGates } from '../src/lib/auto-publish-gate';
 import { publishOneDraft, PublishInsertError, UnsourcedReviewRefused } from '../src/lib/publish-draft';
@@ -47,6 +50,19 @@ const LIMIT = (() => {
   const i = process.argv.indexOf('--limit');
   return i !== -1 ? parseInt(process.argv[i + 1], 10) : 50;
 })();
+
+// Dry run (manual job, news-writer-dry-run.yml): the daily writer runs on the ids given, at most five drafts and ten
+// model requests, and nothing is published: each draft is kept as rejected with discard_reason dry_run.
+const DRY_RUN = process.env.DRY_RUN === '1';
+const DRY_RUN_IDS = (process.env.DRY_RUN_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 5);
+if (DRY_RUN) {
+  if (!DRY_RUN_IDS.length) throw new Error('DRY_RUN is set but DRY_RUN_IDS is empty; stopped before any call');
+  setPaidCallCap(10);
+  // The count goes to the job summary: a number only, no draft text.
+  process.on('exit', () => {
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `paid model requests: ${paidCallCount()} of 10\n`);
+  });
+}
 
 const DRAFT_ID = (() => {
   const i = process.argv.indexOf('--id');
@@ -314,13 +330,16 @@ async function autoPublish(draft: any, outcome: GenerationOutcome): Promise<{ pa
 
 // ── Per-draft generation wrapper ──────────────────────────────────────────────
 
-async function generateBodyWithFailover(draft: any, batchOpeners?: string[]): Promise<GenerationOutcome> {
+async function generateBodyWithFailover(draft: any, batchOpeners?: string[]): Promise<GenerationOutcome & { writerFindings: WriterFinding[] }> {
   if (!draft.draft_format) throw new Error('Draft has no format — re-run RADAR-03');
 
   // Set identity (2026-09-26): catalogue number AND matching catalogue name,
   // never "the first number in the title" -- see src/lib/set-identity.ts.
   const resolvedSet = await resolveSourceSet(sb, draft.source_url, draft.source_title ?? null, draft.source_excerpt ?? null);
   const setNumber = resolvedSet?.setNumber ?? null;
+
+  // The writer's refusal and the set facts from our tables (shared with the admin button; writer-guard.ts).
+  const pre = await writerPreflight(sb, { title: draft.source_title ?? '', setNumber });
 
   // Reviews sourced from the MyBrickHouse/Toycra retailer pipeline (2026-07-30)
   // carry their own confirmed price/stock, fetched moments before this draft
@@ -385,12 +404,20 @@ ${catalogueFactsPrompt(resolved.facts)}`;
     setNumber,
     fullBody,
     sourceExcerpt:     draft.source_excerpt as string | null,
-    indiaPriceContext: indiaPriceContext + factsBlock,
+    indiaPriceContext: (pre.setFacts ? pre.setFacts + '\n\n' : '') + indiaPriceContext + factsBlock,
     forceOpinionTake:  draft.opinion_forced_take === true,
     gate14,
   };
 
-  return generateWithFailover(input, sb, GEMINI_KEY!, GROQ_KEY ?? undefined, CEREBRAS_KEY ?? undefined, batchOpeners);
+  const outcome = await generateWithFailover(input, sb, GEMINI_KEY!, GROQ_KEY ?? undefined, CEREBRAS_KEY ?? undefined, batchOpeners);
+  const writerFindings = writerPostcheck({
+    body: outcome.body,
+    fullBody,
+    excerpt: (draft.source_excerpt as string | null) ?? null,
+    setName: resolvedSet?.name ?? null,
+    otherSubjects: await otherRecentSetNames(sb, setNumber),
+  });
+  return { ...outcome, writerFindings };
 }
 
 // ── Main (entry-point guard — skipped when imported as a module) ──────────────
@@ -410,6 +437,7 @@ if (IS_MAIN) (async () => {
     .is('draft_body', null)
     .order('created_at', { ascending: true });
   if (DRAFT_ID && DRAFT_ID.length === 36) q = q.eq('id', DRAFT_ID);
+  if (DRY_RUN) q = q.in('id', DRY_RUN_IDS);
   const { data: drafts, error } = await q;
 
   if (error) throw error;
@@ -510,6 +538,20 @@ if (IS_MAIN) (async () => {
       }
 
       const outcome = await generateBodyWithFailover(draft, batchOpeners);
+
+      // Writer checks (writer-guard.ts): a draft with findings is held for a person, never published.
+      if (outcome.writerFindings.length) {
+        const rules = [...new Set(outcome.writerFindings.map((f) => f.rule))].join(', ');
+        const { error: wErr } = await sb.from('pending_drafts').update({ status: 'draft', discard_reason: `writer_checks: ${rules}`.slice(0, 500) }).eq('id', draft.id);
+        if (wErr) { console.error('[supabase-write] table=pending_drafts op=update(holdWriter) error:', wErr); failed++; }
+        console.log(`HELD (writer checks: ${rules}) -- back in /admin/pending`);
+        continue;
+      }
+      if (DRY_RUN) {
+        const { error: dErr } = await sb.from('pending_drafts').update({ status: 'rejected', discard_reason: 'dry_run' }).eq('id', draft.id);
+        console.log(`DRY RUN: written, not published (${outcome.wordCount}w, provider=${outcome.provider}); save ${dErr ? 'failed' : 'ok'}; paid calls so far ${paidCallCount()}`);
+        continue;
+      }
 
       // Gate 14 (#398): shadow findings are logged only. Enforced (chat, 2 Oct
       // 2026): HOLD-FOR-REVIEW mode, never discard. A draft whose only failing
@@ -618,6 +660,13 @@ if (IS_MAIN) (async () => {
     } catch (err: unknown) {
       // A safety-limit refusal stops the whole run (fail loudly); it is not counted as one failed draft.
       if (err instanceof AiLimitError) throw err;
+      if (err instanceof PaidCallCapReached) throw err;
+      if (err instanceof WriterHeld) {
+        const { error: hErr } = await sb.from('pending_drafts').update({ status: 'draft', discard_reason: err.reason.slice(0, 500) }).eq('id', draft.id);
+        if (hErr) { console.error('[supabase-write] table=pending_drafts op=update(holdWriterRefusal) error:', hErr); failed++; }
+        console.log(`HELD (${err.reason}) -- back in /admin/pending`);
+        continue;
+      }
       // Policy locked 2026-06-28 (Abhinav, this session): "what fails through
       // Gemini and Cerebras both should be put in a rejected category and
       // [then] deleted" (Abhinav clarified "recycled" was a slip for

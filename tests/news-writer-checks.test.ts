@@ -1,16 +1,17 @@
 // News writer checks, tested against a synthetic rules file (tests/fixtures/news-writer-rules-test.json).
-// The real rules are private and are read from BOI_NEWS_WRITER_RULES_PATH in production.
-import { describe, it, expect, beforeAll } from 'vitest';
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+// The real rules are private: the build copies them in (src/lib/news-writer-rules.ts). Never in this test.
+import { describe, it, expect, vi } from 'vitest';
 import { foreignPriceFindings, forecastFindings, refuseTopic, writerSourceText, otherSubjectFindings } from '../src/lib/news-writer-checks';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const SOURCE = 'The set is listed at ZZ29.99 by the TestShop. Released in 2026.';
-
-beforeAll(() => {
-  process.env.BOI_NEWS_WRITER_RULES_PATH = resolve(here, 'fixtures/news-writer-rules-test.json');
+vi.mock('../src/lib/news-writer-rules', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  return { RULES_JSON: fs.readFileSync(path.resolve(here, 'fixtures/news-writer-rules-test.json'), 'utf8') };
 });
+
+const SOURCE = 'The set is listed at ZZ29.99 by the TestShop. Released in 2026.';
 
 describe('foreign prices', () => {
   it('a foreign price with its source named and in the source text passes', () => {

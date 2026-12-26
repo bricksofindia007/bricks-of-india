@@ -1,7 +1,9 @@
 name: news-writer-dry-run
 
-# Manual only, started by hand. No schedule. Writes at most 5 drafts (at most 10 paid calls) for the topic ids given.
-# Nothing is published. The written drafts are stored as rejected, with discard_reason dry_run.
+# Manual only, started by hand. Runs the DAILY writer (scripts/generate-approved-drafts.ts) on the topic ids given:
+# at most 5 drafts and 10 model requests in total, including retries and the second and third providers.
+# Nothing is published: each written draft is kept as rejected with discard_reason dry_run.
+# The writer's own output is kept out of the public log by run-quiet.sh.
 on:
   workflow_dispatch:
     inputs:
@@ -20,10 +22,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+      G19_TERMS: ${{ secrets.G19_TERMS }}
+      BRICKSET_API_KEY: ${{ secrets.BRICKSET_API_KEY }}
+      REBRICKABLE_API_KEY: ${{ secrets.REBRICKABLE_API_KEY }}
     steps:
       - name: Refuse unless dry_run is true
         if: inputs.dry_run != true
@@ -47,11 +55,20 @@ jobs:
         env:
           BOI_JOBS_READ_TOKEN: ${{ secrets.BOI_JOBS_READ_TOKEN }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch cfc4f13963a4dbd4d2de9f904e83209246f060eb prompts/news-writer-rules.json
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Fetch the private news writer rules (pinned)" <<'QUIET'
+          bash "$GITHUB_WORKSPACE/scripts/private-job/start.sh" --fetch aa28c193a26b0d0c3992bbacdf24efec21a2cf45 prompts/news-writer-rules.json
+          QUIET
 
-      - name: Run the dry run (at most 5 drafts, 10 paid calls)
+      - name: Write the private news writer rules into the job
         env:
           BOI_NEWS_WRITER_RULES_PATH: ${{ runner.temp }}/boi-jobs-files/prompts/news-writer-rules.json
-          TOPIC_IDS: ${{ inputs.topic_ids }}
-          LIMIT: '5'
-        run: npx tsx scripts/news-writer-dry-run.ts
+        run: node scripts/build/write-news-writer-rules.mjs
+
+      - name: Dry run of the daily writer (at most 5 drafts, 10 model requests)
+        env:
+          DRY_RUN: '1'
+          DRY_RUN_IDS: ${{ inputs.topic_ids }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/run-quiet.sh" "Dry run of the daily writer" <<'QUIET'
+          npx tsx scripts/generate-approved-drafts.ts --limit 5
+          QUIET

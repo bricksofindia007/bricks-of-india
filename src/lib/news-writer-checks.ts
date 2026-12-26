@@ -1,9 +1,9 @@
 // News writer checks. Pure and deterministic; no model call, no database read.
 // The writer gets only the article's own text (never the comments under it), and the set's facts
 // from our tables. These checks run on the written text before it is kept.
-// The rules (patterns and refused topics) are not in this file: they are read from the private
-// copy named by BOI_NEWS_WRITER_RULES_PATH. Unset or unreadable, the checks stop; no public rule is used.
-import { readFileSync } from 'node:fs';
+// The rules (patterns and refused topics) are not in this file: the build or the writer job copies the private
+// copy in (src/lib/news-writer-rules.ts). Not there, the checks stop; no public rule is used.
+import { RULES_JSON } from './news-writer-rules';
 
 export type WriterFinding = { rule: 'foreign-source' | 'forecast' | 'entrance' | 'other-subject'; detail: string; sentence: string };
 
@@ -25,14 +25,8 @@ let cachedRules: LoadedRules | null = null;
 
 function rules(): LoadedRules {
   if (cachedRules) return cachedRules;
-  const path = (process.env.BOI_NEWS_WRITER_RULES_PATH ?? '').trim();
-  if (!path) throw new Error('BOI_NEWS_WRITER_RULES_PATH is not set; the writer checks stop (no public rules are used)');
-  let raw: RawRules;
-  try {
-    raw = JSON.parse(readFileSync(path, 'utf8')) as RawRules;
-  } catch {
-    throw new Error('BOI_NEWS_WRITER_RULES_PATH is set but its file cannot be read or parsed; the writer checks stop');
-  }
+  if (!RULES_JSON) throw new Error('the news writer rules are not in this build; the writer checks stop (no public rules are used)');
+  const raw = JSON.parse(RULES_JSON) as RawRules;
   cachedRules = {
     foreign: new RegExp(raw.foreign_price, 'g'),
     named: new RegExp(raw.named_source, 'i'),

@@ -25,6 +25,8 @@ const EXCEPTIONS: Record<string, { count: number; why: string; rows: number }> =
   'src/lib/brickmas-bash.ts|sets': { count: 1, why: 'in a loop of 150 set numbers', rows: ROWS.sets },
   'src/lib/gate14-facts.ts|sets': { count: 1, why: 'a write (update), not a read', rows: ROWS.sets },
   'src/lib/generate-body.ts|store_prices': { count: 1, why: 'one set\'s offers (one row per store)', rows: ROWS.store_prices },
+  'src/lib/writer-guard.ts|news_articles': { count: 1, why: 'the set numbers of the news of the last 30 days, read by the writer jobs only (no public page), one column', rows: ROWS.news_articles },
+  'src/lib/writer-guard.ts|sets': { count: 1, why: 'the draft\'s own set by number (one row), and the names of the sets in the last 30 days of news (a short list of numbers); writer jobs only', rows: ROWS.sets },
   'src/lib/link-set-mentions.ts|sets': { count: 2, why: 'the set numbers named in one article', rows: ROWS.sets },
   'src/lib/lint.ts|sets': { count: 1, why: 'the set numbers named in one draft', rows: ROWS.sets },
   'src/lib/same-set-guard.ts|sets': { count: 1, why: 'the candidate numbers of one draft', rows: ROWS.sets },
