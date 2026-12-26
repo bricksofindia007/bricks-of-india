@@ -13,7 +13,7 @@ import { TrackedLink } from '@/components/analytics/TrackedLink';
 function SecondLine({ className }: { className?: string }) {
   return (
     <span className={className}>
-      ABHINAV12 gets you 12% off full-price sets at {TOYCRA}. It’s not a fortune. But neither is your bank balance. We cannot fix everything!
+      It’s not a fortune. But neither is your bank balance. We cannot fix everything!
     </span>
   );
 }

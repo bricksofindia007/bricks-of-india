@@ -307,7 +307,6 @@ export default async function SetPage(props: Props) {
   const orderedStores = [...TRACKED_STORES].sort((a, b) =>
     Number(bestStoreIds.has(b.id)) - Number(bestStoreIds.has(a.id)) || a.name.localeCompare(b.name));
   const anchorMrp = summary?.anchor_mrp_inr ?? null;
-  const hasToycra = !!storePriceMap.get('toycra')?.price_inr;
 
   // Related sets (same theme, newest first) and their prices, from set_page_data.
   const relatedSets: any[] = pageData.related;
@@ -596,9 +595,6 @@ export default async function SetPage(props: Props) {
               Always check the final price on the store&apos;s website before you buy.
               LEGO® is a trademark of The LEGO Group which does not sponsor or endorse this site.
             </p>
-
-            {/* Toycra banner when Toycra has stock */}
-            {hasToycra && <div className="mb-6"><ToycraDiscountBanner variant="compact" /></div>}
 
             {/* Set Description */}
             {set.description && (
