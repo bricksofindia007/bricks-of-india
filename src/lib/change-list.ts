@@ -7,7 +7,7 @@
 import { createServerClient } from '@/lib/supabase';
 import { memoryWindow } from '@/lib/no-storage-render';
 import { sharedCopy, sharedCopyStamped, copyName, type CopyOptions } from '@/lib/shared-copy';
-import { readAllRows } from '@/lib/kv-list-cache';
+import { readAllRows, siteKv } from '@/lib/kv-list-cache';
 import { storedCache } from '@/lib/no-storage-render';
 import { NO_STORAGE_BUILD } from '@/lib/price-freshness';
 
@@ -44,9 +44,19 @@ export type ChangeRows = {
   setsAllAt?: string | null;
   reviews: { slug: string; set_id: string | null; updated_at: string; published_at: string | null }[];
   setIds: { id: string; set_number: string }[];
-  news: { slug: string; set_number: string | null; published_at: string | null; content?: string | null }[];
-  guides: { slug: string; updated_at: string | null; content: string | null }[];
+  /** `sets` is the set numbers the text links to, when it was already read (see rowsFromState); otherwise they come from `content`. */
+  news: { slug: string; set_number: string | null; published_at: string | null; content?: string | null; sets?: string[] }[];
+  guides: { slug: string; updated_at: string | null; content?: string | null; sets?: string[] }[];
 };
+
+/** The stored state of the items in the window: their change time (ms) and the set numbers their text links to. */
+export type ItemState = Record<string, { t: number; sets: string[] }>;
+/** fullReadAt: when every text was last read (ms). A state older than FULL_READ_EVERY_MS is replaced by a full read. */
+export type ListState = { fullReadAt: number; guides: ItemState; news: ItemState };
+export const CHANGE_STATE_KEY = 'site:change-list-state:v1';
+export const CHANGE_STATE_TTL_SECONDS = 9 * 24 * 3600;
+/** Every text is read in full at least this often; it bounds what an edit that did not move the change time can leave stale. */
+export const FULL_READ_EVERY_MS = 24 * 3600 * 1000;
 
 const SET_LINK = /\/sets\/(\d[\w-]*)/g;
 
@@ -58,6 +68,59 @@ export function setNumbersLinkedIn(text: string | null | undefined): string[] {
     if (n) out.add(n);
   }
   return [...out];
+}
+
+/** The set numbers a news article or guide links to: from its text when read, else the stored list's copy. */
+export function setsOf(item: { content?: string | null; sets?: string[] }): string[] {
+  return item.sets ?? setNumbersLinkedIn(item.content);
+}
+
+/** Pure: the state of the items in the window, from full rows (the texts are read). */
+export function stateFrom(rows: ChangeRows, fullReadAt: number): ListState {
+  const guides: ItemState = {};
+  const news: ItemState = {};
+  for (const g of rows.guides) guides[g.slug] = { t: g.updated_at ? Date.parse(g.updated_at) : 0, sets: setsOf(g) };
+  for (const n of rows.news) news[n.slug] = { t: n.published_at ? Date.parse(n.published_at) : 0, sets: setsOf(n) };
+  return { fullReadAt, guides, news };
+}
+
+/** Pure: the slugs whose text must be read: new items, and items whose change time differs from the stored state. */
+export function textsNeeded(short: { guides: { slug: string; updated_at: string | null }[]; news: { slug: string; published_at: string | null }[] }, state: ListState) {
+  const changed = (items: ItemState, slug: string, time: string | null) => {
+    const prev = items[slug];
+    return !prev || prev.t !== (time ? Date.parse(time) : 0);
+  };
+  return {
+    guides: short.guides.filter((g) => changed(state.guides, g.slug, g.updated_at)).map((g) => g.slug),
+    news: short.news.filter((n) => changed(state.news, n.slug, n.published_at)).map((n) => n.slug),
+  };
+}
+
+/**
+ * Pure: the rows the change list needs, when the texts were read only for the items in textsNeeded. An item whose change time is
+ * unchanged takes its set numbers from the stored state; everything else is read as it is.
+ */
+export function rowsFromState(
+  short: Omit<ChangeRows, 'guides' | 'news'> & { guides: { slug: string; updated_at: string | null }[]; news: { slug: string; set_number: string | null; published_at: string | null }[] },
+  state: ListState,
+  textOf: (kind: 'guide' | 'news', slug: string) => string | null,
+): ChangeRows {
+  const guides = short.guides.map((g) => {
+    const prev = state.guides[g.slug];
+    const same = prev !== undefined && prev.t === (g.updated_at ? Date.parse(g.updated_at) : 0);
+    return same ? { ...g, sets: prev.sets } : { ...g, content: textOf('guide', g.slug) };
+  });
+  const news = short.news.map((n) => {
+    const prev = state.news[n.slug];
+    const same = prev !== undefined && prev.t === (n.published_at ? Date.parse(n.published_at) : 0);
+    return same ? { ...n, sets: prev.sets } : { ...n, content: textOf('news', n.slug) };
+  });
+  return { sets: short.sets, setsAllAt: short.setsAllAt, reviews: short.reviews, setIds: short.setIds, guides, news };
+}
+
+/** A full read is needed when there is no stored state, or it is older than FULL_READ_EVERY_MS. */
+export function needsFullRead(state: ListState | null, now: number): boolean {
+  return !state || now - state.fullReadAt >= FULL_READ_EVERY_MS;
 }
 
 /** Pure: the change times (ms) of every item changed in the window, from already-read rows. */
@@ -80,21 +143,21 @@ export function changesFrom(rows: ChangeRows, now: number): ChangeList {
   for (const n of rows.news) {
     const t = ms(n.published_at);
     mark(changeKey.news(n.slug), t);
-    const linked = new Set([...(n.set_number ? [n.set_number] : []), ...setNumbersLinkedIn(n.content)]);
+    const linked = new Set([...(n.set_number ? [n.set_number] : []), ...setsOf(n)]);
     for (const s of linked) mark(changeKey.set(s), t);
   }
   for (const g of rows.guides) {
     const t = ms(g.updated_at);
     mark(changeKey.guide(g.slug), t);
-    for (const s of setNumbersLinkedIn(g.content)) mark(changeKey.set(s), t);
+    for (const s of setsOf(g)) mark(changeKey.set(s), t);
   }
   return { changes, readAt: now };
 }
 
-/** Reads the rows the change list needs, every row of each (paged, 1,000 at a time). Throws on a read error (nothing partial). */
-export async function loadChangeRows(now: number): Promise<ChangeRows> {
-  const sb = createServerClient();
-  const since = new Date(now - CHANGE_WINDOW_MS).toISOString();
+type SetsAndReviews = Pick<ChangeRows, 'sets' | 'setsAllAt' | 'reviews' | 'setIds'>;
+
+/** The set and review rows of the window (the same read in the full and the partial path). Throws on a read error. */
+async function loadSetsAndReviews(sb: ReturnType<typeof createServerClient>, since: string): Promise<SetsAndReviews> {
   // Ask for the count first (a head request, no rows). Above the limit, read one row (the newest) instead of every changed set.
   const { count, error: countError } = await sb.from('sets').select('set_number', { count: 'exact', head: true }).gte('updated_at', since);
   if (countError) throw new Error(countError.message); // a failed count throws, like the other reads: nothing partial
@@ -114,10 +177,6 @@ export async function loadChangeRows(now: number): Promise<ChangeRows> {
   }
   const reviews = await readAllRows<ChangeRows['reviews'][number]>((from, to) =>
     sb.from('reviews').select('slug, set_id, updated_at, published_at').or(`updated_at.gte.${since},published_at.gte.${since}`).order('slug').range(from, to));
-  const news = await readAllRows<ChangeRows['news'][number]>((from, to) =>
-    sb.from('news_articles').select('slug, set_number, published_at, content').gte('published_at', since).order('slug').range(from, to));
-  const guides = await readAllRows<ChangeRows['guides'][number]>((from, to) =>
-    sb.from('guides').select('slug, updated_at, content').gte('updated_at', since).order('slug').range(from, to));
   const ids = [...new Set(reviews.map((r) => r.set_id).filter((x): x is string => Boolean(x)))];
   const setIds: ChangeRows['setIds'] = [];
   for (let i = 0; i < ids.length; i += 150) {
@@ -125,11 +184,83 @@ export async function loadChangeRows(now: number): Promise<ChangeRows> {
     setIds.push(...await readAllRows<ChangeRows['setIds'][number]>((from, to) =>
       sb.from('sets').select('id, set_number').in('id', chunk).order('id').range(from, to)));
   }
-  return { sets, setsAllAt, reviews, setIds, news, guides };
+  return { sets, setsAllAt, reviews, setIds };
+}
+
+/** Reads the rows the change list needs, every row of each (paged, 1,000 at a time), the texts included. Throws on a read error (nothing partial). */
+export async function loadChangeRows(now: number): Promise<ChangeRows> {
+  const sb = createServerClient();
+  const since = new Date(now - CHANGE_WINDOW_MS).toISOString();
+  const common = await loadSetsAndReviews(sb, since);
+  const news = await readAllRows<ChangeRows['news'][number]>((from, to) =>
+    sb.from('news_articles').select('slug, set_number, published_at, content').gte('published_at', since).order('slug').range(from, to));
+  const guides = await readAllRows<ChangeRows['guides'][number]>((from, to) =>
+    sb.from('guides').select('slug, updated_at, content').gte('updated_at', since).order('slug').range(from, to));
+  return { ...common, news, guides };
+}
+
+/**
+ * The short rows (no texts) of the window, and the texts of the items in textsNeeded only. Throws on a read error.
+ * This is the hourly read while a stored state is in place: a text is read only when its item is new or its change time moved.
+ */
+async function loadChangeRowsFromState(now: number, state: ListState): Promise<ChangeRows> {
+  const sb = createServerClient();
+  const since = new Date(now - CHANGE_WINDOW_MS).toISOString();
+  const common = await loadSetsAndReviews(sb, since);
+  const guideShort = await readAllRows<{ slug: string; updated_at: string | null }>((from, to) =>
+    sb.from('guides').select('slug, updated_at').gte('updated_at', since).order('slug').range(from, to));
+  const newsShort = await readAllRows<{ slug: string; set_number: string | null; published_at: string | null }>((from, to) =>
+    sb.from('news_articles').select('slug, set_number, published_at').gte('published_at', since).order('slug').range(from, to));
+  const need = textsNeeded({ guides: guideShort, news: newsShort }, state);
+  const texts = new Map<string, string | null>();
+  const readTexts = async (table: 'guides' | 'news_articles', kind: 'guide' | 'news', slugs: string[]) => {
+    for (let i = 0; i < slugs.length; i += 100) {
+      const chunk = slugs.slice(i, i + 100);
+      const { data, error } = await sb.from(table).select('slug, content').in('slug', chunk);
+      if (error) throw new Error(error.message); // a failed text read throws: nothing partial
+      for (const r of (data ?? []) as { slug: string; content: string | null }[]) texts.set(`${kind}:${r.slug}`, r.content);
+    }
+  };
+  await readTexts('guides', 'guide', need.guides);
+  await readTexts('news_articles', 'news', need.news);
+  const rows = rowsFromState({ ...common, guides: guideShort, news: newsShort }, state, (kind, slug) => texts.get(`${kind}:${slug}`) ?? null);
+  return rows;
+}
+
+/** The stored state, or null when it is missing or cannot be read (then the list is read in full, as before). */
+async function readChangeState(kv: Awaited<ReturnType<typeof siteKv>>): Promise<ListState | null> {
+  if (!kv) return null;
+  try {
+    const v = await kv.get(CHANGE_STATE_KEY, 'json') as ListState | null;
+    if (!v || typeof v !== 'object' || typeof v.fullReadAt !== 'number' || !v.guides || !v.news) return null;
+    return v;
+  } catch (e) {
+    console.warn(`[change-list] state not read (${(e as Error).message}); reading in full`);
+    return null;
+  }
+}
+
+async function writeChangeState(kv: Awaited<ReturnType<typeof siteKv>>, state: ListState): Promise<void> {
+  if (!kv) return;
+  try {
+    // The site's KV takes an expiry; KvLike is typed without it (see shared-copy.ts, which passes it the same way).
+    await (kv as unknown as { put(k: string, v: string, o: { expirationTtl: number }): Promise<void> }).put(CHANGE_STATE_KEY, JSON.stringify(state), { expirationTtl: CHANGE_STATE_TTL_SECONDS });
+  } catch (e) {
+    console.warn(`[change-list] state not written (${(e as Error).message}); the next hour reads in full`);
+  }
 }
 
 async function loadChangeList(now: number): Promise<ChangeList> {
-  return changesFrom(await loadChangeRows(now), now);
+  const kv = await siteKv();
+  const state = await readChangeState(kv);
+  if (needsFullRead(state, now)) {
+    const rows = await loadChangeRows(now);
+    await writeChangeState(kv, stateFrom(rows, now));
+    return changesFrom(rows, now);
+  }
+  const rows = await loadChangeRowsFromState(now, state!);
+  await writeChangeState(kv, { ...stateFrom(rows, state!.fullReadAt) });
+  return changesFrom(rows, now);
 }
 
 // Once an hour per Worker (memory), and once an hour across locations (shared copy). A failed read throws and is not kept.
