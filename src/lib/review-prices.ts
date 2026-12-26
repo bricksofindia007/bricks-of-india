@@ -32,6 +32,8 @@ export async function loadReviewPrices(setNumber: string, trackedIds: string[]) 
   return {
     storePrices: keepEnabled(idx.bySet.get(setNumber) ?? [], enabled) as any[],
     summary: ((sum) => (sum ? { deal_tier: (sum.deal_tier ?? null) as ReviewDealSummary['deal_tier'] } : null))(idx.summaries.get(setNumber)),
+    // The MRP the set page decides the code box with (anchor_mrp_inr), so both pages agree on one set.
+    anchorMrp: ((idx.summaries.get(setNumber) as { anchor_mrp_inr?: number | null } | undefined)?.anchor_mrp_inr ?? null) as number | null,
     recentStockEventsAt: await loadReviewStockHistory(setNumber, trackedIds),
   };
 }
