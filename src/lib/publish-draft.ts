@@ -183,7 +183,7 @@ export function sentenceEndFrom(text: string, from: number): number {
  * the sentence end), or the store's price-and-domain split ("₹500.in"). The weekly audit and the tests use this check.
  */
 export function looksLikeBrokenCodeLine(text: string): boolean {
-  return /LEGO\. Code ABHINAV12 takes 12% off full-price sets at Toycra, minimum order ₹500\.(?:in|com)\b|₹500\.(?:in|com)\b/.test(text);
+  return /LEGO\. Code ABHINAV12|₹500\.(?:in|com)\b/.test(text);
 }
 
 /** Inserts `insert` after the first sentence (in order) that the pattern appears in. The text is unchanged if no sentence ends. */
@@ -226,7 +226,7 @@ export function prePublishAutoFix(body: string, draft: { source_title?: string |
   const hasPrice = /₹[\d,]+/.test(c);
   const hasStore = /MyBrickHouse|lego\.in|Toycra/i.test(c);
   if (hasPrice && !hasStore) {
-    c = insertAfterSentence(c, /₹[\d,]+/, `Available at ${LEGO_IN} and ${TOYCRA} (code ABHINAV12 takes 12% off full-price sets at ${TOYCRA}, minimum order ₹500).`);
+    c = insertAfterSentence(c, /₹[\d,]+/, `Available at ${LEGO_IN} and ${TOYCRA} (${AFFILIATE_NOTE.replace(/^C/, 'c').replace(/\.$/, '')}).`);
   }
 
   const hasVerdict = /\b(BUY NOW|WAIT|IMPORT ONLY|AVOID)\b/.test(c);

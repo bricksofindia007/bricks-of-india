@@ -49,5 +49,10 @@ describe('the code line on the real broken text', () => {
   it('a text with no sentence end after the match is left unchanged', () => {
     expect(insertAfterSentence('Toycra with no end', /Toycra\b/i, CODE)).toBe('Toycra with no end');
   });
+
+  it('the price line still ends with the offer sentence, word for word', () => {
+    const out = prePublishAutoFix('The sample set costs ₹10,000.', { source_title: 'Lego Sample 10001', draft_title: null }, '10001');
+    expect(out).toContain('(code ABHINAV12 takes 12% off full-price sets at Toycra, minimum order ₹500).');
+  });
 });
 
