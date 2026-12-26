@@ -9,12 +9,6 @@ import json
 import os
 import re
 
-PROMPT_FALLBACK = (
-    'NEVER describe how Bricks of India works or is run. '
-    'Say what the reader gets ("Toycra has it at ₹X"), never how we get it.'
-)
-
-
 def _load():
     raw = (os.environ.get('G19_TERMS') or '').lstrip('﻿').strip()
     if not raw:
@@ -29,7 +23,25 @@ def _load():
 
 
 _CFG = _load()
-PROMPT_RULE = (_CFG or {}).get('rule') or PROMPT_FALLBACK
+
+
+def g19_rule() -> str:
+    """The G19 prompt rule: the G19_TERMS secret's prompt_rule, else the private copy (BOI_G19_RULE_PATH).
+    Stops when neither is set, so no public copy of the rule is ever used."""
+    rule = (_CFG or {}).get('rule')
+    if rule:
+        return rule
+    path = (os.environ.get('BOI_G19_RULE_PATH') or '').strip()
+    if not path:
+        raise SystemExit('G19 rule text is not set (G19_TERMS prompt_rule or BOI_G19_RULE_PATH); stopped')
+    try:
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        raise SystemExit('BOI_G19_RULE_PATH cannot be read; stopped')
+    if not text.strip():
+        raise SystemExit('BOI_G19_RULE_PATH is empty; stopped')
+    return text
 
 
 def g19_configured() -> bool:

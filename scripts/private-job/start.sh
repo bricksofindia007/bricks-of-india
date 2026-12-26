@@ -19,7 +19,7 @@ if [ "${1:-}" = "--fetch" ]; then
     case "$F" in /*|*..*|"") echo "$STOP"; exit 1;; esac
   done
   WORK="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/boi-jobs.XXXXXX")"
-  OUT="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/boi-jobs-files"
+  OUT="${BOI_FETCH_OUT:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/boi-jobs-files}"  # optional: a second fetch in one job names its own folder
   ASKPASS='f() { echo username=x-access-token; echo "password=$BOI_JOBS_READ_TOKEN"; }; f'
   if ! git -c credential.helper= -c "credential.helper=!$ASKPASS" clone -q --no-checkout "${BOI_JOBS_URL:-https://github.com/bricksofindia007/boi-jobs.git}" "$WORK/repo" >/dev/null 2>&1 \
     || ! git -C "$WORK/repo" checkout -q "$PIN" >/dev/null 2>&1; then

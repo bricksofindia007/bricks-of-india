@@ -33,14 +33,20 @@ COHERENCE_JUDGE_MODEL = 'openai/gpt-oss-120b'
 COHERENCE_JUDGE_REASONING_EFFORT = 'low'
 GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
 
-JUDGE_PROMPT = (
-    "You are a strict but fair editor reviewing a short video script that will be "
-    "read aloud verbatim. Reply with exactly one line: 'COHERENT' if the script "
-    "reads as complete, sensible English with no garbled, truncated, or nonsensical "
-    "fragments (for example, an ending like 'No stranding.' with no clear referent "
-    "to anything earlier in the script would NOT be coherent) -- or "
-    "'INCOHERENT: <short reason>' if it does not.\n\nSCRIPT:\n"
-)
+def judge_prompt() -> str:
+    """The VID-QP judge instructions: the private copy named by BOI_COHERENCE_JUDGE_PATH. Stops when it is
+    not set, cannot be read or is empty, so no built-in copy is ever used."""
+    path = (os.environ.get('BOI_COHERENCE_JUDGE_PATH') or '').strip()
+    if not path:
+        raise SystemExit('BOI_COHERENCE_JUDGE_PATH is not set: the coherence judge text is needed; stopped')
+    try:
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        raise SystemExit('BOI_COHERENCE_JUDGE_PATH cannot be read; stopped')
+    if not text.strip():
+        raise SystemExit('BOI_COHERENCE_JUDGE_PATH is empty; stopped')
+    return text
 
 
 # QP rubric (P8 item 5, Abhinav, 28 Sep 2026). Quiet Panic scripts are deliberately terse, deadpan
@@ -112,12 +118,14 @@ def _day_cap_refusal():
 
 
 def judge_coherence(full_text: str, post=None, api_key: str | None = None, timeout: int = 30,
-                    prompt: str = JUDGE_PROMPT, max_tokens: int = 200) -> dict:
+                    prompt: str | None = None, max_tokens: int = 200) -> dict:
     """Returns a gate dict: {'pass': bool, 'detail': str} plus 'held': True
     when no real verdict was obtained. `post` is injectable for tests
     (defaults to requests.post). `prompt` lets the article judge (Gate 14,
     scripts/article_coherence.py) reuse this exact fail-closed contract with
     its own instructions; the default is the VID-QP script prompt."""
+    if prompt is None:
+        prompt = judge_prompt()
     cap = _day_cap_refusal()
     if cap is not None:
         return cap

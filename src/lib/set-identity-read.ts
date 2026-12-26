@@ -9,8 +9,16 @@ const NUM_RE = /(?<!\d)(\d{4,7})(?!\d)/g;
 
 async function catalogNames(sb: SupabaseClient, nums: string[]): Promise<Map<string, string>> {
   if (!nums.length) return new Map();
-  const { data } = await sb.from('sets').select('set_number, name').in('set_number', [...new Set(nums)]);
-  return new Map((data ?? []).map((s: { set_number: string; name: string }) => [s.set_number, s.name]));
+  const wanted = [...new Set(nums)];
+  const { data } = await sb.from('sets').select('set_number, name').in('set_number', wanted);
+  const map = new Map((data ?? []).map((s: { set_number: string; name: string }) => [s.set_number, s.name]));
+  // A launch-only set (no catalogue row yet) is named from set_launches (India).
+  const missing = wanted.filter((n) => !map.has(n));
+  if (missing.length) {
+    const { data: launches } = await sb.from('set_launches').select('set_number, name').eq('region', 'IN').in('set_number', missing);
+    for (const l of (launches ?? []) as { set_number: string; name: string }[]) if (!map.has(l.set_number)) map.set(l.set_number, l.name);
+  }
+  return map;
 }
 
 export type ResolvedSourceSet = { setNumber: string; name: string; via: 'url' | 'title' | 'excerpt' };
