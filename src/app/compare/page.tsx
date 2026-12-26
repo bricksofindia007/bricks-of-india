@@ -10,7 +10,6 @@ import Link from 'next/link';
 import { searchSets } from '@/lib/rebrickable';
 import { SetCard } from '@/components/sets/SetCard';
 import { SearchBar } from '@/components/ui/SearchBar';
-import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
 import { MASCOTS, THEMES, PRICE_RANGES } from '@/lib/brand';
 import { getPriceSummaries } from '@/lib/price-summary';
 import { getStores, storeLabels } from '@/lib/stores';
@@ -209,7 +208,6 @@ export default async function ComparePage(props: Props) {
         </div>
       </div>
 
-      <ToycraDiscountBanner variant="compact" />
 
       <div className="max-w-site mx-auto px-4 py-8">
         {/* ── Theme filters ─────────────────────────────────────────────── */}

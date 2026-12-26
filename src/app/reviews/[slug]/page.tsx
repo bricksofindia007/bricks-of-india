@@ -13,7 +13,9 @@ import { ReviewCard } from '@/components/content/ArticleCard';
 import { relatedFor, type RelatedCandidate } from '@/lib/related';
 import { loadReviewPrices } from '@/lib/review-prices';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
+import { Fragment } from 'react';
 import { AFFILIATE_NOTE } from '@/lib/affiliate-disclosure';
+import { codeBoxShows } from '@/lib/abhinav12';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { notFound } from 'next/navigation';
@@ -296,7 +298,6 @@ export default async function ReviewPage(props: Props) {
               </a>
             </div>
 
-            <ToycraDiscountBanner variant="compact" />
           </div>
 
           {/* Sidebar */}
@@ -365,7 +366,8 @@ export default async function ReviewPage(props: Props) {
                         }
                         const isBest = bestIsBadged && sp.store_id === bestStorePrice?.store_id;
                         return (
-                          <div key={store.id} className="flex items-center justify-between">
+                          <Fragment key={store.id}>
+                          <div className="flex items-center justify-between">
                             <span className="text-sm text-dark">{store.name}</span>
                             <div className="flex items-center gap-2">
                               <span
@@ -390,6 +392,10 @@ export default async function ReviewPage(props: Props) {
                               )}
                             </div>
                           </div>
+                          {store.id === 'toycra' && codeBoxShows({ ...sp, mrp_inr: set?.lego_mrp_inr ?? null }) && (
+                            <div className="mt-1"><ToycraDiscountBanner variant="inline" /></div>
+                          )}
+                          </Fragment>
                         );
                       })}
                     </div>

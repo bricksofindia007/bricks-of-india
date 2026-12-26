@@ -135,7 +135,7 @@ export default async function GuideArticlePage(props: Props) {
           <ArticleMarkdown>{guide.content}</ArticleMarkdown>
         </div>
 
-        <ToycraDiscountBanner variant="compact" />
+        {!/ABHINAV12/.test(String(guide.content ?? '')) && <ToycraDiscountBanner variant="compact" />}
 
         {/* Related guides */}
         {related && related.length > 0 && (

@@ -22,6 +22,7 @@ import { priceLineTwo, discountPercent } from '@/lib/price-lines';
 import { lowestTagsFor, HISTORY_ROW_LIMIT } from '@/lib/lowest-90';
 import { priceLabel, normalise, storeName, type SetPriceSummary } from '@/lib/price-summary';
 import { ToycraDiscountBanner } from '@/components/ui/ToycraDiscountBanner';
+import { codeBoxShows } from '@/lib/abhinav12';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { setRobotsNoindex } from '@/lib/indexing-price';
 import { HeartSlot, CollectionSlot } from '@/components/saved/CollectionSlots';
@@ -548,7 +549,7 @@ export default async function SetPage(props: Props) {
                           )}
                         </div>
                       </div>
-                      {isToycra && (
+                      {isToycra && codeBoxShows({ ...sp, mrp_inr: anchorMrp }) && (
                         <div className="mt-2">
                           <ToycraDiscountBanner variant="inline" />
                         </div>

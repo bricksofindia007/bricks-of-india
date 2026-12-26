@@ -120,7 +120,7 @@ export default async function OpinionPostPage(props: Props) {
             className="flex items-center gap-2 bg-dark text-white font-bold px-4 py-2 rounded-lg text-sm">🐦 Twitter</a>
         </div>
 
-        <ToycraDiscountBanner variant="compact" />
+        {!/ABHINAV12/.test(String(post.content ?? '')) && <ToycraDiscountBanner variant="compact" />}
 
         {related && related.length > 0 && (
           <div className="mt-10">
