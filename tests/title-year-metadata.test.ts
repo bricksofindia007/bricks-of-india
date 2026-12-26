@@ -24,6 +24,23 @@ function titleOf(m: Metadata): string {
   return '';
 }
 
+describe('news description year follows the clock', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('the description names the year of today, before and after New Year in India', async () => {
+    const mod = await import('@/app/news/page');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z'));
+    const before = await mod.generateMetadata();
+    vi.setSystemTime(new Date('2027-01-01T00:30:00Z'));
+    const after = await mod.generateMetadata();
+    expect(String(before.description)).toContain('in the LEGO world in 2026.');
+    expect(String(after.description)).toContain('in the LEGO world in 2027.');
+  });
+});
+
 describe('page title year follows the clock, page by page', () => {
   afterEach(() => {
     vi.useRealTimers();

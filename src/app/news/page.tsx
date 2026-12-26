@@ -14,7 +14,7 @@ import { MASCOTS } from '@/lib/brand';
 export function generateMetadata(): Metadata {
   return buildMetadata({
     title: `LEGO News India ${titleYear()} — New Sets, Deals & Launches`,
-    description: 'Latest LEGO news for Indian buyers. New set releases, India price updates, deals, and everything happening in the LEGO world in 2026.',
+    description: `Latest LEGO news for Indian buyers. New set releases, India price updates, deals, and everything happening in the LEGO world in ${titleYear()}.`,
     path: '/news',
   });
 }
