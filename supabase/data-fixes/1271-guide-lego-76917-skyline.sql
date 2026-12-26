@@ -2,7 +2,7 @@
 -- boi:backup-tables public.guides
 -- boi:expect-before select count(*) from public.guides where slug = 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy' = 0
 -- boi:expect-after select count(*) from public.guides where slug = 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy' and category = 'Buying Guides' and published_at is not null = 1
--- One new guide: the Skyline 76917 buying guide, owner-approved text word for word. The search fields, the answer box and the picture come from the For Google part.
+-- One new guide: the Skyline 76917 buying guide, text as drafted. The search fields, the answer box and the picture come from the For Google part.
 -- Written only when the slug is not there yet, so a re-run changes nothing.
 insert into public.guides (slug, title, excerpt, content, category, published_at, seo_title, seo_description, answer_question, answer_text, featured_image_url)
 select 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy', 'Should You Wait for a Sale on the LEGO Nissan Skyline GT-R (76917) in India?', 'The LEGO Nissan Skyline GT-R (76917) is retired. MRP ₹2,749, about ₹2,419 with ABHINAV12 at Toycra. Buy now or wait for a sale? The honest answer.',
@@ -91,4 +91,4 @@ $guide$,
 'https://cdn.rebrickable.com/media/sets/76917-1/129886.jpg'
 where not exists (select 1 from public.guides where slug = 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy');
 
--- After the release the group moves: update public.guides set category = 'You Asked' where slug = 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy';
+-- When the You Asked group exists, move it: update public.guides set category = 'You Asked' where slug = 'lego-76917-nissan-skyline-india-price-retired-wait-or-buy';
