@@ -1,4 +1,4 @@
-// The guide page takes the search title and description when the guide has them (draft three, point 6 of the order).
+// The guide page takes the search title and description when the guide has them.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
