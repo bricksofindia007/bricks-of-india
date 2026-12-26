@@ -17,6 +17,13 @@ export const CHANGE_LIST_SECONDS = 3600;
 /** A copy whose list could not be read counts for at most this long (seconds). */
 export const CHANGE_UNKNOWN_LIFE_CAP_SECONDS = 24 * 3600;
 
+/** Above this many changed sets the list names only the newest CHANGE_LIST_NAMED_SETS of them (30 Nov had ~23,000). */
+export const CHANGE_LIST_MAX_SETS = 3000;
+/** How many of the newest changed sets are named when there are too many. */
+export const CHANGE_LIST_NAMED_SETS = 1000;
+/** The key of the "all sets changed at" time inside a change list. */
+export const ALL_SETS_KEY = '*sets';
+
 export const changeKey = {
   set: (setNumber: string) => `set:${setNumber}`,
   review: (slug: string) => `review:${slug}`,
@@ -24,10 +31,17 @@ export const changeKey = {
   news: (slug: string) => `news:${slug}`,
 };
 
-export type ChangeList = { changes: Record<string, number> };
+/** The change times, and the time the rows were read from the database (readAt, ms). A list without readAt never renews a copy. */
+export type ChangeList = { changes: Record<string, number>; readAt?: number };
 
 export type ChangeRows = {
+  /** The set rows changed in the window: the newest CHANGE_LIST_NAMED_SETS when there are too many. */
   sets: { set_number: string; updated_at: string }[];
+  /**
+   * When there are too many: the OLDEST time of the named sets. Every set not named changed at or before this time, so a copy read
+   * after it is still current for them; a set changed later is named.
+   */
+  setsAllAt?: string | null;
   reviews: { slug: string; set_id: string | null; updated_at: string; published_at: string | null }[];
   setIds: { id: string; set_number: string }[];
   news: { slug: string; set_number: string | null; published_at: string | null; content?: string | null }[];
@@ -54,6 +68,7 @@ export function changesFrom(rows: ChangeRows, now: number): ChangeList {
   const ms = (s: string | null | undefined) => (s ? Date.parse(s) : 0);
 
   for (const s of rows.sets) mark(changeKey.set(s.set_number), ms(s.updated_at));
+  if (rows.setsAllAt) mark(ALL_SETS_KEY, ms(rows.setsAllAt));
 
   const numberById = new Map(rows.setIds.map((r) => [r.id, r.set_number]));
   for (const r of rows.reviews) {
@@ -73,15 +88,30 @@ export function changesFrom(rows: ChangeRows, now: number): ChangeList {
     mark(changeKey.guide(g.slug), t);
     for (const s of setNumbersLinkedIn(g.content)) mark(changeKey.set(s), t);
   }
-  return { changes };
+  return { changes, readAt: now };
 }
 
 /** Reads the rows the change list needs, every row of each (paged, 1,000 at a time). Throws on a read error (nothing partial). */
 export async function loadChangeRows(now: number): Promise<ChangeRows> {
   const sb = createServerClient();
   const since = new Date(now - CHANGE_WINDOW_MS).toISOString();
-  const sets = await readAllRows<ChangeRows['sets'][number]>((from, to) =>
-    sb.from('sets').select('set_number, updated_at').gte('updated_at', since).order('set_number').range(from, to));
+  // Ask for the count first (a head request, no rows). Above the limit, read one row (the newest) instead of every changed set.
+  const { count, error: countError } = await sb.from('sets').select('set_number', { count: 'exact', head: true }).gte('updated_at', since);
+  if (countError) throw new Error(countError.message); // a failed count throws, like the other reads: nothing partial
+  let sets: ChangeRows['sets'] = [];
+  let setsAllAt: string | null = null;
+  if ((count ?? 0) > CHANGE_LIST_MAX_SETS) {
+    // The newest changed sets, named; the oldest of them is the "all sets changed at" time (see setsAllAt).
+    const { data, error } = await sb.from('sets').select('set_number, updated_at').gte('updated_at', since)
+      .order('updated_at', { ascending: false }).limit(CHANGE_LIST_NAMED_SETS);
+    if (error) throw new Error(error.message);
+    sets = (data ?? []) as ChangeRows['sets'];
+    const times = sets.map((s) => Date.parse(s.updated_at)).filter((t) => Number.isFinite(t));
+    setsAllAt = times.length ? new Date(Math.min(...times)).toISOString() : null;
+  } else {
+    sets = await readAllRows<ChangeRows['sets'][number]>((from, to) =>
+      sb.from('sets').select('set_number, updated_at').gte('updated_at', since).order('set_number').range(from, to));
+  }
   const reviews = await readAllRows<ChangeRows['reviews'][number]>((from, to) =>
     sb.from('reviews').select('slug, set_id, updated_at, published_at').or(`updated_at.gte.${since},published_at.gte.${since}`).order('slug').range(from, to));
   const news = await readAllRows<ChangeRows['news'][number]>((from, to) =>
@@ -95,7 +125,7 @@ export async function loadChangeRows(now: number): Promise<ChangeRows> {
     setIds.push(...await readAllRows<ChangeRows['setIds'][number]>((from, to) =>
       sb.from('sets').select('id, set_number').in('id', chunk).order('id').range(from, to)));
   }
-  return { sets, reviews, setIds, news, guides };
+  return { sets, setsAllAt, reviews, setIds, news, guides };
 }
 
 async function loadChangeList(now: number): Promise<ChangeList> {
@@ -125,8 +155,14 @@ export async function readChangeList(): Promise<ChangeList | null> {
  */
 export function currentFor(list: ChangeList | null, key: string): (readAt: number) => boolean {
   if (!list) return () => true;
-  const changed = list.changes[key] ?? 0;
+  const changed = changedAt(list, key);
   return (readAt) => readAt >= changed;
+}
+
+/** The last change time of an item; a set also counts the "all sets changed at" time. */
+function changedAt(list: ChangeList, key: string): number {
+  const own = list.changes[key] ?? 0;
+  return key.startsWith('set:') ? Math.max(own, list.changes[ALL_SETS_KEY] ?? 0) : own;
 }
 
 /**
@@ -135,8 +171,11 @@ export function currentFor(list: ChangeList | null, key: string): (readAt: numbe
  */
 export function copyChecksFor(list: ChangeList | null, key: string): CopyOptions {
   if (!list) return { lifeCap: CHANGE_UNKNOWN_LIFE_CAP_SECONDS };
-  const changed = list.changes[key] ?? 0;
-  return { isCurrent: (readAt) => readAt >= changed };
+  const changed = changedAt(list, key);
+  // Renewal is allowed only with a list that says when it was read; an older list (no readAt) keeps the 24-hour cap and no renewal.
+  return list.readAt === undefined
+    ? { isCurrent: (readAt) => readAt >= changed }
+    : { isCurrent: (readAt) => readAt >= changed, renewable: true, renewAt: list.readAt };
 }
 
 /**

@@ -35,7 +35,7 @@ vi.mock('../src/lib/price-summary', () => ({
   },
 }));
 vi.mock('../src/lib/stores', () => ({ getStores: async () => [], storeLabels: () => ({}) }));
-vi.mock('../src/lib/price-index', () => ({ readPriceIndex: async () => ({}) }));
+vi.mock('../src/lib/price-index', () => ({ readPriceIndex: async () => ({ bySet: new Map() }) }));
 
 // One fake client for both reads: sets/prices through the chain, the rate through rpc.
 const db = vi.hoisted(() => ({

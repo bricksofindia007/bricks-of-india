@@ -9,8 +9,11 @@ function fakeSb(failing?: string) {
   const sb = {
     from(table: string) {
       return {
-        select() {
+        select(_cols: string, opts?: { head?: boolean }) {
+          // The fingerprint (a head count and the newest change time) before the full read.
+          if (opts?.head) return Promise.resolve({ count: 0, error: null });
           return {
+            order() { return { limit(): Promise<Result> { return Promise.resolve({ data: [], error: null }); } }; },
             range(): Promise<Result> {
               reads.push(table);
               if (failing === table) return Promise.resolve({ data: null, error: { message: 'boom' } });
