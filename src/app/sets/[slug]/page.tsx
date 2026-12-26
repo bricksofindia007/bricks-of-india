@@ -395,7 +395,9 @@ export default async function SetPage(props: Props) {
       </div>
 
       <div className="max-w-site mx-auto px-4 pb-12">
-        <div className="grid lg:grid-cols-5 gap-8">
+        {/* One column on the phone: the column is fixed at most the screen wide (minmax(0,1fr)), so a long name or a wide
+            button cannot push the page past the right edge (order 89, A2). */}
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
           {/* Left: Image */}
           <div className="lg:col-span-2">
             <div className="sticky top-20">
