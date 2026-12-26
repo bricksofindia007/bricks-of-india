@@ -1,4 +1,4 @@
-// The Toycra code box (order 89, amendment 6): the sentence "ABHINAV12 gets you 12% off" is gone, the box holds "12%" once
+// The Toycra code box (the code sentence): the sentence "ABHINAV12 gets you 12% off" is gone, the box holds "12%" once
 // in every variant, and a set page holds the box once, in Toycra's own row.
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';

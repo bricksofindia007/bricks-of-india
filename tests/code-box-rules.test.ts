@@ -1,4 +1,4 @@
-// Where the Toycra code shows (order 89, amendment 7): the small box only where the code can be used on that row;
+// Where the Toycra code shows (the rule for each page): the small box only where the code can be used on that row;
 // a slim box under an article only when its text does not already hold the code; the code sentence once in the news answers.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
