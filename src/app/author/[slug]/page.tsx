@@ -10,7 +10,7 @@ import { authorIsShown, bioToShow, type AuthorRow } from '@/lib/author';
 import { buildMetadata } from '@/lib/metadata';
 
 // Author pages change rarely: once a day, like the other content pages (a literal, as segment config requires).
-export const revalidate = 86400;
+export const revalidate = 3600; // = LIST_PAGE_REVALIDATE_SECONDS: the news list on this page is hourly
 
 // Published authors are prerendered at build (the same pattern as the other content pages).
 // Author copies: 24 hours, one per address (cleared when the author is edited). A missing author is kept in memory only.

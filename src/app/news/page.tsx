@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { supabase } from '@/lib/supabase';
 import { storedCache } from '@/lib/no-storage-render';
+import { LIST_PAGE_COPY_SECONDS } from '@/lib/shared-copy';
 import { ArticleCard } from '@/components/content/ArticleCard';
 import { NEWS_CARD_COLS, toNewsCard } from '@/lib/article-cards';
 import { cachedList, readAllRows, LIST_CLOCKS } from '@/lib/kv-list-cache';
@@ -54,8 +55,8 @@ const getAllNewsArticles = storedCache(
       return [];
     }
   },
-  ['news-page-all-articles'],
-  { revalidate: 86400 },
+  ['news-page-all-articles-hourly'],
+  { revalidate: LIST_PAGE_COPY_SECONDS },
 );
 
 export default async function NewsPage(props: { searchParams: Promise<{ category?: string }> }) {
