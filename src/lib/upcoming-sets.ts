@@ -38,6 +38,7 @@ export type UpcomingSet = {
   name: string;
   image_url: string | null;
   rebrickable_id: string | null;
+  theme?: string | null;
 };
 
 export type UpcomingState = 'onSale' | 'before' | 'out';
@@ -52,6 +53,7 @@ export type UpcomingCard = {
   line: string;             // the state line, from the approved words
   joke: string | null;
   usDate: string;           // the US date, for ordering
+  theme: string | null;     // the set's theme, for the Theme box; null when the catalogue has none
 };
 
 export type UpcomingGroup = { month: string; label: string; cards: UpcomingCard[] };
@@ -115,6 +117,7 @@ export function buildUpcomingGroups(
       line,
       joke: null,
       usDate: r.launch_date,
+      theme: s?.theme?.trim() || null,
     });
   }
 
@@ -126,6 +129,11 @@ export function buildUpcomingGroups(
     return a.set_number.localeCompare(b.set_number);
   });
 
+  return groupCards(cards);
+}
+
+/** Groups already-sorted cards by the month of their US date, and sets the jokes: one per month, on its first card. */
+function groupCards(cards: UpcomingCard[]): UpcomingGroup[] {
   const groups = new Map<string, UpcomingGroup>();
   for (const c of cards) {
     const month = c.usDate.slice(0, 7);
@@ -135,9 +143,25 @@ export function buildUpcomingGroups(
       g = { month, label: `${MONTHS[m - 1]} ${y}`, cards: [] };
       groups.set(month, g);
     }
+    c.joke = null;
     if (c.state === 'onSale') c.joke = UPCOMING_WORDS.jokeOnSale;
     else if (g.cards.length === 0) c.joke = c.state === 'out' ? UPCOMING_WORDS.jokeOut : UPCOMING_WORDS.jokeBefore;
     g.cards.push(c);
   }
   return [...groups.values()];
+}
+
+/** The themes on the list, sorted. A set without a theme adds none. */
+export function upcomingThemes(groups: UpcomingGroup[]): string[] {
+  return [...new Set(groups.flatMap((g) => g.cards.map((c) => c.theme).filter((t): t is string => !!t)))].sort();
+}
+
+/**
+ * The list for one theme: only its cards, grouped again, so the jokes and the months follow the filtered list. An empty
+ * month leaves out its heading. A set without a theme shows under "All themes" only (no theme chosen).
+ */
+export function filterUpcomingGroups(groups: UpcomingGroup[], theme: string): UpcomingGroup[] {
+  if (!theme) return groups;
+  const cards = groups.flatMap((g) => g.cards).filter((c) => c.theme === theme);
+  return groupCards(cards);
 }

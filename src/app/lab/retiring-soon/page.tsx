@@ -14,11 +14,14 @@ import { slugify } from '@/lib/utils';
 import { getStores, storeLabels } from '@/lib/stores';
 import { abhinav12Price } from '@/lib/abhinav12';
 import { shownTheme } from '@/lib/theme-display';
+import { SetFilterBar } from '@/components/sets/SetFilterBar';
+import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 
 // P10 revalidate audit (29 Sep): this route had no revalidate of its own and was either built
 // once per deploy (its data froze between deploys) or refreshed only as a side effect of a shared
 // read. Its cadence is now explicit and checked in CI.
-export const revalidate = 86400; // = READ_REVALIDATE_SECONDS (src/lib/route-cadence.ts; segment config must be a literal)
+// No revalidate: the shared bar reads the address (searchParams), so the page renders on each request. The list comes from the
+// cached copies, so a request makes no database read. This replaces the P10 cadence of 86400 s; the owner should confirm it.
 
 export const metadata: Metadata = buildMetadata({
   title: 'Retirement Radar — The Lab',
@@ -68,7 +71,7 @@ const loadRetiringBase = storedCache(async () => {
   return { setsRaw: setsRaw ?? [] };
 }, ['retiring_base'], { revalidate: ARTICLE_COPY_SECONDS }, () => LIST_CLOCKS.priceList / 1000);
 
-export default async function RetiringSoonPage() {
+export default async function RetiringSoonPage(props: { searchParams: Promise<{ theme?: string; price?: string }> }) {
   // FP5.1: store names come from the retailer registry (src/lib/stores.ts).
   const STORE_LABELS = storeLabels(await getStores());
   const enabled = await enabledStoreIds();
@@ -93,7 +96,7 @@ export default async function RetiringSoonPage() {
     }
   }
 
-  const results: RetSet[] = sets.map(s => {
+  const allResults: RetSet[] = sets.map(s => {
     const bp = bestPrices.get(s.set_number);
     return {
       set_number:      s.set_number,
@@ -108,6 +111,16 @@ export default async function RetiringSoonPage() {
       compare_at:      bp?.compare_at ?? null,
     };
   });
+
+  // The shared bar's Theme and Price boxes, applied to the list held in the cached copies (no read per click).
+  const searchParams = await props.searchParams;
+  const themeFilter = searchParams.theme || '';
+  const priceBand = (searchParams.price && Object.prototype.hasOwnProperty.call(SETS_PRICE_BANDS, searchParams.price) ? SETS_PRICE_BANDS[searchParams.price] : null);
+  const results = allResults.filter((r) =>
+    (!themeFilter || r.theme === themeFilter) &&
+    (!priceBand || (r.best_price != null && r.best_price >= priceBand.min && r.best_price <= priceBand.max)));
+  // The chosen theme stays in the Theme box even when nothing matches (the box would otherwise jump to All themes).
+  const themeNames = Array.from(new Set([...allResults.map((r) => r.theme), themeFilter || null].filter((t): t is string => !!t))).sort();
 
   // Group by retirement date
   const dateGroups = new Map<string, RetSet[]>();
@@ -136,10 +149,25 @@ export default async function RetiringSoonPage() {
         </p>
       </div>
 
+      <div style={{ padding: '16px 24px 0' }}>
+        <SetFilterBar
+          state={{ theme: themeFilter, sort: 'none', price: searchParams.price && SETS_PRICE_BANDS[searchParams.price] ? searchParams.price : '', instock: false }}
+          themeOptions={themeNames.map((t) => ({ value: t, label: t }))}
+          sortOptions={[]}
+          defaultSort="none"
+          priceOptions={Object.entries(SETS_PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label }))}
+          hideSort
+          submitTo="/lab/retiring-soon"
+          clearTo="/lab/retiring-soon"
+        />
+      </div>
+
       {/* Grouped by date */}
       <div style={{ padding: '24px 24px 48px' }}>
         {results.length === 0 ? (
-          <p style={{ color: '#9AA5B4', fontSize: '0.875rem' }}>No sets retiring in the next 90 days. Check back soon.</p>
+          <p style={{ color: '#9AA5B4', fontSize: '0.875rem' }}>
+            {themeFilter || priceBand ? 'No sets match your filters.' : 'No sets retiring in the next 90 days. Check back soon.'}
+          </p>
         ) : (
           Array.from(dateGroups.entries()).map(([date, group]) => {
             const days = daysUntil(date);
