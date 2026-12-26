@@ -70,10 +70,13 @@ describe('the 29 Sep bad payload is held', () => {
     expect((plan.metrics as any).changed).toBe(0); // the old breaker's "changed 0.00%" blind spot
     expect(plan.reasons.join()).toMatch(/share/);
   });
-  it('all unavailable against good stored rows -> held on share and change', () => {
+  it('all unavailable against good stored rows -> held on share, change and the fixed floor', () => {
+    // Three reasons, not two: the fixed floor (half of the approved available count) was added after this test was
+    // written. An all-unavailable feed is under the floor, so it is held by the floor too, and no approval lifts it.
     const plan = planStoreWrite({ baseline, stats: feedStats(allUnavailable), rows: rowsOf(allUnavailable), storedRows: goodRows, policy: POLICY_OK, approval: null });
     expect(plan.write).toBe(false);
-    expect(plan.reasons.length).toBe(2);
+    expect(plan.reasons.length).toBe(3);
+    expect(plan.reasons.join()).toMatch(/under half of the approved/);
   });
   it("the runner's real bad page 1 alone -> held (parsed < 90% and share)", () => {
     const plan = planStoreWrite({ baseline, stats: feedStats(badPage1), rows: rowsOf(badPage1), storedRows: goodRows, policy: POLICY_OK, approval: null });
