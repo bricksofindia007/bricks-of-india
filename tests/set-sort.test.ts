@@ -2,7 +2,6 @@
 import { describe, it, expect } from 'vitest';
 import { orderSets, parseSetSort, SET_SORT_LABELS, SET_SORT_VALUES, type SortableSet, type SetSort } from '../src/lib/set-sort';
 import { THEME_SORT_OPTIONS, sortThemeRows, parseThemeSort } from '../src/lib/theme-paging';
-import { isWithinPriceBound } from '../src/lib/price-freshness';
 import { setsListQueryAllowed } from '../worker/edge-cache';
 
 const row = (set_number: string, year: number, pieces: number | null, price: number | null, discount: number | null = null): SortableSet =>
@@ -20,7 +19,7 @@ const rows: SortableSet[] = [
 const ids = (sort: SetSort) => orderSets(rows, sort).map((r) => r.set_number);
 
 describe('the sort words are the same everywhere', () => {
-  it('the labels are the ones the order names', () => {
+  it('the labels are the shared ones', () => {
     expect(SET_SORT_LABELS).toEqual({
       discount: 'Biggest discount',
       price_asc: 'Price: low to high',
@@ -58,7 +57,7 @@ describe('old addresses keep their sort', () => {
   });
 });
 
-describe('every sort puts the sets without a price last (B3)', () => {
+describe('every sort puts the sets without a price last', () => {
   const sorts: SetSort[] = ['discount', 'price_asc', 'price_desc', 'newest', 'pieces', 'oldest'];
   for (const sort of sorts) {
     it(`${sort}: every priced set comes before every unpriced one`, () => {
@@ -101,20 +100,20 @@ describe('the orders', () => {
   });
 });
 
-describe('a price past its 48-hour bound counts as no price (B4)', () => {
-  const now = Date.parse('2026-12-26T12:00:00Z');
-  it('inside the bound is a price', () => {
-    expect(isWithinPriceBound(new Date(now - 47 * 3600 * 1000).toISOString(), now)).toBe(true);
-  });
-  it('past the bound is not', () => {
-    expect(isWithinPriceBound(new Date(now - 49 * 3600 * 1000).toISOString(), now)).toBe(false);
-  });
-  it('an unknown age is not a price', () => {
-    expect(isWithinPriceBound(null, now)).toBe(false);
-  });
+describe('three tiers: card price, then MRP only, then Price TBD', () => {
+  const tiered: SortableSet[] = [
+    { set_number: 't1', year: 2020, pieces: 10, price: 900, discount: 5, mrp: 1000 },
+    { set_number: 't2', year: 2026, pieces: 10, price: null, discount: null, mrp: 1500 },
+    { set_number: 't3', year: 2025, pieces: 10, price: null, discount: null, mrp: null },
+  ];
+  for (const sort of ['discount', 'price_asc', 'price_desc', 'newest', 'pieces', 'oldest'] as SetSort[]) {
+    it('${sort}: priced, then MRP only, then TBD', () => {
+      expect(orderSets(tiered, sort).map((r) => r.set_number)).toEqual(['t1', 't2', 't3']);
+    });
+  }
 });
 
-describe('the theme sort uses the same rule (B2, B3)', () => {
+describe('the theme sort uses the same rule', () => {
   it('a theme page puts the unpriced sets last on Biggest discount, and sorts by the shared discount', () => {
     const data = [
       { set_number: 'a', year: 2020, pieces: 10 },

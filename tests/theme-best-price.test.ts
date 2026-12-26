@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { bestPriceFor } from '@/lib/theme-index';
 import { keepEnabled } from '@/lib/store-filter';
 
-type Row = { set_id: string; store_id: string; price_inr: number | null; in_stock: boolean; scraped_at: string };
+type Row = { set_id: string; store_id: string; price_inr: number | null; in_stock: boolean };
 
 // The old loop, as it was: chunks of 100 sets, each chunk filtered by the set ids, then the same rule.
 function oldBestPrice(all: Row[], setNumbers: string[], enabled: Set<string>): Record<string, number> {
@@ -22,8 +22,6 @@ function oldBestPrice(all: Row[], setNumbers: string[], enabled: Set<string>): R
 }
 
 // Deterministic fixture: 260 sets, three stores (one switched off), some out of stock, some with no price.
-// Every price was scraped an hour ago, so each one is inside the 48-hour bound.
-const FRESH = new Date(Date.now() - 3600 * 1000).toISOString();
 const stores = ['mybrickhouse', 'toycra', 'off-store'];
 const enabled = new Set(['mybrickhouse', 'toycra']);
 const all: Row[] = [];
@@ -36,7 +34,6 @@ for (let s = 0; s < 260; s++) {
       store_id: st,
       price_inr: n === 0 ? null : 500 + ((s * 37 + k * 91) % 4000),
       in_stock: n % 4 !== 0,
-      scraped_at: FRESH,
     });
   });
 }
@@ -53,11 +50,6 @@ describe('theme best prices from the shared list', () => {
       expect(bestPriceFor(all, sets, enabled)).toEqual(oldBestPrice(all, sets, enabled));
     });
   }
-
-  it('a price past its 48-hour bound counts as no price', () => {
-    const stale = [{ set_id: '99999', store_id: 'toycra', price_inr: 100, in_stock: true, scraped_at: new Date(Date.now() - 49 * 3600 * 1000).toISOString() }];
-    expect(bestPriceFor(stale, ['99999'], enabled)).toEqual({});
-  });
 
   it('a set with only an off store or out of stock is absent, as before', () => {
     const out = bestPriceFor(all, themes.city, enabled);

@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { PRICE_READ_REVALIDATE_SECONDS } from '@/lib/price-freshness';
 import Link from 'next/link';
-import { AutoSubmitForm } from '@/components/sets/AutoSubmitForm';
+import { SetFilterBar } from '@/components/sets/SetFilterBar';
 import Image from 'next/image';
 import { storedCache } from '@/lib/no-storage-render';
 import { createServerClient } from '@/lib/supabase';
@@ -15,14 +15,13 @@ import { SetCard } from '@/components/sets/SetCard';
 import { MASCOTS, THEMES } from '@/lib/brand'; // THEMES used as fallback only
 import { JsonLd } from '@/components/JsonLd';
 import { buildItemListSchema } from '@/lib/schemas';
-import { getPriceSummaries } from '@/lib/price-summary';
+import { cardPrice, getPriceSummaries } from '@/lib/price-summary';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 import { readStorePriceRows } from '@/lib/price-index';
 import { rowsBySet as rowsOfSets } from '@/lib/set-price-rows';
 import { orderSets, parseSetSort, SET_SORT_LABELS, SET_SORT_VALUES, type SetSort } from '@/lib/set-sort';
 import { getThemeIndex } from '@/lib/theme-index';
 import { THEMES as CURATED_THEMES } from '@/lib/brand';
-import { isWithinPriceBound } from '@/lib/price-freshness';
 
 export const metadata: Metadata = buildMetadata({
   title: 'All LEGO Sets in India',
@@ -155,9 +154,8 @@ export default async function SetsPage(props: Props) {
   const priceMap: Record<string, {
     price_inr: number; store_name: string; buy_url: string | null; in_stock: boolean; scraped_at: string;
   }> = {};
-  // A price past its bound (48 hours) counts as no price: the card, the sort and the price filter all agree.
   for (const p of allPrices) {
-    if (!p.in_stock || p.price_inr == null || !isWithinPriceBound(p.scraped_at)) continue;
+    if (!p.in_stock || p.price_inr == null) continue;
     const ex = priceMap[p.set_id];
     if (!ex || p.price_inr < ex.price_inr) {
       priceMap[p.set_id] = {
@@ -185,15 +183,21 @@ export default async function SetsPage(props: Props) {
     }
   }
 
-  const rows = scoped.map((r) => ({
-    set_number: r.set_number,
-    year: r.year,
-    pieces: r.pieces,
-    price: priceMap[r.set_number]?.price_inr ?? null,
-    discount: summaries.get(r.set_number)?.discount_pct ?? null,
-  }));
+  // The price is the card's price (cardPrice): the sort, the price range and In stock only all read this one number.
+  const rows = scoped.map((r) => {
+    const s = summaries.get(r.set_number);
+    const price = cardPrice(s);
+    return {
+      set_number: r.set_number,
+      year: r.year,
+      pieces: r.pieces,
+      price,
+      discount: price != null ? (s?.discount_pct ?? null) : null,
+      mrp: s?.anchor_mrp_inr ?? null,
+    };
+  });
 
-  // Price range and "In stock only" narrow the list to priced sets. Otherwise no set is dropped (B3).
+  // Price range and "In stock only" narrow the list to priced sets. Otherwise no set is dropped.
   const filtered = rows.filter((r) =>
     (!instockOnly || r.price != null) &&
     (!priceBand || (r.price != null && r.price >= priceBand.min && r.price <= priceBand.max)),
@@ -250,88 +254,17 @@ export default async function SetsPage(props: Props) {
       <div className="max-w-site mx-auto px-4 py-6">
 
         {/* ── Filter bar ── */}
-        {/* Keyed on the address: the boxes always show what the address says, also after Back and Forward (B7). */}
-        <AutoSubmitForm key={buildUrl(searchParams, {})} action="/sets" className="bg-gray-50 border border-border rounded-xl p-4 mb-6">
-          <div className="flex flex-wrap gap-3 items-end">
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 tracking-wide">Theme</label>
-              <select
-                aria-label="Filter by theme"
-                name="theme"
-                defaultValue={themeFilter}
-                className="border border-border rounded-lg px-3 py-2 text-sm bg-white font-body min-w-[150px]"
-              >
-                <option value="">All Themes</option>
-                {themes.map(t => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 tracking-wide">Sort by</label>
-              <select
-                aria-label="Sort by"
-                name="sort"
-                defaultValue={sortKey}
-                className="border border-border rounded-lg px-3 py-2 text-sm bg-white font-body min-w-[170px]"
-              >
-                {SETS_SORT_OPTIONS.map(o => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 tracking-wide">Price</label>
-              <select
-                aria-label="Filter by price"
-                name="price"
-                defaultValue={searchParams.price || ''}
-                className="border border-border rounded-lg px-3 py-2 text-sm bg-white font-body min-w-[160px]"
-              >
-                <option value="">Any Price</option>
-                {Object.entries(PRICE_BANDS).map(([k, v]) => (
-                  <option key={k} value={k}>{v.label}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-gray-500 tracking-wide">Stock</label>
-              <label className="flex items-center gap-2 border border-border rounded-lg px-3 bg-white cursor-pointer text-sm font-body h-[38px]">
-                <input
-                  type="checkbox"
-                  name="instock"
-                  value="1"
-                  defaultChecked={instockOnly}
-                  className="accent-[#F7A800] w-4 h-4"
-                />
-                In stock only
-              </label>
-            </div>
-
-            <div className="flex gap-2 items-end">
-              <noscript>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-[#F7A800] text-[#0F2D6B] font-bold rounded-lg text-sm hover:brightness-95 transition-all"
-                >
-                  Apply
-                </button>
-              </noscript>
-              {activeFilters > 0 && (
-                <Link
-                  href="/sets"
-                  className="px-4 py-2 border border-border rounded-lg text-sm text-gray-500 hover:bg-gray-100 transition-colors font-body"
-                >
-                  Clear{activeFilters > 1 ? ` (${activeFilters})` : ''}
-                </Link>
-              )}
-            </div>
-          </div>
-        </AutoSubmitForm>
+        {/* The one filter bar. */}
+        <SetFilterBar
+          state={{ theme: themeFilter, sort: sortKey, price: searchParams.price && PRICE_BANDS[searchParams.price] ? searchParams.price : '', instock: instockOnly }}
+          themeOptions={themes.map((t) => ({ value: t, label: t }))}
+          sortOptions={SETS_SORT_OPTIONS}
+          defaultSort="newest"
+          priceOptions={Object.entries(PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label }))}
+          showStock
+          submitTo="/sets"
+          clearTo="/sets"
+        />
 
         {/* ── Results summary ── */}
         <p className="text-sm text-gray-500 mb-4">

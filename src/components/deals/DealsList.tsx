@@ -12,6 +12,7 @@ import { HeartSlot } from '@/components/saved/CollectionSlots';
 import { useEffect, useMemo, useState } from 'react';
 import { orderSets, parseSetSort, SET_SORT_LABELS, SET_SORT_VALUES, type SetSort } from '@/lib/set-sort';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
+import { SetFilterBar } from '@/components/sets/SetFilterBar';
 
 // One short row per deal, sent once for the whole list: only the fields the card shows.
 export type DealRow = {
@@ -101,49 +102,20 @@ export function DealsList({ rows }: { rows: DealRow[] }) {
         { title: 'HOT DEALS', sub: 'Hot deal: 20% or more below MRP', rows: shown.filter((r) => r.tier === 'hot') },
         { title: 'DEALS', sub: 'Deal: 10–20% below MRP', rows: shown.filter((r) => r.tier === 'deal') },
       ].filter((g) => g.rows.length > 0)
-    : [{ title: 'DEALS', sub: 'Every deal in the order chosen above. Hot deals are marked.', rows: shown }];
-
-  const active = (f.sort !== 'discount' ? 1 : 0) + (f.theme ? 1 : 0) + (f.price ? 1 : 0) + (f.instock ? 1 : 0);
-  const selectClass = 'border border-border rounded-lg px-3 py-2 text-sm bg-white font-body';
+    : [{ title: 'DEALS', sub: '', rows: shown }];
 
   return (
     <>
-      <div className="bg-gray-50 border border-border rounded-xl p-4 mb-8">
-        <div className="flex flex-wrap gap-3 items-end">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="deals-theme" className="text-xs font-bold text-gray-500 tracking-wide">Theme</label>
-            <select id="deals-theme" value={f.theme} onChange={(e) => choose({ ...f, theme: e.target.value })} className={`${selectClass} min-w-[150px]`}>
-              <option value="">All themes</option>
-              {themes.map((t) => <option key={t} value={t}>{shownTheme(t) ?? t}</option>)}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="deals-sort" className="text-xs font-bold text-gray-500 tracking-wide">Sort by</label>
-            <select id="deals-sort" value={f.sort} onChange={(e) => choose({ ...f, sort: e.target.value as SetSort })} className={`${selectClass} min-w-[170px]`}>
-              {SET_SORT_VALUES.map((v) => <option key={v} value={v}>{SET_SORT_LABELS[v]}</option>)}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="deals-price" className="text-xs font-bold text-gray-500 tracking-wide">Price</label>
-            <select id="deals-price" value={f.price} onChange={(e) => choose({ ...f, price: e.target.value })} className={`${selectClass} min-w-[160px]`}>
-              <option value="">Any price</option>
-              {Object.entries(SETS_PRICE_BANDS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-bold text-gray-500 tracking-wide">Stock</span>
-            <label className="flex items-center gap-2 border border-border rounded-lg px-3 bg-white cursor-pointer text-sm font-body h-[38px]">
-              <input type="checkbox" checked={f.instock} onChange={(e) => choose({ ...f, instock: e.target.checked })} className="accent-[#F7A800] w-4 h-4" />
-              In stock only
-            </label>
-          </div>
-          {active > 0 && (
-            <button type="button" onClick={() => choose(DEFAULT_FILTERS)} className="px-4 py-2 border border-border rounded-lg text-sm text-gray-500 hover:bg-gray-100 transition-colors font-body">
-              Clear{active > 1 ? ` (${active})` : ''}
-            </button>
-          )}
-        </div>
-      </div>
+      <SetFilterBar
+        state={{ theme: f.theme, sort: f.sort, price: f.price, instock: false }}
+        themeOptions={themes.map((t) => ({ value: t, label: shownTheme(t) ?? t }))}
+        sortOptions={SET_SORT_VALUES.map((v) => ({ value: v, label: SET_SORT_LABELS[v] }))}
+        defaultSort="discount"
+        priceOptions={Object.entries(SETS_PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label }))}
+        submitTo="/deals"
+        onChange={(next) => choose({ ...next, sort: parseSetSort(next.sort, 'discount') === 'oldest' ? 'discount' : parseSetSort(next.sort, 'discount'), instock: false })}
+        onClear={() => choose(DEFAULT_FILTERS)}
+      />
       {shown.length === 0 ? (
         <p className="text-center text-gray-500 font-body py-10">No deals match these filters.</p>
       ) : (
@@ -159,7 +131,7 @@ function DealGroups({ groups }: { groups: DealGroup[] }) {
       {groups.map((g) => (
         <section key={g.title} className="mb-10">
           <h2 className="font-heading text-dark text-3xl mb-1">{g.title} ({g.rows.length} sets)</h2>
-          <p className="text-sm text-gray-500 mb-6">{g.sub}</p>
+          {g.sub && <p className="text-sm text-gray-500 mb-6">{g.sub}</p>}
           <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {g.rows.map((r) => <Card key={r.n} r={r} />)}
           </ul>

@@ -1,4 +1,4 @@
-// Edge cache for rendered pages (order 0520, option C; fixes from order 0540, Phase 1 of order 0560).
+// Edge cache for rendered pages.
 // The Worker keeps the rendered page of anonymous visitors in the Workers Cache API for a short time, so a page is rendered
 // again only after that time. No R2 copies, no queue. Pure logic: worker/entry.ts passes in the origin and the cache.
 // Tested with real header strings in tests/edge-cache.test.ts.
@@ -105,7 +105,7 @@ export function canonicalCacheUrl(input: string): string {
 }
 
 /**
- * The /sets list (order 0620 item 2): stored for anonymous visitors only when every query key and value is one the page
+ * The /sets list: stored for anonymous visitors only when every query key and value is one the page
  * accepts (src/app/sets/page.tsx). Anything else bypasses, as before. Values that are not in the list below are bypassed,
  * never guessed. Theme names are matched by slug format here; a theme name with spaces is bypassed (safe, not cached).
  */
@@ -166,7 +166,7 @@ export function storeRefusal(pathname: string, status: number, headers: Headers,
   const cacheControl = (headers.get('cache-control') ?? '').toLowerCase();
   // The /sets list is rendered per request on the no-storage build (its origin headers say private, no-store from
   // unstable_noStore). Its output does not depend on the visitor: signed-in requests bypass and set-cookie refuses.
-  // So for an allowlisted list request those origin headers are ignored (order 0620 item 2).
+  // So for an allowlisted list request those origin headers are ignored.
   if (!ignoreOriginNoStore && (cacheControl.includes('private') || cacheControl.includes('no-store'))) return 'private';
   const vary = (headers.get('vary') ?? '').split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
   if (vary.some((v) => v === '*' || !ALLOWED_VARY_TOKENS.has(v))) return 'vary';
@@ -197,7 +197,7 @@ export function edgeCopyKey(address: string, version: string | undefined): Reque
 export type Origin = (request: Request) => Promise<Response>;
 
 /**
- * Worker variable (order 0720). Set only by the no-storage configs (wrangler.staging.jsonc now; wrangler.jsonc at cutover).
+ * Worker variable. Set only by the no-storage configs (wrangler.staging.jsonc now; wrangler.jsonc at cutover).
  * On those builds every route renders per request, so the origin answers private, no-store on pages that are the same for
  * every visitor. When "1", such an HTML 200 page is stored anyway. Every other refusal still applies.
  */

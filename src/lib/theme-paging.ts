@@ -78,6 +78,7 @@ export function sortThemeRows<T extends IndexRow>(
   sort: ThemeSort,
   bestPriceOf: (row: T) => number | null,
   discountOf: (row: T) => number | null = () => null,
+  mrpOf: (row: T) => number | null = () => null,
 ): T[] {
   const keyed = rows.map((row) => ({
     row,
@@ -86,6 +87,7 @@ export function sortThemeRows<T extends IndexRow>(
     pieces: row.pieces ?? null,
     price: bestPriceOf(row),
     discount: discountOf(row),
+    mrp: mrpOf(row),
   }));
   return orderSets(keyed, THEME_TO_SET_SORT[sort]).map((k) => k.row);
 }

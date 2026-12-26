@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { SetCard } from './SetCard';
-import { ThemeSortSelect } from './ThemeSortSelect';
-import { AutoSubmitForm } from './AutoSubmitForm';
-import { themeHref, type ThemeSort } from '@/lib/theme-paging';
+import { ThemeFilterBar } from './SetFilterBar';
+import { themeHref, THEME_SORT_OPTIONS, type ThemeSort } from '@/lib/theme-paging';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 
 interface ThemeGridProps {
@@ -39,40 +38,20 @@ export function ThemeGrid({ slug, themeName, sets, total, page, pages, sort }: T
 
   return (
     <>
-      {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-        <p className="text-text-secondary text-sm">
-          {total} set{total !== 1 ? 's' : ''} found
-          {pages > 1 && <span className="ml-1">— page {page} of {pages}</span>}
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <ThemeSortSelect slug={slug} sort={sort} />
-          {themeName && (
-            // Price and stock leave the theme page for /sets, with this theme filled in: one place for the filter rules.
-            <AutoSubmitForm action="/sets" className="flex flex-wrap items-center gap-2">
-              <input type="hidden" name="theme" value={themeName} />
-              <select
-                aria-label="Filter by price"
-                name="price"
-                defaultValue=""
-                className="text-sm border border-border rounded-lg px-3 py-1.5 bg-white text-dark"
-              >
-                <option value="">Any price</option>
-                {Object.entries(SETS_PRICE_BANDS).map(([k, v]) => (
-                  <option key={k} value={k}>{v.label}</option>
-                ))}
-              </select>
-              <label className="flex items-center gap-2 text-sm text-dark">
-                <input type="checkbox" name="instock" value="1" className="accent-[#F7A800] w-4 h-4" />
-                In stock only
-              </label>
-              <noscript>
-                <button type="submit" className="text-sm font-semibold text-primary underline">Apply</button>
-              </noscript>
-            </AutoSubmitForm>
-          )}
-        </div>
-      </div>
+      {/* Toolbar: the one filter bar. */}
+      <p className="text-text-secondary text-sm mb-3">
+        {total} set{total !== 1 ? 's' : ''} found
+        {pages > 1 && <span className="ml-1">— page {page} of {pages}</span>}
+      </p>
+      <ThemeFilterBar
+        slug={slug}
+        themeName={themeName ?? ''}
+        sort={sort}
+        sortOptions={THEME_SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+        priceOptions={Object.entries(SETS_PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label }))}
+        price=""
+        instock={false}
+      />
 
       {/* Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-10">

@@ -1,7 +1,7 @@
 import { loadCardsFor, loadSetSearchList, matchSets } from '@/lib/compare-sets';
-import { readPriceIndex, inStockPriceRows } from '@/lib/price-index';
+import { readPriceIndex } from '@/lib/price-index';
 import { keepEnabled } from '@/lib/store-filter';
-import { cheapestFreshPrices, orderCheapestFirst } from '@/lib/compare-order';
+import { orderCheapestFirst } from '@/lib/compare-order';
 import { enabledStoreIds } from '@/lib/stores';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
@@ -11,12 +11,13 @@ import { searchSets } from '@/lib/rebrickable';
 import { SetCard } from '@/components/sets/SetCard';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { MASCOTS, THEMES, PRICE_RANGES } from '@/lib/brand';
-import { getPriceSummaries } from '@/lib/price-summary';
+import { SETS_PRICE_BANDS } from '@/lib/price-bands';
+import { SetFilterBar } from '@/components/sets/SetFilterBar';
+import { cardPrice, getPriceSummaries } from '@/lib/price-summary';
 import { getStores, storeLabels } from '@/lib/stores';
 import { mergeRebrickableHits, mergedTotal, stripVariantSuffix } from '@/lib/search-merge';
 import { orderSets, parseSetSort, SET_SORT_LABELS, SET_SORT_VALUES, type SetSort } from '@/lib/set-sort';
 import { getSetsSkeleton } from '@/lib/sets-skeleton';
-import { AutoSubmitForm } from '@/components/sets/AutoSubmitForm';
 import type { SearchRow } from '@/lib/compare-sets';
 
 export const metadata: Metadata = buildMetadata({
@@ -66,11 +67,19 @@ async function orderForCompare(
       year: r.y || null,
       pieces: pieces.get(r.n) ?? null,
       price: cheapest.get(r.n) ?? null,
-      discount: summaries.get(r.n)?.discount_pct ?? null,
+      discount: cheapest.has(r.n) ? (summaries.get(r.n)?.discount_pct ?? null) : null,
+      mrp: summaries.get(r.n)?.anchor_mrp_inr ?? null,
       row: r,
     })),
     sort,
   ).map((x) => x.row);
+}
+
+// The price range of a Price box value: a shared band, or an old compare range by its label.
+function priceBandFor(value: string): { min: number; max: number } | null {
+  if (Object.prototype.hasOwnProperty.call(SETS_PRICE_BANDS, value)) return SETS_PRICE_BANDS[value];
+  const r = PRICE_RANGES.find((x) => x.label === value);
+  return r ? { min: r.min, max: r.max === Infinity ? Number.MAX_SAFE_INTEGER : r.max } : null;
 }
 
 export default async function ComparePage(props: Props) {
@@ -82,6 +91,17 @@ export default async function ComparePage(props: Props) {
   const sortRaw        = searchParams.sort ?? '';
   const sortKey: SetSort | 'best' = sortRaw && sortRaw !== 'best' ? (parseSetSort(sortRaw) === 'oldest' ? 'newest' : parseSetSort(sortRaw)) : 'best';
   const instockOnly    = searchParams.instock === '1';
+  // The price box: the shared bands; an old compare range (its label) keeps working and stays in the box as its entry.
+  const compareSortOptions = [
+    { value: 'best', label: q ? 'Best match' : SET_SORT_LABELS.price_asc },
+    ...SET_SORT_VALUES.filter((v) => q || v !== 'price_asc').map((v) => ({ value: v, label: SET_SORT_LABELS[v] })),
+  ];
+  const comparePriceOptions = [
+    ...Object.entries(SETS_PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label })),
+    ...(priceFilter && !(priceFilter in SETS_PRICE_BANDS) && PRICE_RANGES.some((r) => r.label === priceFilter)
+      ? [{ value: priceFilter, label: priceFilter }]
+      : []),
+  ];
   const page           = Math.max(1, parseInt(searchParams.page ?? '1'));
   const from           = (page - 1) * PAGE_SIZE;
   const to             = from + PAGE_SIZE - 1;
@@ -145,43 +165,25 @@ export default async function ComparePage(props: Props) {
   // The search reads the shared list of set names, themes and years in memory; the page's own rows are read by set number.
   if (!usedRebrickable) {
     const list = await loadSetSearchList();
+    // The card's own price for every set (cardPrice): the sort, the price range and In stock only read this one number.
+    const sums = await getPriceSummaries(null, list.rows.map((r) => r.n));
+    const cardCheapest = new Map<string, number>();
+    for (const [n, sum] of sums) {
+      const p = cardPrice(sum);
+      if (p != null) cardCheapest.set(n, p);
+    }
     if (priceFilter) {
-      // When price filter is active: the in-stock prices in the range come from the shared price list, not the sets.
-      const range = PRICE_RANGES.find((r) => r.label === priceFilter);
+      const range = priceBandFor(priceFilter);
       if (range) {
-        const inRange = (await inStockPriceRows()).filter((row) =>
-          row.price_inr != null && row.price_inr >= range.min && (range.max === Infinity || row.price_inr <= range.max));
-
-        // Build tempMap from in-range results
-        const tempMap: Record<string, { price_inr: number; store_name: string; buy_url: string | null; in_stock: boolean; scraped_at: string }> = {};
-        for (const row of keepEnabled(inRange, enabled)) {
-          const existing = tempMap[row.set_id];
-          if (!existing || (row.price_inr as number) < existing.price_inr) {
-            tempMap[row.set_id] = {
-              price_inr: row.price_inr as number,
-              store_name: row.store_id,
-              buy_url: row.product_url ?? null,
-              in_stock: row.in_stock,
-              scraped_at: row.scraped_at,
-            };
-          }
-        }
-
-        const matched = matchSets(list, { q, theme: themeFilter, numbers: new Set(Object.keys(tempMap)) });
-        // Cheapest first across every match, with the price range's own prices.
-        const ordered = await orderForCompare(matched, new Map(Object.entries(tempMap).map(([k, v]) => [k, v.price_inr])), sortKey, instockOnly);
+        const inRange = new Map([...cardCheapest].filter(([, p]) => p >= range.min && (range.max === Infinity || p <= range.max)));
+        const matched = matchSets(list, { q, theme: themeFilter, numbers: new Set(inRange.keys()) });
+        const ordered = await orderForCompare(matched, inRange, sortKey, instockOnly);
         total = ordered.length;
         sets = await loadCardsFor(ordered.slice(from, to + 1).map((r) => r.n));
-
-        // Seed priceMap with in-range prices; the store prices below may update with cheaper rows
-        Object.assign(priceMap, tempMap);
       }
     } else {
-      // No price filter — standard path
-      // Cheapest first across every match: one shared price list, fresh in-stock rows only.
       const matched = matchSets(list, { q, theme: themeFilter });
-      const cheapest = cheapestFreshPrices(keepEnabled(await inStockPriceRows(), enabled));
-      const ordered = await orderForCompare(matched, cheapest, sortKey, instockOnly);
+      const ordered = await orderForCompare(matched, cardCheapest, sortKey, instockOnly);
       total = ordered.length;
       sets = await loadCardsFor(ordered.slice(from, to + 1).map((r) => r.n));
     }
@@ -245,102 +247,18 @@ export default async function ComparePage(props: Props) {
 
 
       <div className="max-w-site mx-auto px-4 py-8">
-        {/* ── Theme filters ─────────────────────────────────────────────── */}
-        <div className="flex flex-wrap gap-2 items-center mb-4">
-          <span className="text-sm font-bold text-dark">Theme:</span>
-          <Link
-            href={buildUrl(searchParams, { theme: undefined, page: undefined })}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-colors ${
-              !themeFilter ? 'bg-dark text-white border-dark' : 'bg-white text-dark border-border hover:border-dark'
-            }`}
-          >
-            All
-          </Link>
-          {THEMES.map((t) => (
-            <Link
-              key={t.slug}
-              href={buildUrl(searchParams, {
-                theme: themeFilter === t.name ? undefined : t.name,
-                page: undefined,
-              })}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-colors ${
-                themeFilter === t.name
-                  ? 'bg-dark text-white border-dark'
-                  : 'bg-white text-dark border-border hover:border-dark'
-              }`}
-            >
-              {t.emoji} {t.name}
-            </Link>
-          ))}
-        </div>
-
-        {/* ── Price filters ─────────────────────────────────────────────── */}
-        <div className="flex flex-wrap gap-2 items-center mb-8">
-          <span className="text-sm font-bold text-dark">Price:</span>
-          <Link
-            href={buildUrl(searchParams, { price: undefined, noPrice: undefined, page: undefined })}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-colors ${
-              !priceFilter ? 'bg-dark text-white border-dark' : 'bg-white text-dark border-border hover:border-dark'
-            }`}
-          >
-            Any
-          </Link>
-          {PRICE_RANGES.map((r) => (
-            <Link
-              key={r.label}
-              href={buildUrl(searchParams, {
-                price: priceFilter === r.label ? undefined : r.label,
-                page: undefined,
-              })}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-colors ${
-                priceFilter === r.label
-                  ? 'bg-dark text-white border-dark'
-                  : 'bg-white text-dark border-border hover:border-dark'
-              }`}
-            >
-              {r.label}
-            </Link>
-          ))}
-          {priceFilter && (
-            <Link
-              href={buildUrl(searchParams, {
-                noPrice: includeNoPrice ? undefined : '1',
-                page: undefined,
-              })}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-colors ${
-                includeNoPrice
-                  ? 'bg-dark text-white border-dark'
-                  : 'bg-white text-dark border-border hover:border-dark'
-              }`}
-            >
-              {includeNoPrice ? '+ unpriced' : 'Include unpriced'}
-            </Link>
-          )}
-        </div>
-
-        {/* ── Sort and stock: the shared bar's words. Cheapest first is the default; Best match once a search is made. ── */}
-        <AutoSubmitForm key={buildUrl(searchParams, {})} action="/compare" className="flex flex-wrap gap-3 items-end mb-8">
-          {q && <input type="hidden" name="q" value={q} />}
-          {themeFilter && <input type="hidden" name="theme" value={themeFilter} />}
-          {priceFilter && <input type="hidden" name="price" value={priceFilter} />}
-          {includeNoPrice && <input type="hidden" name="noPrice" value="1" />}
-          <div className="flex flex-col gap-1">
-            <label htmlFor="compare-sort" className="text-xs font-bold text-gray-500 tracking-wide">Sort by</label>
-            <select id="compare-sort" name="sort" defaultValue={sortRaw || 'best'} className="border border-border rounded-lg px-3 py-2 text-sm bg-white font-body min-w-[170px]">
-              <option value="best">{q ? 'Best match' : SET_SORT_LABELS.price_asc}</option>
-              {SET_SORT_VALUES.filter((v) => q || v !== 'price_asc').map((v) => (
-                <option key={v} value={v}>{SET_SORT_LABELS[v]}</option>
-              ))}
-            </select>
-          </div>
-          <label className="flex items-center gap-2 border border-border rounded-lg px-3 bg-white cursor-pointer text-sm font-body h-[38px]">
-            <input type="checkbox" name="instock" value="1" defaultChecked={instockOnly} className="accent-[#F7A800] w-4 h-4" />
-            In stock only
-          </label>
-          <noscript>
-            <button type="submit" className="px-5 py-2 bg-[#F7A800] text-[#0F2D6B] font-bold rounded-lg text-sm">Apply</button>
-          </noscript>
-        </AutoSubmitForm>
+        {/* ── The one filter bar ── */}
+        <SetFilterBar
+          state={{ theme: themeFilter, sort: sortRaw || 'best', price: priceFilter, instock: instockOnly }}
+          themeOptions={THEMES.map((t) => ({ value: t.name, label: t.name }))}
+          sortOptions={compareSortOptions}
+          defaultSort="best"
+          priceOptions={comparePriceOptions}
+          showStock
+          submitTo="/compare"
+          clearTo={q ? `/compare?q=${encodeURIComponent(q)}` : '/compare'}
+          hidden={q ? { q } : undefined}
+        />
 
         {/* ── Results ───────────────────────────────────────────────────── */}
         {sets.length === 0 ? (

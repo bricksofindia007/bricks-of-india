@@ -118,7 +118,7 @@ describe('the wiring', () => {
     const grid = read('src/components/sets/ThemeGrid.tsx');
     expect(grid).not.toContain("'use client'");
     expect(grid).not.toContain('useState');
-    expect(read('src/components/sets/ThemeSortSelect.tsx')).toContain("'use client'");
+    expect(read('src/components/sets/SetFilterBar.tsx')).toContain("'use client'");
   });
   it('the page has no 200-row cap left', () => {
     const src = read('src/lib/theme-page-data.ts') + read('src/lib/theme-index.ts');

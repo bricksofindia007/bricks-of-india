@@ -43,10 +43,12 @@ export type SortableSet = {
   set_number: string;
   year: number | null;
   pieces: number | null;
-  /** Cheapest in-stock price inside the price bound, or null (a price past its bound counts as no price). */
+  /** The price the card shows (cardPrice), or null. */
   price: number | null;
-  /** The discount the set's card shows (shared price summaries), or null. */
+  /** The discount the card shows; only with a card price. */
   discount: number | null;
+  /** The MRP the summary anchors, for a set with no card price (the card shows it in place of a price). */
+  mrp?: number | null;
 };
 
 const cmpSetNumberDesc = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
@@ -72,14 +74,16 @@ const mostPieces = (a: SortableSet, b: SortableSet) => {
 
 /**
  * Orders rows for one sort. Returns a new array; the input is not changed.
- * Every sort puts the priced sets first and the unpriced ones last (B3). Within each half the chosen order holds, so an
- * unpriced set still follows the sort's own rule (Most pieces orders its unpriced sets by pieces, Oldest first by year).
+ * Three tiers on every sort: 1 sets whose card shows a price, 2 sets whose card shows only an MRP,
+ * 3 "Price TBD". Inside each tier the chosen order holds (Most pieces orders its unpriced sets by pieces, Oldest first by year;
+ * a price sort has no price to compare in tiers 2 and 3, so those are newest first).
  */
 export function orderSets<T extends SortableSet>(rows: readonly T[], sort: SetSort): T[] {
   const priced = rows.filter((r) => r.price != null);
-  const unpriced = rows.filter((r) => r.price == null);
+  const mrpOnly = rows.filter((r) => r.price == null && r.mrp != null);
+  const tbd = rows.filter((r) => r.price == null && r.mrp == null);
 
-  // The order inside each half. Price sorts have no price to compare in the unpriced half, so it is newest first there.
+  // The order inside each tier. Price sorts have no price to compare in tiers 2 and 3, so it is newest first there.
   const half: (a: SortableSet, b: SortableSet) => number =
     sort === 'pieces' ? mostPieces : sort === 'oldest' ? oldestFirst : newestFirst;
   const pricedCmp: (a: T, b: T) => number = (() => {
@@ -94,8 +98,8 @@ export function orderSets<T extends SortableSet>(rows: readonly T[], sort: SetSo
     const discounted = priced.filter((r) => r.discount != null)
       .sort((a, b) => (b.discount as number) - (a.discount as number) || newestFirst(a, b));
     const pricedNoDiscount = priced.filter((r) => r.discount == null).sort(newestFirst);
-    return [...discounted, ...pricedNoDiscount, ...unpriced.sort(newestFirst)];
+    return [...discounted, ...pricedNoDiscount, ...mrpOnly.sort(newestFirst), ...tbd.sort(newestFirst)];
   }
 
-  return [...priced.sort(pricedCmp), ...unpriced.sort(half)];
+  return [...priced.sort(pricedCmp), ...mrpOnly.sort(half), ...tbd.sort(half)];
 }
