@@ -15,7 +15,7 @@ type DealSet = {
 const hrefOf = (s: DealSet) => `/sets/${s.set_number}-${slugify(s.name)}`;
 
 /** The two price lines, the same as on every card (PriceLines). Nothing is shown for a price past its freshness limit. */
-function Price({ sum }: { sum: SetPriceSummary | null }) {
+function Price({ sum, big }: { sum: SetPriceSummary | null; big?: boolean }) {
   if (!sum) return null;
   return (
     <PriceLines
@@ -25,6 +25,7 @@ function Price({ sum }: { sum: SetPriceSummary | null }) {
       kind={priceLabel(sum)?.kind ?? null}
       names={(sum.best_store_ids ?? []).map((id) => storeName(id))}
       scrapedAt={sum.best_scraped_at}
+      big={big}
     />
   );
 }
@@ -38,7 +39,6 @@ export function HomeDeals({ sets, summaries }: { sets: DealSet[]; summaries: Map
       <div className="grid grid-cols-2 min-[1024px]:grid-cols-4 gap-3 sm:gap-5">
         {cards.map((s) => {
           const sum = summaries.get(s.set_number) ?? null;
-          const stores = (sum?.best_store_ids ?? []).map((id) => storeName(id)).join(', ');
           return (
             <FreshOnly key={s.id} scrapedAt={sum?.best_scraped_at}>
             <article className="relative flex flex-col bg-white rounded-2xl border-2 border-[#e3e8ed] hover:border-primary transition-colors p-3 sm:p-5">
@@ -54,9 +54,9 @@ export function HomeDeals({ sets, summaries }: { sets: DealSet[]; summaries: Map
                 <Link href={hrefOf(s)} className="after:absolute after:inset-0 after:rounded-2xl hover:underline">{s.name}</Link>
               </h3>
               <p className="font-inter text-sm sm:text-base text-[#4a5568] mb-3">
-                {[shownTheme(s.theme), s.pieces ? `${s.pieces} pieces` : null, stores || null].filter(Boolean).join(', ')}
+                {[shownTheme(s.theme), s.pieces ? `${s.pieces} pieces` : null].filter(Boolean).join(', ')}
               </p>
-              <div className="mt-auto"><Price sum={sum} /></div>
+              <div className="mt-auto"><Price sum={sum} big /></div>
             </article>
             </FreshOnly>
           );

@@ -20,6 +20,7 @@ import { getPriceSummaries } from '@/lib/price-summary';
 import { orderSetsForDefault } from '@/lib/sets-default-order';
 import { SETS_PRICE_BANDS } from '@/lib/price-bands';
 import { readStorePriceRows } from '@/lib/price-index';
+import { rowsBySet as rowsOfSets } from '@/lib/set-price-rows';
 
 export const metadata: Metadata = buildMetadata({
   title: 'All LEGO Sets in India',
@@ -94,6 +95,7 @@ function buildUrl(
 type PriceRow = {
   set_id: string; price_inr: number;
   in_stock: boolean; store_id: string; product_url: string | null; scraped_at: string;
+  compare_at_price_inr?: number | null;
 };
 // the whole price list is one shared KV copy (LIST_CLOCKS.priceList, 4 h: the 48-hour bound on a shown price, see
 // price-freshness.ts). The enabled-store filter runs on every read. A failed read throws, so a partial list is never stored.
@@ -190,6 +192,9 @@ export default async function SetsPage(props: Props) {
 
   // ── 1. All store_prices (filtering + card display) ────────────────────────
   const allPrices = await getAllSetsStorePrices();
+
+  // Every store row of each set, from the same list (no second read): each card gets its own rows for the code line.
+  const rowsBySet = rowsOfSets(allPrices);
 
   // Best-price map: one row per set, cheapest IN-STOCK row only (PR-A). A
   // sold-out listing's price is not shown as the set's price; such sets
@@ -413,7 +418,7 @@ export default async function SetsPage(props: Props) {
             {sets.map((set: any) => (
               <SetCard
                 key={set.id}
-                set={set}
+                set={{ ...set, prices: rowsBySet.get(set.set_number) ?? [] }}
                 bestPrice={priceMap[set.set_number] ?? null}
                 priceCount={priceMap[set.set_number] ? 1 : 0}
                 summary={summaries.get(set.set_number)}
