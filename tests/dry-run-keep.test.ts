@@ -1,7 +1,7 @@
 // a dry run keeps what it wrote (title, text, word count, provider, lint result) on a rejected
 // row, with a dry_run reason; it never writes 'draft' and never publishes.
 import { describe, it, expect, vi } from 'vitest';
-import { dryRunKeep } from '../src/lib/dry-run-keep';
+import { dryRunKeep, dryRunReason } from '../src/lib/dry-run-keep';
 
 function fakeSb(error: unknown = null) {
   const calls: { payload: any; id: string | null }[] = [];
@@ -55,5 +55,15 @@ describe('dry run keeps the written draft', () => {
     const { sb: sb2, calls } = fakeSb();
     await dryRunKeep(sb2, 'd7', null, 'x'.repeat(900));
     expect(calls[0].payload.discard_reason.length).toBe(500);
+  });
+});
+
+describe('the dry-run reason counts only failing gates (order 73, point 3)', () => {
+  it('a gate that only warns does not hold a text; a failing gate does and is named', () => {
+    const base = { writerFindings: [], hardRules: [] as { id: string; pass: boolean }[] };
+    const warnOnly = dryRunReason({ ...base, lintResult: { gates: { wordCount: { pass: false, severity: 'warn' } } } }, true, false);
+    expect(warnOnly).toEqual({ wouldPublish: true, reason: 'dry_run: would publish' });
+    const failing = dryRunReason({ ...base, lintResult: { gates: { wordCount: { pass: false, severity: 'warn' }, factuality: { pass: false, severity: 'fail' } } } }, true, false);
+    expect(failing).toEqual({ wouldPublish: false, reason: 'dry_run: held (factuality)' });
   });
 });

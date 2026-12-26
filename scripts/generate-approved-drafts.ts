@@ -25,7 +25,7 @@ dotenv.config({ path: '.env.local' });
 import { createClient } from '@supabase/supabase-js';
 import { generateWithFailover, BothProvidersFailedError, type DraftGenerationInput, type GenerationOutcome } from '../src/lib/generate-with-failover';
 import { writerPreflight, writerPostcheck, WriterHeld, type WriterFinding } from '../src/lib/writer-guard';
-import { dryRunKeep } from '../src/lib/dry-run-keep';
+import { dryRunKeep, dryRunReason } from '../src/lib/dry-run-keep';
 import { paidCallCount, setPaidCallCap, PaidCallCapReached } from '../src/lib/paid-calls';
 import { getSecret } from '../src/lib/get-secret';
 import { passesAutoPublishGates } from '../src/lib/auto-publish-gate';
@@ -546,13 +546,8 @@ if (IS_MAIN) (async () => {
       const outcome = await generateBodyWithFailover(draft, batchOpeners);
 
       if (DRY_RUN) {
-        const writerRules = [...new Set(outcome.writerFindings.map((f) => f.rule))];
-        const gateNames = Object.entries(outcome.lintResult?.gates ?? {}).filter(([, r]: any) => r && !r.pass).map(([n]) => n);
-        const hardNames = (outcome.hardRules ?? []).filter((r: any) => !r.pass).map((r: any) => r.id);
         const g14Hold = !!outcome.gate14?.enforce && blocking(outcome.gate14.findings).length > 0;
-        const failing = [...writerRules, ...gateNames, ...hardNames, ...(g14Hold ? ['gate14'] : []), ...(outcome.requiresManualApproval ? ['manual approval'] : [])];
-        const wouldPublish = failing.length === 0 && passesAutoPublishGates(outcome);
-        const reason = wouldPublish ? 'dry_run: would publish' : `dry_run: held (${failing.length ? failing.join(', ') : 'auto-publish gates'})`;
+        const { reason } = dryRunReason(outcome as any, passesAutoPublishGates(outcome), g14Hold);
         const ok = await dryRunKeep(sb, draft.id, outcome, reason);
         console.log(`DRY RUN: ${reason} (${outcome.wordCount}w, provider=${outcome.provider}); save ${ok ? 'ok' : 'failed'}; paid calls so far ${paidCallCount()}`);
         continue;
