@@ -209,7 +209,7 @@ export default async function PriceDropsPage(props: Props) {
       <div style={{ padding: '16px 24px 0' }}>
         <SetFilterBar
           state={{ theme: themeFilter, sort: 'none', price: priceKey, instock: false }}
-          themeOptions={allThemes.map((t) => ({ value: t, label: t }))}
+          themeOptions={Array.from(new Set([...allThemes, themeFilter].filter(Boolean))).sort().map((t) => ({ value: t, label: t }))}
           sortOptions={[]}
           defaultSort="none"
           priceOptions={Object.entries(SETS_PRICE_BANDS).map(([k, v]) => ({ value: k, label: v.label }))}

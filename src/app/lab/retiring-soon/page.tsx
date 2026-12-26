@@ -118,7 +118,8 @@ export default async function RetiringSoonPage(props: { searchParams: Promise<{ 
   const results = allResults.filter((r) =>
     (!themeFilter || r.theme === themeFilter) &&
     (!priceBand || (r.best_price != null && r.best_price >= priceBand.min && r.best_price <= priceBand.max)));
-  const themeNames = Array.from(new Set(allResults.map((r) => r.theme).filter((t): t is string => !!t))).sort();
+  // The chosen theme stays in the Theme box even when nothing matches (the box would otherwise jump to All themes).
+  const themeNames = Array.from(new Set([...allResults.map((r) => r.theme), themeFilter || null].filter((t): t is string => !!t))).sort();
 
   // Group by retirement date
   const dateGroups = new Map<string, RetSet[]>();

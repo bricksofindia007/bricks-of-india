@@ -105,3 +105,10 @@ describe('extra boxes and the empty lists', () => {
     expect(src).toContain('budgetThemes.add(themeFilter)');
   });
 });
+
+describe('the chosen theme stays in the Theme box', () => {
+  it('Retiring Soon and Price Drops add the chosen theme to the options when nothing matches', () => {
+    expect(read('src/app/lab/retiring-soon/page.tsx')).toContain('themeFilter || null');
+    expect(read('src/app/lab/price-drops/page.tsx')).toContain('[...allThemes, themeFilter]');
+  });
+});
